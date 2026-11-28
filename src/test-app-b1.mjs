@@ -20,7 +20,7 @@ const hook = 'window.__R = () => race; window.__G = () => GAME; window.__S = () 
   + ' window.__money = (n) => { GAME.money = n; save(true); renderWallet(); renderOptions(); refreshCarBtns(); };'
   + ' window.__D = () => ({ on: DRIVE.on, drv, VIL, GAR, dcam, dvoice, trip, tripS, home, bayLock, snooze, TR, LODS, camGo, cur, built, walker, tripPose, tripFull, boarding, room, liftAnim,'
   + '   TWR, EL, PW, elWho, elFree, poseF, padCars, sleep, gcam, liftSnd, deliver, offTower, normPark, CABIN_EYE, setDest, CARS, PERF, TOWER_BAYS, towerFy, TOWER });'
-  + ' window.__HOME = () => HOME; window.__N = () => NPC; window.__NMAX = () => NPC_MAX;'
+  + ' window.__HOME = () => HOME; window.__CD = () => CD; window.__N = () => NPC; window.__NMAX = () => NPC_MAX;'
   + ' window.__pol = () => (typeof police !== "undefined" ? police : null);' // 第 3 批（b3-int）：警察（撞人的測試以後把星星清掉：警察的部分在 test-b3.mjs）
   + ' window.__IN = () => ({ indoor, doorFade, HOUSE_WARM, interiorFor, buildInterior, DEALER_DOOR, LD });'
   + ' window.__npcPause = (off) => { if (off) { if (!NPC) return; window.__npcKeep = NPC; NPC.g.visible = false; NPC.MOV.length = 0; drv?.removeColliders(\'traffic\'); NPC = null; } else if (window.__npcKeep) { NPC = window.__npcKeep; window.__npcKeep = null; NPC.g.visible = DRIVE.on; } };'
@@ -87,7 +87,7 @@ const fullView = (f) => f.fs && f.html && f.pos === 'fixed' && f.stage.join() ==
 // 畫面上的按鈕：開車的 HUD（多了「下車」）、走路的 HUD（搖桿、上車／升降機／睡覺的大按鈕、小地圖、換視角、右下角的圓按鈕）、疊在畫面上的去哪裡／直接回車庫／聲音、
 //   全螢幕鈕、比賽的 HUD：看得到的兩兩不重疊；全螢幕的時候都在螢幕裡面（離邊邊至少 4 px）
 const HUD_SEL = ['.dv-chip', '.dv-act', '.dv-act2', '.dv-map', '.dv-cam', '.dv-spd', '.dv-steer', '.dv-brk', '.dv-gas', '.dv-hb', '.wk-chip', '.wk-act', '.wk-map', '.wk-cam', '.wk-stick', '.wk-btns',
-  '#dests', '#destTog', '#moreTog', '#copTog', '#sizeTog', '#sizePop', '.elpanel', '#driveHome', '#dSndBtn', '#fsBtn', '#hud .trackbar', '#hud .tree', '#hud .clock', '#hud .gauge', '#hud .pedals', '#race'];
+  '#dests', '#destTog', '#moreTog', '#copTog', '#gaugeTog', '#sizeTog', '#sizePop', '.elpanel', '#driveHome', '#dSndBtn', '#fsBtn', '#hud .trackbar', '#hud .tree', '#hud .clock', '#hud .gauge', '#hud .pedals', '#race'];
 const hudClash = (inView = true) => p.evaluate(([inView, S]) => {
   // 橫拿打開的「去哪裡」：#dests 是 display: contents（按鈕直接排在 #drivebar 的格子裡）→ 裡面看得到的按鈕一個一個量
   const R = S.map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && !e.closest('[hidden]') && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden')
@@ -266,14 +266,21 @@ await p.addInitScript(() => {
     w.setInput(null); return { s: +(n / 60).toFixed(2), fade: !!window.__IN().doorFade, live, opened, out: live && !window.__IN().indoor, fadeFrames: ff };
   };
   // 村子裡的門（walker.doors 的一個）：站到門外 2 公尺朝門推，推到開始黑掉為止
+  H.doorBusy = (d, side = 3) => { // 內容 50：門口前面（往外 4 公尺、左右 side 公尺）有幾個路上的人、小動物
+    const N = window.__N && window.__N(); if (!N) return 0;
+    const nx = -Math.sin(d.ry), nz = -Math.cos(d.ry); let k = 0;
+    for (const q of N.peds.people) { if (!q.active || q.gone) continue; const dx = q.x - d.ax, dz = q.z - d.az, u = dx * nx + dz * nz, l = dz * nx - dx * nz; if (u > -4 && u < 0.8 && Math.abs(l) < side + (q.r || 0.3)) k++; }
+    return k;
+  };
   H.toDoor = (d) => { // 第 65 批：村子的房子、店、公寓（interiorFor 有的）門自己開：「開門」就按、走過門口就在裡面（不黑掉）；警察局、槍店照舊推到黑掉
     const w = W(), nx = -Math.sin(d.ry), nz = -Math.cos(d.ry), dir = Math.atan2(-nz, nx), live = !!(d.ref && window.__IN().interiorFor(d.ref));
+    let wt = 0; for (; wt < 600 && H.doorBusy(d); wt++) step(1); // 內容 50：門口前面 1 公尺站著一隻路過的變色龍（r 0.45），機器人直直走過去，兩個一起往旁邊讓、被擠到牆邊進不去（遊戲沒壞，人會繞過去）：先等門口前面沒有人、小動物（最多 10 秒）
     w.teleport({ x: d.ax - nx * 2, z: d.az - nz * 2, heading: dir }); step(20);
     let n = 0, ff = 0, opened = false; for (; n < 360 && (live ? !window.__IN().indoor : !window.__IN().doorFade); n++) {
       if (live && !opened && H.actText && H.actText() === '開門') { H.press(); opened = true; }
       const t = w.telemetry(), a = dir - t.camYaw; w.setInput({ x: -Math.sin(a) * 0.7, y: Math.cos(a) * 0.7 }); step(1); if (window.__IN().doorFade) ff++;
     }
-    w.setInput(null); return { s: +(n / 60).toFixed(2), fade: !!window.__IN().doorFade, live, opened, in: !!window.__IN().indoor?.live, fadeFrames: ff };
+    w.setInput(null); return { s: +(n / 60).toFixed(2), wait: +(wt / 60).toFixed(2), fade: !!window.__IN().doorFade, live, opened, in: !!window.__IN().indoor?.live, fadeFrames: ff };
   };
   // 在房子裡面的樣子（這一層）
   H.inInfo = () => {
@@ -303,6 +310,10 @@ await p.addInitScript(() => {
   H.press = () => { const e = act(); if (!e) return null; const s = e.querySelector('span').textContent; e.click(); return s; };
   H.act2 = () => { const e = document.querySelector('#stage .dv-act2'); return vis(e) ? e.querySelector('span').textContent : null; };
   H.press2 = () => { const e = document.querySelector('#stage .dv-act2'); if (!vis(e)) return null; const s = e.querySelector('span').textContent; e.click(); return s; };
+  // 第 98 批：引擎（上車是關著的：油門那顆「發動」；按一下＝起動馬達 0.8 秒；換檔桿下面「熄火」）；lampsOff＝這台車的燈關著的材質幾個／全部
+  H.engS = () => { const D = window.__D(), t = D.drv?.telemetry(), g = document.querySelector('#stage .dv-gas'), o = document.querySelector('#stage .dv-off'); let off = 0, all = 0; const miss = [], wk = (x) => { if (x.userData.seated) return; for (const m of Array.isArray(x.material) ? x.material : x.material ? [x.material] : []) { if (!m.userData.lamp) continue; all++; if (m.userData.lampOff) off++; else if (miss.length < 3) miss.push(`${x.name || x.type}:${m.name || m.type}`); } for (const c of x.children) wk(c); }; if (D.tripS?.car) wk(D.tripS.car); // 坐在車上的人（seated）不算；只算有車燈的材質（userData.lamp：會發光的那幾個；後照鏡的畫面那種換上去的材質不算）
+    return { engine: !!t?.engine, gas: g ? g.textContent : null, off: vis(o), voice: !!D.dvoice?.alive, gain: D.dvoice ? +D.dvoice.gain.toFixed(2) : null, lampsOff: `${off}/${all}`, miss }; };
+  H.start = () => { const d = window.__D().drv; d.setInput({ throttle: 1 }); window.__dstep(3); d.setInput(null); window.__dstep(60); return H.engS(); };
   // 電梯的面板（town.src.js elPanel）：看得到嗎、按鈕的字（4F 空 8…）、哪一層亮著、◀ ▶ 那一排；按一顆（字開頭是 label）
   H.elPanel = () => { const e = document.querySelector('#stage .elpanel'); if (!vis(e)) return { shown: false }; const b = [...e.querySelectorAll('.elg button')];
     return { shown: true, btns: b.map((x) => x.textContent.replace(/^(\dF|B\d)/, '$1 ').replace(/\s+/g, ' ').trim()), on: b.filter((x) => x.classList.contains('on')).map((x) => x.textContent.slice(0, 2)).join(), row: vis(e.querySelector('.elr')) }; };
@@ -525,20 +536,26 @@ const rnd = await p.evaluate(() => {
   return { frames, bad };
 });
 check(!rnd.bad.length, `random walking inside the garage (10 × 3 s, walk/run, random camera): never inside a wall/car/door, camera never inside or behind a wall (${rnd.frames} frames${rnd.bad.length ? ' — ' + rnd.bad.join(' | ') : ''})`);
-// 走去 GC8 的駕駛座（車子左邊＝車庫本地 −z）：「上車 · GC8」
-const w2 = await p.evaluate(() => { const D = window.__D(), H = window.__H, W = D.walker, a = H.gw(-4.5, -4, -1.05); W.teleport(a); H.step(20); const r = H.walkLocal([[-2.6, -2.6], [-0.6, -2.3]]); return { r, act: H.actText(), near: W.telemetry().near }; });
-check(w2.r.ok && w2.act === '上車 · GC8' && w2.near === 'gc8', `walk up to GC8: 「${w2.act}」 (walked ${w2.r.s?.toFixed(1)} s)`);
+// 走去 GC8 旁邊（車子左邊＝車庫本地 −z，離車身 1.5 公尺）：「上車 · GC8」（第 98 批：站在車門旁邊才是「開車門」，cardoor-test 測；GC8 右駕，左邊的門是副駕駛座）
+const w2 = await p.evaluate(() => {
+  const D = window.__D(), H = window.__H, W = D.walker, a = H.gw(-4.5, -4, -1.05); W.teleport(a); H.step(20); const r = H.walkLocal([[-2.6, -2.6], [-0.6, -2.3]]);
+  const wa2 = () => { const e = document.querySelector('#stage .wk-act2'); return e && !e.hidden && !e.closest('[hidden]') && e.getClientRects().length ? e.querySelector('span').textContent : null; };
+  return { r, act: H.actText(), a2: wa2(), near: W.telemetry().near };
+});
+check(w2.r.ok && w2.act === '上車 · GC8' && w2.a2 == null && w2.near === 'gc8', `walk up to GC8: 「${w2.act}」 (walked ${w2.r.s?.toFixed(1)} s)`);
 // 車子旁邊：大按鈕「上車 · GC8」＋右下角的圓按鈕（第 3 批的「揍」，先放一顆一樣大的）也都不重疊
 await p.evaluate(() => window.__D().walker.setButtons([{ id: 'punch', label: '揍', key: 'KeyF', onClick() {} }]));
 clash = await hudClash(); const clashNear = await sizeSweep();
 await p.evaluate(() => window.__D().walker.setButtons(null));
 check(!clash && !clashNear, `on foot next to a car (big 「上車 · GC8」 + a round button bottom right): nothing overlapping on any screen (${[clash, clashNear].filter(Boolean).join(' / ') || 'ok'})`);
 await drawAndShot('3-near-car');
-const bd = await p.evaluate(() => { const H = window.__H, pressed = H.press(), r = H.board(); return { pressed, ...r }; });
+const bd = await p.evaluate(() => { const H = window.__H, pressed = H.press(), r = H.board(), R = window.__CD().rig, d = R && R.doors.find((x) => x.D.side > 0 && x.D.row === 0); return { pressed, ...r, drDoor: d ? d.t : null, doors: R && R.doors.map((x) => x.t) }; }); // 第 98 批：GC8 右駕：走去右邊的門，門自己打開
 await p.evaluate(() => window.__H.step(40));
-const inCar = await p.evaluate(() => { const D = window.__D(), H = window.__H, t = D.drv?.telemetry(), sp = D.VIL.places.garage.spawn; return { drv: !!D.drv, act: H.actText(), act2: H.act2(), paused: t?.paused, at: t && Math.hypot(t.x - sp.x, t.z - sp.z), hidden: D.walker.telemetry().hidden, wk: H.visible('#stage .wk'), dv: H.visible('#stage .dv'), voice: !!D.dvoice?.alive, cur: D.cur, shadow: !!D.TR.scene.getObjectByName('park-shadow')?.visible, dshadow: !!D.TR.scene.getObjectByName('drive-shadow')?.visible }; });
+const inCar = await p.evaluate(() => { const D = window.__D(), H = window.__H, t = D.drv?.telemetry(), sp = D.VIL.places.garage.spawn; return { drv: !!D.drv, act: H.actText(), act2: H.act2(), paused: t?.paused, at: t && Math.hypot(t.x - sp.x, t.z - sp.z), hidden: D.walker.telemetry().hidden, wk: H.visible('#stage .wk'), dv: H.visible('#stage .dv'), voice: !!D.dvoice?.alive, cur: D.cur, shadow: !!D.TR.scene.getObjectByName('park-shadow')?.visible, dshadow: !!D.TR.scene.getObjectByName('drive-shadow')?.visible, eng: H.engS() }; });
 console.log('  上車:', JSON.stringify(bd), JSON.stringify(inCar));
-check(bd.pressed === '上車 · GC8' && bd.modes.join('>') === 'in>seat>off' && inCar.drv && !inCar.paused && inCar.at < 0.01 && inCar.hidden && !inCar.wk && inCar.dv && inCar.voice && inCar.cur === 'gc8' && !inCar.shadow && inCar.dshadow, '上車: walks to the door, sits, character hidden, GC8 drives from where it was parked (engine on, drive HUD, one shadow)');
+check(bd.pressed === '上車 · GC8' && bd.modes.join('>') === 'in>seat>off' && bd.drDoor === 1 && bd.doors.filter((x) => x > 0).length === 1 && inCar.drv && !inCar.paused && inCar.at < 0.01 && inCar.hidden && !inCar.wk && inCar.dv && !inCar.voice && inCar.cur === 'gc8' && !inCar.shadow && inCar.dshadow, '上車: walks round to the driver\'s door (GC8 is right-hand drive: the right one), it opens by itself, sits, character hidden, GC8 drives from where it was parked (drive HUD, one shadow; engine still off)');
+const eng1 = await p.evaluate(() => window.__H.start()), [lo1, la1] = inCar.eng.lampsOff.split('/').map(Number);
+check(!inCar.eng.engine && /發動/.test(inCar.eng.gas) && !inCar.eng.off && lo1 === la1 && la1 > 0 && eng1.engine && eng1.voice && eng1.gas === '油門' && eng1.off && eng1.lampsOff.startsWith('0/'), `第 98 批 上車引擎是關著的（「${inCar.eng.gas}」、沒有「熄火」、燈關著 ${inCar.eng.lampsOff} ${inCar.eng.miss.join(' ')}）；按「發動」：引擎聲、「油門」、「熄火」出來、燈開了（關著的 ${eng1.lampsOff}）`);
 check(inCar.act === '開鐵捲門' && inCar.act2 === '下車', `in the car with the door closed BOTH buttons show: big 「${inCar.act}」 and the separate 「${inCar.act2}」`);
 // Nick 2026-10-14「第一人稱方向盤要轉」：駕駛座的方向盤跟著 steer 轉（右轉＝從駕駛看順時針，打到底 90 度）；轉向柱不轉
 const swh = await p.evaluate(() => { const D = window.__D(), c = D.tripS?.cabin, g = c?.getObjectByName('cabin-wheel'), H = window.__H; if (!g) return { g: false };
@@ -637,10 +654,12 @@ const out1 = await p.evaluate(() => {
   const D = window.__D(), H = window.__H; D.drv.teleport(D.VIL.places.garage.spawn); window.__dstep(3); window.__drv0 = D.drv;
   const pressed = H.press2(); H.step(2); const m1 = D.walker.mode; H.step(40);
   const t = D.walker.telemetry(), q = H.gl(t.x, t.z), c = D.tripS.car, sp = D.VIL.places.garage.spawn;
-  return { pressed, m1, mode: t.mode, local: [+q.x.toFixed(2), +q.z.toFixed(2)], paused: D.drv.telemetry().paused, car: Math.hypot(c.position.x - sp.x, c.position.z - sp.z), voice: !!window.__D().dvoice, dshadow: !!D.TR.scene.getObjectByName('drive-shadow')?.visible, dv: H.visible('#stage .dv'), wk: H.visible('#stage .wk') };
+  const e1 = H.engS(); for (let i = 0; i < 25; i++) H.step(1); D.walker.teleport(H.gw(5, -9, 0)); H.step(10); const far = H.engS(); D.walker.teleport({ x: t.x, z: t.z, heading: t.heading }); H.step(10);
+  return { pressed, m1, mode: t.mode, local: [+q.x.toFixed(2), +q.z.toFixed(2)], paused: D.drv.telemetry().paused, car: Math.hypot(c.position.x - sp.x, c.position.z - sp.z), voice: !!window.__D().dvoice, dshadow: !!D.TR.scene.getObjectByName('drive-shadow')?.visible, dv: H.visible('#stage .dv'), wk: H.visible('#stage .wk'), e1, far };
 });
 console.log('  下車:', JSON.stringify(out1));
-check(out1.pressed === '下車' && out1.m1 === 'out' && out1.mode === 'walk' && out1.paused && out1.car < 1e-6 && !out1.voice && out1.dshadow && !out1.dv && out1.wk && out1.local[1] < -1.0, '下車 → steps out on the driver side (left), engine off, the car stays where it stopped (with its shadow), walking HUD back');
+check(out1.pressed === '下車' && out1.m1 === 'out' && out1.mode === 'walk' && out1.paused && out1.car < 1e-6 && out1.dshadow && !out1.dv && out1.wk && out1.local[1] > 1.0, '下車 → steps out on the driver side (第 98 批: GC8 is right-hand drive, so the right), the car stays where it stopped (with its shadow), walking HUD back');
+check(out1.voice && out1.e1.engine && out1.e1.lampsOff.startsWith('0/') && out1.e1.gain > 0.5 && out1.far.voice && out1.far.gain < out1.e1.gain - 0.2, `第 98 批 下車：車子照樣發動著（引擎聲、燈亮著）；走遠一點引擎聲變小（${out1.e1.gain} → ${out1.far.gain}）`);
 cm = await carsMatch();
 check(cm.keys.join() === 'gc8(parked)' && !cm.bad.length, `the car you got out of is boardable where it stands (${cm.keys.join(', ')}${cm.bad.length ? ' — ' + cm.bad.join('; ') : ''})`);
 await drawAndShot('5-got-out');
@@ -680,11 +699,11 @@ const hdoor = await p.evaluate(() => {
   const D = window.__D(), H = window.__H, W = D.walker, X = window.__IN(), t0 = W.telemetry(), cols = H.cols(), R = W.character.radius;
   const out = (d) => { const nx = -Math.sin(d.ry), nz = -Math.cos(d.ry); return { x: d.ax - nx * 2, z: d.az - nz * 2 }; };
   const all = W.doors.map((d) => d.ref).filter(Boolean), open = all.filter((b) => X.interiorFor(b)).length, shut = all.filter((b) => !X.interiorFor(b)).map((b) => b.kind).sort().join(',');
-  const ds = W.doors.filter((d) => d.ref?.kind === 'house' && d.ref.floors >= 1 && /* 第 10 批：房子最多 2 層；第 18 批：1 層 */  X.interiorFor(d.ref) && !H.inside(cols, out(d).x, 1, out(d).z, R + 0.1)).sort((a, b) => Math.hypot(a.ax - t0.x, a.az - t0.z) - Math.hypot(b.ax - t0.x, b.az - t0.z));
+  const ds0 = W.doors.filter((d) => d.ref?.kind === 'house' && d.ref.floors >= 1 && /* 第 10 批：房子最多 2 層；第 18 批：1 層 */  X.interiorFor(d.ref) && !H.inside(cols, out(d).x, 1, out(d).z, R + 0.1)), ds = ds0.filter((d) => !H.doorBusy(d)).sort((a, b) => Math.hypot(a.ax - t0.x, a.az - t0.z) - Math.hypot(b.ax - t0.x, b.az - t0.z));
   const d = ds[0]; if (!d) return { n: 0 };
   window.__hb = d.ref; window.__hback = { x: t0.x, z: t0.z, heading: t0.heading };
   const dist0 = W.cameraDist, r = H.toDoor(d), info = X.interiorFor(d.ref);
-  return { n: ds.length, doors: all.length, open, shut, dealer: all.some((b) => b.kind === 'dealer'), ...r, name: info.name, floors: info.floors + (d.ref.roof ? 1 : 0), warm: X.HOUSE_WARM, dist0 };
+  return { n: ds.length, busy: ds0.length - ds.length, doors: all.length, open, shut, dealer: all.some((b) => b.kind === 'dealer'), ...r, name: info.name, floors: info.floors + (d.ref.roof ? 1 : 0), warm: X.HOUSE_WARM, dist0 };
 });
 const hw0 = await doorDone();
 const hin = await p.evaluate(() => { const H = window.__H, X = window.__IN(), I = X.indoor?.I, q = H.inInfo(); return { ...q, at: I ? +Math.hypot(q.x - I.spawn.x, q.z - I.spawn.z).toFixed(3) : null, kids: X.indoor?.scene.children.length }; });
@@ -788,7 +807,7 @@ const again = await p.evaluate(() => {
   return { ok: r.ok, act, pressed, modes: b.modes, same: D.drv === window.__drv0, paused: t.paused, at: Math.hypot(t.x - sp.x, t.z - sp.z), voice: !!window.__D().dvoice?.alive, hidden: D.walker.telemetry().hidden, act2: H.act2(), act1: H.actText() };
 });
 console.log('  上車 again:', JSON.stringify(again));
-check(again.ok && again.act === '上車 · GC8' && again.modes.join('>') === 'in>seat>off' && again.same && !again.paused && again.at < 1e-6 && again.voice && again.hidden && again.act2 === '下車' && again.act1 == null, 'walked back to GC8 and got in: the same car carries on from where it was parked (engine back on); door open → only 下車 shows');
+check(again.ok && again.act === '上車 · GC8' && again.modes.join('>') === 'in>seat>off' && again.same && !again.paused && again.at < 1e-6 && again.voice && again.hidden && again.act2 === '下車' && again.act1 === '關車門', `walked back to GC8 (its door still open since 下車) and got in: the same car carries on from where it was parked (engine still running); roller door open, car door open → 「${again.act1}」＋「下車」 (第 98 批)`);
 // 開著的時候沒有「下車」，停住才有
 const mv = await p.evaluate(() => {
   const D = window.__D(), H = window.__H, d = D.drv; d.setInput({ throttle: 0.5, brake: 0, steer: 0 }); window.__dstep(45);
@@ -878,7 +897,7 @@ di = await driveInfo();
 const sw = await p.evaluate(() => { const D = window.__D(), H = window.__H, ex = D.VIL.places.dealer.exit, t = D.drv.telemetry(), b1 = H.gw(D.TOWER_BAYS[1].x, D.TOWER_BAYS[1].z), g = D.tripPose.gc8;
   return { money: window.__G().money, owned: [...window.__G().owned], atExit: Math.hypot(t.x - ex.x, t.z - ex.z) < 0.05, tripIsS: D.tripS === window.__S(), built: Object.keys(D.built), gc8Bay: g.tw === 1 ? Math.hypot(g.x - b1.x, g.z - b1.z) : 99, tripFull: D.tripFull, on: D.LODS.gc8.lod.car.parent?.name }; });
 console.log('  bought:', JSON.stringify(sw), JSON.stringify(di), '| lods', JSON.stringify(await lodAt()));
-check(sw.money === m0 - 200 && sw.owned.includes('supra') && sw.atExit && sw.tripIsS && di.cur === 'supra' && di.dest === 'garage' && di.voice && !di.paused && sw.tripFull === 'supra', 'bought SUPRA: new car waits at the dealer exit, destination home');
+check(sw.money === m0 - 200 && sw.owned.includes('supra') && sw.atExit && sw.tripIsS && di.cur === 'supra' && di.dest === 'garage' && !di.voice && !di.paused && sw.tripFull === 'supra', 'bought SUPRA: new car waits at the dealer exit, destination home (engine off until 發動)');
 const la4 = await lodAt();
 check(la4.gc8 === 'town-garage' && la4.yaris === 'town-garage' && sw.gc8Bay < 1e-6 && sw.on === 'towerBay2' && !String(la4.supra).startsWith('town'), 'old GC8 went to the first free spot in the tower (2 樓 2 號, next to YARIS); SUPRA left the showroom');
 await p.waitForFunction(() => /車行幫你送回車庫了/.test(document.querySelector('#stage .dv-toast')?.textContent || ''), null, { timeout: 15000 });
@@ -1025,12 +1044,12 @@ const yl = await p.evaluate(() => {
     supraOn: L.parent?.name, twr0: D.TWR[0], oldHidden: !D.built.supra || !D.built.supra.car.visible || D.built.supra.car.parent !== D.TR.scene, toast: H.toast() };
 });
 console.log('  switched:', JSON.stringify(yl), '| lods', JSON.stringify(await lodAt()));
-check(sy.pressed === '上車 · YARIS' && sy.modes.join('>') === 'in>seat>off' && /YARIS 發動中/.test(sy.toast) && yl.cur === 'yaris' && yl.S && yl.full && yl.atBay < 0.01 && Math.abs(yl.y - 4.5) < 0.02 && !yl.paused && yl.voice && yl.act2 === '下車' && !yl.yarisLod && yl.twr0 === null,
-  'switched cars on foot upstairs: YARIS (light-weight in 2 樓 1 號) became the full car on the 2F floor; its spot is free now; engine on; 下車 available');
+check(sy.pressed === '上車 · YARIS' && sy.modes.join('>') === 'in>seat>off' && /YARIS 準備中/.test(sy.toast) && yl.cur === 'yaris' && yl.S && yl.full && yl.atBay < 0.01 && Math.abs(yl.y - 4.5) < 0.02 && !yl.paused && !yl.voice && yl.act2 === '下車' && !yl.yarisLod && yl.twr0 === null,
+  'switched cars on foot upstairs: YARIS (light-weight in 2 樓 1 號) became the full car on the 2F floor; its spot is free now; engine off (press 發動); 下車 available');
 check(yl.supraOn?.startsWith('towerBay') && yl.oldHidden && /倒車回到電梯上，按 1F/.test(yl.toast), `SUPRA stays in its 3F spot (light-weight); a hint says how to get down: 「${yl.toast}」`);
 // 倒車回到電梯上 → 1F：電梯下去，自己轉到車頭朝鐵捲門
 const dn7 = await p.evaluate(() => {
-  const D = window.__D(), H = window.__H, d = D.drv; let n = 0;
+  const D = window.__D(), H = window.__H, d = D.drv; let n = 0; H.start(); // 第 98 批：上車引擎是關著的：先發動才能倒車
   for (; n < 900; n++) { const t = d.telemetry(), q = H.gl(t.x, t.z), r = Math.hypot(q.x, q.z); d.setInput(n < 30 ? { brake: 1 } : r > 1.0 ? { brake: 0.5 } : { throttle: 1 }); window.__dstep(1); if (n > 40 && r <= 1.0 && Math.abs(t.v) < 0.05) break; }
   d.setInput(null); window.__dstep(20); const panel = H.elPanel(), h0 = D.drv.telemetry().heading, left = H.elClick('◀'); H.elWait(); const dh = +H.wrapA(window.__D().drv.telemetry().heading - h0).toFixed(4); // 先往左轉一格：下樓的時候要自己轉回來
   const pressed = H.elClick('1F'), w = H.elWait(), D2 = window.__D(), t = D2.drv.telemetry(), q = H.gl(t.x, t.z), c = D2.tripS.car; c.updateMatrixWorld(true);

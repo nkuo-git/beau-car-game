@@ -520,6 +520,13 @@ function makeMaskTextures(look = SUPRA_LOOK) {
 const VERT_DECL = 'varying vec3 vP; varying vec3 vN;\n';
 // 第 30 批（look.js 的晚上）：所有完整的車共用一個「燈亮多少」（0 白天、1 晚上）：大燈（lamp）、尾燈（red）自己發光；車庫頁、白天是 0 ＝ 跟以前一樣
 const PAINT_NIGHT = { value: 0 };
+// 第 98 批（Nick「熄火時大燈也要關掉」）：每個材質自己的「燈亮多少」：material.userData.lampOff＝這台車熄火了（燈不亮）；其他照 PAINT_NIGHT
+function nightU(m) { return { get value() { return m.userData.lampOff ? 0 : PAINT_NIGHT.value; } }; }
+// 第 98 批：一台車的燈開／關（熄火＝關；town.src.js 照引擎）
+function carLamps(obj, on) {
+  if (!obj) return;
+  obj.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) m.userData.lampOff = !on; });
+}
 const MASK_FN = `
 uniform sampler2D tSide, tFront, tRear, tTop, tLivR, tLivL, tLivF;
 uniform float uXr, uXf, uLiv, uGlassY, uNight, uUnderY;
@@ -544,8 +551,9 @@ function inject(shader, tex) {
 
 // 車漆那一層：玻璃的地方挖掉，其他依照投影圖改顏色、粗糙度、金屬感
 function patchPaint(mat, tex) {
+  mat.userData.lamp = true; // 第 98 批：這個材質有車燈（熄火 lampOff 就不亮）
   mat.onBeforeCompile = (shader) => {
-    inject(shader, tex); shader.uniforms.uNight = PAINT_NIGHT;
+    inject(shader, tex); shader.uniforms.uNight = nightU(mat); // 第 98 批：熄火的車燈不亮
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += uNight * (vec3(2.4, 2.3, 2.0) * lamp * (1.0 - 0.5 * lens) + vec3(1.3, 0.04, 0.02) * red);
@@ -1846,8 +1854,9 @@ function bakedMasks(tex) {
 // 燈：晚上（PAINT_NIGHT）自己發光；how：'all' 整片、'red' 只有紅色的地方（尾燈：倒車燈不要紅）
 function bakedNight(m, rgb, how = 'all') {
   const k = how === 'red' ? 'clamp((diffuseColor.r - max(diffuseColor.g, diffuseColor.b)) * 2.5, 0.0, 1.0)' : '1.0';
+  m.userData.lamp = true; // 第 98 批：這個材質有車燈（熄火 lampOff 就不亮）
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = PAINT_NIGHT;
+    sh.uniforms.uNight = nightU(m); // 第 98 批：熄火的車燈不亮
     sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += uNight * vec3(${rgb.map((v) => v.toFixed(3)).join(', ')}) * ${k};`);
   };
@@ -2219,6 +2228,8 @@ const CABIN3D = (() => {
   const SPEED = (u, v, r, max = 260, o = {}) => ({ k: 'speed', u, v, r, max, step: 20, sub: 2, every: max > 200 ? 2 : 1, label: 'km/h', ...o });
   const SMALL = (u, v, r, lo, hi, val, o = {}) => ({ k: 'small', u, v, r, lo, hi, val, ...o });
   const BOOST = (u, v, r, o = {}) => ({ k: 'static', u, v, r, min: -1, max: 1, step: 0.5, sub: 5, every: 2, label: '×100kPa', val: -0.55, ...o });
+  // 第 98 批：小螢幕（w×h）：role 'gear' 檔位（預設）、'speed' 時速數字、'power' 馬力、'map' 地圖；txt＝螢幕上的小字
+  const TFT = (u, v, w, h, o = {}) => ({ k: 'tft', u, v, w, h, ...o });
 
   // ---- 每台車的樣子 ----
   // eye：駕駛眼睛 [x, y]（z＝駕駛側 × zD）；H 點（屁股）＝眼睛往前 0.16、往下 0.64
@@ -2236,7 +2247,7 @@ const CABIN3D = (() => {
         rim: 0x151517, spoke: 0x8e939a, hub: 0x18191b, roof: 0x5a5c60, hl: 0x505256, cage: 0xd6d8da, metal: 0xc4c8cd, knob: 0xc4c8cd, needle: 0xff5a1a, marker: 0xd01818 },
       dash: { xr: 0.40, yt: 0.925, yl: 0.60, slant: 0.05, wrap: 0.10, bulge: 0.03 },
       cl: { w: 0.40, h: 0.14, depth: 0.095, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f2f2f2',
-        dials: [SPEED(-0.128, -0.004, 0.057, 260), TACH(0, 0.002, 0.066, 9, 7), SMALL(0.13, 0.028, 0.03, 'E', 'F', 0.72), SMALL(0.13, -0.036, 0.03, 'C', 'H', 0.45)] },
+        dials: [SPEED(-0.128, -0.004, 0.057, 260), TACH(0, 0.002, 0.066, 9, 7.2), SMALL(0.13, 0.028, 0.03, 'E', 'F', 0.72), SMALL(0.13, -0.036, 0.03, 'C', 'H', 0.45)] },
       stack: { w: 0.27, x1: 0.50, y1: 0.40, turn: 12, kind: 'radio' },
       wheel: { r: 0.185, reach: 0.43, drop: 0.29, col: 23, spokes: [90, 270, 180], hub: 'pad' },
       shift: 'manual', hand: true, pedals: 3, rear: 'bench', bench: { x: -1.04, L: 0.46, h: 0.12, a: 22 }, bulk: -0.88, cage: true, // 第 57 批：真的 Supra（A80）是 2+2：後面兩個小小的位子（低低的椅墊，在防滾籠後面）
@@ -2247,7 +2258,7 @@ const CABIN3D = (() => {
         rim: 0x151517, spoke: 0x1d1e21, hub: 0x1d1e21, roof: 0x5e6065, hl: 0x54565b, metal: 0xb4b8be, knob: 0x1b1b1d, needle: 0xff4a18 },
       dash: { xr: 0.42, yt: 0.935, yl: 0.62, slant: 0.06, wrap: 0.05 },
       cl: { w: 0.44, h: 0.15, depth: 0.10, rise: 0.04, type: 'analog', face: '#0a0a0c', ink: '#f0f0f0',
-        dials: [SPEED(-0.148, -0.004, 0.058, 180), TACH(0, 0.002, 0.068, 9, 8), BOOST(0.148, -0.004, 0.05), SMALL(-0.2, -0.052, 0.02, 'E', 'F', 0.7), SMALL(0.2, -0.052, 0.02, 'C', 'H', 0.45)] },
+        dials: [SPEED(-0.148, -0.004, 0.058, 180), TACH(0, 0.002, 0.068, 10, 8), BOOST(0.148, -0.004, 0.05), SMALL(-0.2, -0.052, 0.02, 'E', 'F', 0.7), SMALL(0.2, -0.052, 0.02, 'C', 'H', 0.45)] },
       mfd: { w: 0.16, h: 0.08 },
       stack: { w: 0.26, x1: 0.50, y1: 0.42, kind: 'radio' },
       wheel: { r: 0.185, reach: 0.43, drop: 0.30, col: 22, spokes: [90, 270, 180], hub: 'pad' },
@@ -2259,7 +2270,7 @@ const CABIN3D = (() => {
         rim: 0x141416, spoke: 0x1b1c1e, hub: 0x1b1c1e, roof: 0x77797d, hl: 0x6a6c70, metal: 0xc0c4c9, knob: 0xc0c4c9, needle: 0xff4a18 },
       dash: { xr: 0.42, yt: 0.915, yl: 0.62, slant: 0.05, wrap: 0.04 },
       cl: { w: 0.40, h: 0.145, depth: 0.09, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0',
-        dials: [SMALL(-0.135, 0.03, 0.03, 'C', 'H', 0.45), SMALL(-0.135, -0.035, 0.03, 'E', 'F', 0.8), TACH(0, 0, 0.068, 9, 8, { face: '#e8e8e4', ink: '#111111' }), SPEED(0.135, 0, 0.058, 180)] },
+        dials: [SPEED(-0.135, 0, 0.058, 180), TACH(0, 0, 0.068, 9, 8, { face: '#e8e8e4', ink: '#111111' }), SMALL(0.135, 0.03, 0.03, 'E', 'F', 0.8), SMALL(0.135, -0.035, 0.03, 'C', 'H', 0.45)] }, // 第 98 批：真的 GC8：時速左、轉速中間、油量水溫右
       stack: { w: 0.25, x1: 0.50, y1: 0.40, kind: 'knobs' },
       wheel: { r: 0.18, reach: 0.42, drop: 0.30, col: 22, spokes: [90, 270, 180], sw: 0.03, hub: 'round' },
       shift: 'manual', hand: true, pedals: 3, rear: 'bench', bench: { x: -0.92, L: 0.56, n: 3 }, // 第 57 批：n 3＝後座三個位子（真的車 5 人座）
@@ -2270,7 +2281,7 @@ const CABIN3D = (() => {
         rim: 0x141416, spoke: 0x6e7278, hub: 0x18181a, hl: 0x2e2f33, metal: 0xb8bcc2, knob: 0x1c1c1e, needle: 0xff3a1a },
       dash: { xr: 0.45, yt: 1.035, yl: 0.72, slant: 0.05, wrap: 0.03 },
       cl: { w: 0.40, h: 0.14, depth: 0.09, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0',
-        dials: [TACH(-0.118, 0, 0.062, 8, 7), SPEED(0.118, 0, 0.062, 260), { k: 'tft', u: 0, v: 0, w: 0.085, h: 0.1 }] },
+        dials: [TACH(-0.118, 0, 0.062, 8, 7), SPEED(0.118, 0, 0.062, 260), TFT(0, 0, 0.085, 0.1, { txt: '4WD' })] },
       scr: { w: 0.21, h: 0.12 },
       stack: { w: 0.25, x1: 0.53, y1: 0.46, kind: 'knobs' },
       wheel: { r: 0.18, reach: 0.42, drop: 0.30, col: 24, spokes: [90, 270, 180], hub: 'pad' },
@@ -2281,7 +2292,7 @@ const CABIN3D = (() => {
       c: { dash: 0x151618, top: 0x111214, low: 0x131416, acc: 0x1c1d20, carpet: 0x1a1a1b, door: 0xa4643a, doorIn: 0x8e5430, sb: 0xa8683a, si: 0x93582f, sp: 0x5e3419, ss: 0x16171a,
         rim: 0x151517, rimTop: 0x1b1c1f, spoke: 0x1b1c1f, hub: 0x151517, hl: 0x1c1c1e, metal: 0xb8bcc2, knob: 0xb8bcc2, needle: 0xff2a1a },
       dash: { xr: 0.40, yt: 0.77, yl: 0.64, slant: 0.03 },
-      cl: { w: 0.40, h: 0.11, depth: 0.07, rise: 0.03, type: 'digital', bend: 0.45 },
+      cl: { w: 0.40, h: 0.11, depth: 0.07, rise: 0.03, type: 'digital', bend: 0.45, max: 10, red: 9.5 },
       stack: { w: 0.20, x1: 0.46, y1: 0.50, kind: 'ferrari' },
       wheel: { r: 0.175, reach: 0.42, drop: 0.28, col: 20, spokes: [90, 270, 180], fb: 0.78, hub: 'pad', paddles: true, top: true, start: true },
       shift: 'bridge', hand: false, pedals: 2, rear: 'bulk', bulk: -0.80,
@@ -2301,7 +2312,7 @@ const CABIN3D = (() => {
       c: { dash: 0x17181a, top: 0x131416, low: 0x151618, acc: 0x484b50, carpet: 0x151517, door: 0x19191b, doorIn: 0x222326, sb: 0x151517, si: 0x1c1d20, sp: 0x9bd400, ss: 0x141416,
         rim: 0x151517, spoke: 0x2a2b2e, hub: 0x151517, hl: 0x1c1c1e, metal: 0xb8bcc2, knob: 0x1c1c1e, needle: 0xff3a1a },
       dash: { xr: 0.40, yt: 0.83, yl: 0.63, slant: 0.04 },
-      cl: { w: 0.40, h: 0.13, depth: 0.09, rise: 0.03, type: 'digital' },
+      cl: { w: 0.40, h: 0.13, depth: 0.09, rise: 0.03, type: 'digital', style: 'round', max: 10, red: 9.15 }, // 第 98 批：中間指針轉速、兩邊圓的小螢幕
       stack: { w: 0.22, x1: 0.12, y1: 0.47, kind: 'glass' },
       wheel: { r: 0.18, reach: 0.42, drop: 0.29, col: 21, spokes: [90, 270, 180], hub: 'pad', paddles: true },
       shift: 'toggle', hand: false, pedals: 2, rear: 'bulk', bulk: -0.60,
@@ -2324,7 +2335,7 @@ const CABIN3D = (() => {
         rim: 0x151517, spoke: 0x9a9ea4, hub: 0x151517, hl: 0x1c1c1e, metal: 0xc0c4c9, knob: 0xc0c4c9, needle: 0xff3a1a },
       dash: { xr: 0.37, yt: 0.80, yl: 0.65, slant: 0.04, wrap: 0.06 },
       cl: { w: 0.38, h: 0.13, depth: 0.08, rise: 0.03, type: 'analog', face: '#0a0a0c', ink: '#f2f2f2',
-        dials: [{ k: 'tft', u: -0.13, v: 0, w: 0.09, h: 0.09 }, SPEED(0, 0, 0.064, 500, { step: 50, every: 2 }), { k: 'tft', u: 0.13, v: 0, w: 0.09, h: 0.09 }] },
+        dials: [TACH(-0.13, 0, 0.042, 7, 6.7, { scr: true }), SPEED(0, 0, 0.064, 500, { step: 50, every: 2 }), TFT(0.13, 0, 0.09, 0.09, { role: 'power' })] }, // 第 98 批：轉速在左邊的小螢幕、右邊馬力
       stack: { w: 0.16, x1: 0.42, y1: 0.48, kind: 'knobs' },
       wheel: { r: 0.18, reach: 0.42, drop: 0.29, col: 21, spokes: [90, 270, 180], fb: 0.8, hub: 'pad', paddles: true },
       shift: 'toggle', hand: false, pedals: 2, rear: 'bulk', bulk: -0.70,
@@ -2332,10 +2343,10 @@ const CABIN3D = (() => {
     ae86: { // 80 年代的小跑車：右駕手排、方方的儀表板；中間大轉速表、左邊時速、右邊小錶；後座
       lhd: false, zD: 0.36, eye: [-0.28, 1.16], fov: 72,
       c: { dash: 0x222326, top: 0x1b1c1f, low: 0x1e1f22, acc: 0x3a3c40, carpet: 0x19191b, door: 0x232427, doorIn: 0x4a4b50, sb: 0x1d1e21, si: 0x55575c, ss: 0x161719,
-        rim: 0x18181a, spoke: 0x1f2023, hub: 0x1f2023, roof: 0x6c6e72, hl: 0x606266, metal: 0xb4b8be, knob: 0x1b1b1d, needle: 0xff6a1a },
+        rim: 0x18181a, spoke: 0x1f2023, hub: 0x1f2023, roof: 0x6c6e72, hl: 0x606266, metal: 0xb4b8be, knob: 0x1b1b1d, needle: 0xf2f2f2 }, // 第 98 批：白指針
       dash: { xr: 0.38, yt: 0.895, yl: 0.62, slant: 0.07, wrap: 0.02 },
       cl: { w: 0.42, h: 0.15, depth: 0.11, rise: 0.04, type: 'analog', face: '#0c0c0e', ink: '#ececec',
-        dials: [SPEED(-0.14, 0, 0.06, 180), TACH(0, 0, 0.07, 9, 7.5), SMALL(0.145, 0.032, 0.03, 'E', 'F', 0.6), SMALL(0.145, -0.036, 0.03, 'C', 'H', 0.5)] },
+        dials: [SPEED(-0.14, 0, 0.06, 180), TACH(0, 0, 0.07, 9, 7.6), SMALL(0.145, 0.032, 0.03, 'E', 'F', 0.6), SMALL(0.145, -0.036, 0.03, 'C', 'H', 0.5)] },
       stack: { w: 0.26, x1: 0.48, y1: 0.42, kind: 'knobs' },
       wheel: { r: 0.185, reach: 0.43, drop: 0.30, col: 24, spokes: [90, 270, 180], sw: 0.035, hub: 'pad' },
       shift: 'manual', hand: true, pedals: 3, rear: 'bench', bench: { x: -0.84, L: 0.58 },
@@ -2345,7 +2356,7 @@ const CABIN3D = (() => {
       c: { dash: 0x151618, top: 0x111214, low: 0x131416, acc: 0x2a2b2e, carpet: 0x141416, door: 0x18191b, doorIn: 0x232427, sb: 0x141416, si: 0x1e1f22, sp: 0xe8b818, ss: 0x18191c,
         rim: 0x141416, rimTop: 0x1b1c1f, spoke: 0x1b1c1f, hub: 0x141416, hl: 0x1a1a1c, metal: 0xb8bcc2, knob: 0xb8bcc2, needle: 0xff2a1a },
       dash: { xr: 0.40, yt: 0.80, yl: 0.59, slant: 0.04 },
-      cl: { w: 0.36, h: 0.12, depth: 0.08, rise: 0.03, type: 'digital', acc: '#ffcf2a', max: 9, red: 8.5, mode: 'CORSA', gear: '3' },
+      cl: { w: 0.36, h: 0.12, depth: 0.08, rise: 0.03, type: 'digital', style: 'ring', acc: '#ffcf2a', max: 9, red: 8.5, mode: 'STRADA', gear: '3' }, // 第 98 批：中間黃色一圈轉速、大大的檔位
       stack: { w: 0.20, x1: 0.46, y1: 0.48, kind: 'ferrari' },
       wheel: { r: 0.175, reach: 0.42, drop: 0.28, col: 20, spokes: [90, 270, 180], fb: 0.78, hub: 'pad', paddles: true, top: true },
       shift: 'toggle', hand: false, pedals: 2, rear: 'bulk', bulk: -0.76,
@@ -2355,7 +2366,8 @@ const CABIN3D = (() => {
       c: { dash: 0x2a2b2e, top: 0x222326, low: 0x27282b, acc: 0x8a8d92, carpet: 0x1c1c1e, door: 0x2c2d30, doorIn: 0x6e6a62, sb: 0x4a4740, si: 0x6a665c, ss: 0x2a2b2e,
         rim: 0x1a1a1c, spoke: 0x3a3c40, hub: 0x1e1f22, roof: 0x8a8478, hl: 0x7e786c, metal: 0xb8bcc2, knob: 0x1c1c1e, needle: 0xff4a1a },
       dash: { xr: 0.50, yt: 0.93, yl: 0.64, slant: 0.06, wrap: 0.04 },
-      cl: { w: 0.36, h: 0.13, depth: 0.09, rise: 0.035, type: 'digital', acc: '#3ab0ff', max: 8, red: 6.5, mode: 'ECO' },
+      cl: { w: 0.36, h: 0.13, depth: 0.09, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0', // 第 98 批：轉速左、時速右、中間小螢幕
+        dials: [TACH(-0.11, 0, 0.056, 7, 5.2), SPEED(0.11, 0, 0.056, 220), TFT(0, 0, 0.075, 0.095, { txt: 'ECO' })] },
       scr: { w: 0.22, h: 0.13 },
       stack: { w: 0.25, x1: 0.56, y1: 0.46, kind: 'knobs' },
       wheel: { r: 0.185, reach: 0.43, drop: 0.30, col: 24, spokes: [90, 270, 180], hub: 'pad' },
@@ -2366,7 +2378,7 @@ const CABIN3D = (() => {
       c: { dash: 0x141517, top: 0x101113, low: 0x121315, acc: 0x1c1d20, carpet: 0x141416, door: 0x17181a, doorIn: 0x202124, sb: 0x131416, si: 0x1c1d20, sp: 0xff7a1a, ss: 0x17181b,
         rim: 0x141416, rimTop: 0x1b1c1f, spoke: 0x1b1c1f, hub: 0x141416, hl: 0x18181a, metal: 0xb8bcc2, knob: 0xb8bcc2, needle: 0xff6a1a },
       dash: { xr: 0.45, yt: 0.80, yl: 0.64, slant: 0.04 },
-      cl: { w: 0.22, h: 0.085, depth: 0.05, rise: 0.02, type: 'digital', col: true, acc: '#ff8a1a', max: 9, red: 8, mode: 'TRACK' },
+      cl: { w: 0.22, h: 0.085, depth: 0.05, rise: 0.02, type: 'digital', style: 'thin', col: true, acc: '#ff8a1a', max: 9, red: 8.25, mode: 'TRACK' }, // 第 98 批：細細一條：檔位、轉速橫條、時速
       stack: { w: 0.18, x1: 0.50, y1: 0.48, kind: 'tablet' },
       wheel: { r: 0.17, reach: 0.42, drop: 0.28, col: 20, spokes: [90, 270, 180], fb: 0.8, hub: 'pad', paddles: true, top: true },
       shift: 'toggle', hand: false, pedals: 2, rear: 'bulk', bulk: -0.62,
@@ -2388,7 +2400,7 @@ const CABIN3D = (() => {
       c: { dash: 0x1b1c1f, top: 0x151619, low: 0x18191c, acc: 0x55585e, carpet: 0x141416, door: 0x1c1d20, doorIn: 0x2a2b2f, sb: 0x16171a, si: 0xb3121c, sp: 0xd01818, ss: 0x121315,
         rim: 0x141416, spoke: 0x1c1d20, hub: 0x18191b, roof: 0x2a2b2e, hl: 0x2e2f33, metal: 0xc4c8cd, knob: 0xc4c8cd, needle: 0xff3a1a },
       dash: { xr: 0.52, yt: 0.95, yl: 0.66, slant: 0.05, wrap: 0.04 },
-      cl: { w: 0.38, h: 0.13, depth: 0.09, rise: 0.035, type: 'digital', acc: '#ff2a2a', max: 8, red: 7, mode: 'SPORT' },
+      cl: { w: 0.38, h: 0.13, depth: 0.09, rise: 0.035, type: 'digital', style: 'bar', acc: '#ff2a2a', max: 8, red: 7, mode: '+R' }, // 第 98 批：上面紅色橫條轉速、中間時速、右邊檔位
       scr: { w: 0.20, h: 0.12 },
       stack: { w: 0.25, x1: 0.56, y1: 0.46, kind: 'knobs' },
       wheel: { r: 0.18, reach: 0.42, drop: 0.30, col: 23, spokes: [90, 270, 180], hub: 'pad' },
@@ -2400,7 +2412,7 @@ const CABIN3D = (() => {
         rim: 0x141416, spoke: 0x1d1e21, hub: 0x1d1e21, roof: 0x6e7074, hl: 0x626468, metal: 0xc0c4c9, knob: 0xc0c4c9, needle: 0xff4a18 },
       dash: { xr: 0.55, yt: 0.92, yl: 0.63, slant: 0.05, wrap: 0.04 },
       cl: { w: 0.40, h: 0.145, depth: 0.09, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0',
-        dials: [SMALL(-0.135, 0.03, 0.03, 'C', 'H', 0.45), SMALL(-0.135, -0.035, 0.03, 'E', 'F', 0.7), TACH(0, 0, 0.068, 9, 7), SPEED(0.135, 0, 0.058, 180)] },
+        dials: [TACH(-0.118, 0, 0.062, 9, 7.5), SPEED(0.118, 0, 0.062, 180), TFT(0, 0, 0.085, 0.1, { txt: 'AWC' })] }, // 第 98 批：轉速左、時速右、中間小螢幕
       stack: { w: 0.25, x1: 0.58, y1: 0.42, kind: 'knobs' },
       wheel: { r: 0.18, reach: 0.42, drop: 0.30, col: 22, spokes: [90, 270, 180], hub: 'pad' },
       shift: 'manual', hand: true, pedals: 3, rear: 'bench', bench: { x: -0.96, n: 3 },
@@ -2411,7 +2423,7 @@ const CABIN3D = (() => {
         rim: 0x141416, spoke: 0x1d1e21, hub: 0x1b1c1f, roof: 0x2b2c30, hl: 0x26272b, metal: 0xb4b8be, knob: 0x18191b, needle: 0xff5a18 },
       dash: { xr: 0.22, yt: 1.20, yl: 0.93, slant: 0.05, wrap: 0.02 },
       cl: { w: 0.40, h: 0.145, depth: 0.09, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0',
-        dials: [TACH(-0.1, 0, 0.064, 7, 6.5), SPEED(0.1, 0, 0.064, 200), SMALL(0, 0.03, 0.024, 'E', 'F', 0.7), SMALL(0, -0.035, 0.024, 'C', 'H', 0.45)] },
+        dials: [TACH(-0.11, 0, 0.064, 7, 6.6), SPEED(0.11, 0, 0.064, 200), TFT(0, 0, 0.07, 0.1, { txt: '4WD' })] }, // 第 98 批：轉速左、時速右、中間小螢幕
       stack: { w: 0.25, x1: 0.26, y1: 0.80, kind: 'knobs' },
       wheel: { r: 0.19, reach: 0.40, drop: 0.37, col: 28, spokes: [90, 270, 180], hub: 'pad' },
       shift: 'manual', hand: true, pedals: 3, rear: 'bench', bench: { x: -1.05, shelf: false },
@@ -2422,7 +2434,7 @@ const CABIN3D = (() => {
         rim: 0x161618, spoke: 0x1f2023, hub: 0x1d1e21, roof: 0x5a5c60, hl: 0x505256, metal: 0xb4b8be, knob: 0x1b1b1d, needle: 0xff6a18 },
       dash: { xr: 0.30, yt: 1.08, yl: 0.86, slant: 0.04, wrap: 0.02 },
       cl: { w: 0.36, h: 0.13, depth: 0.08, rise: 0.03, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0',
-        dials: [TACH(-0.095, 0, 0.058, 7, 6.2), SPEED(0.095, 0, 0.058, 180), SMALL(0, 0.028, 0.022, 'E', 'F', 0.7), SMALL(0, -0.032, 0.022, 'C', 'H', 0.45)] },
+        dials: [TACH(-0.105, 0, 0.056, 7, 6.2), SPEED(0.105, 0, 0.056, 180), TFT(0, 0, 0.065, 0.09, { txt: '4WD' })] }, // 第 98 批：轉速左、時速右、中間小螢幕
       stack: { w: 0.24, x1: 0.34, y1: 0.72, kind: 'knobs' },
       wheel: { r: 0.185, reach: 0.40, drop: 0.40, col: 26, spokes: [90, 270, 180], hub: 'pad' },
       shift: 'manual', hand: true, pedals: 3, rear: 'bench', bench: { x: -0.92, L: 0.54, shelf: false },
@@ -2433,7 +2445,7 @@ const CABIN3D = (() => {
         rim: 0x151517, spoke: 0x1e1f22, hub: 0x1c1d20, roof: 0x55575b, hl: 0x4b4d51, metal: 0xb4b8be, knob: 0x18191b, needle: 0xff5a18 },
       dash: { xr: 0.74, yt: 1.13, yl: 0.89, slant: 0.05, wrap: 0.02, lip: 0.04 }, // lip：前緣抬高 4 公分貼到前擋下緣（前擋斜，FIT 的車頂高度在那裡取到低的那格）
       cl: { w: 0.40, h: 0.145, depth: 0.09, rise: 0.035, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0',
-        dials: [TACH(-0.1, 0, 0.064, 7, 6), SPEED(0.1, 0, 0.064, 200), SMALL(0, 0.03, 0.024, 'E', 'F', 0.7), SMALL(0, -0.035, 0.024, 'C', 'H', 0.45)] },
+        dials: [TACH(-0.13, 0, 0.044, 7, 6, { scr: true }), SPEED(0, 0, 0.066, 200), TFT(0.13, 0, 0.095, 0.095, { role: 'map' })] }, // 第 98 批：中間時速、轉速在左邊的螢幕、右邊地圖
       stack: { w: 0.26, x1: 0.78, y1: 0.80, kind: 'knobs' },
       wheel: { r: 0.19, reach: 0.40, drop: 0.37, col: 28, spokes: [90, 270, 180], hub: 'pad' },
       shift: 'auto', hand: false, pedals: 2, rear: 'bench', bench: { x: -0.21, L: 0.60, a: 12, shelf: false, n: 3 }, roofR: -0.58, // 後座椅背（a：往後倒幾度）、車頂內襯（roofR：拉到哪裡）都停在車艙後牆前面（後面是車斗）
@@ -2443,7 +2455,7 @@ const CABIN3D = (() => {
       c: { dash: 0x141517, top: 0x101113, low: 0x121315, acc: 0x1c1d20, carpet: 0x151517, door: 0x18191b, doorIn: 0x222326, sb: 0x141416, si: 0x1e1f22, sp: 0xd01818, ss: 0x16171a,
         rim: 0x151517, rimTop: 0x1b1c1f, spoke: 0x1b1c1f, hub: 0x151517, hl: 0x1a1a1c, metal: 0xb8bcc2, knob: 0xb8bcc2, needle: 0xff2a1a },
       dash: { xr: 0.40, yt: 0.74, yl: 0.58, slant: 0.03 },
-      cl: { w: 0.36, h: 0.11, depth: 0.07, rise: 0.03, type: 'digital', bend: 0.45, acc: '#ffcf2a', max: 10, red: 9, mode: 'RACE' },
+      cl: { w: 0.36, h: 0.11, depth: 0.07, rise: 0.03, type: 'digital', bend: 0.45, acc: '#ffcf2a', max: 10, red: 9.25, mode: 'RACE' },
       stack: { w: 0.20, x1: 0.44, y1: 0.50, kind: 'ferrari' },
       wheel: { r: 0.17, reach: 0.42, drop: 0.28, col: 20, spokes: [90, 270], ft: 0.8, fb: 0.74, hub: 'pad', paddles: true, top: true, start: true },
       shift: 'bridge', hand: false, pedals: 2, rear: 'bulk', bulk: -0.66,
@@ -2577,6 +2589,7 @@ const CABIN3D = (() => {
   const clReg = (K) => [0, 0, 640, Math.min(256, Math.round((640 * K.h) / K.w))];
   // 指針式錶：a0～a1 是角度（0＝正上、順時針），數字從 min 到 max
   function dial(g, cx, cy, R, o) {
+    if (o.scr) return scrDial(g, cx, cy, R, o);
     const a0 = o.a0 ?? -135, a1 = o.a1 ?? 135, min = o.min ?? 0, max = o.max, face = o.face || '#0b0b0d', ink = o.ink || '#f2f2f2', red = '#e8201a';
     const ang = (v) => (a0 + ((a1 - a0) * (v - min)) / (max - min)) * D2R, P = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
     g.save();
@@ -2626,24 +2639,135 @@ const CABIN3D = (() => {
   function buttons(g, x, y, w, h, n, col = '#26282c', led = '#ff8a2a') {
     for (let i = 0; i < n; i++) { const bx = x + (w * i) / n + 2; g.fillStyle = col; g.beginPath(); g.roundRect(bx, y, w / n - 4, h, 3); g.fill(); g.fillStyle = led; g.fillRect(bx + (w / n - 4) / 2 - 3, y + 3, 6, 2); }
   }
-  // 數位儀表：中間圓形轉速表（指針另外做），兩邊資訊；時速數字在 dig 那塊另外一張小貼圖
-  function digital(g, x, y, w, h, key, K = {}) { // K：acc 主色、max／red 轉速表最大／紅線、mode 左下的字、gear 檔位字（沒給照舊）
+  // 第 98 批：螢幕樣子的轉速表（C16、P8 左邊的小螢幕）：深藍底、一圈弧（會長的那段另外畫：駕駛座＝指針、畫面下面＝弧長出來＋數字）
+  function scrDial(g, cx, cy, R, o) {
+    const a0 = -135 * D2R, a1 = 135 * D2R, A = (f) => lerp(a0, a1, f) - Math.PI / 2;
+    g.save(); g.fillStyle = '#0a1220'; g.beginPath(); g.roundRect(cx - R * 1.08, cy - R * 1.08, R * 2.16, R * 2.16, R * 0.22); g.fill();
+    g.strokeStyle = '#26324a'; g.lineWidth = R * 0.05; g.stroke();
+    g.lineWidth = R * 0.125; g.strokeStyle = '#1c2a40'; g.beginPath(); g.arc(cx, cy, R * 0.78, A(0), A(1)); g.stroke();
+    if (o.red != null) { g.strokeStyle = '#7a1a14'; g.beginPath(); g.arc(cx, cy, R * 0.78, A(o.red / o.max), A(1)); g.stroke(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#9aa6c0'; g.font = `bold ${Math.round(R * 0.22)}px Arial, sans-serif`; g.fillText('RPM', cx, cy - R * 0.36);
+    g.font = `${Math.round(R * 0.17)}px Arial, sans-serif`; g.fillText('r/min', cx, cy + R * 0.66);
+    g.restore();
+  }
+  // 第 98 批：小螢幕（x、y＝中心）。dyn＝畫面下面「原車的」用：會變的字（檔位、時速、馬力）不畫，另外畫
+  function tft(g, x, y, w, h, o, dyn) {
+    const x0 = x - w / 2, y0 = y - h / 2, role = o.role || 'gear';
+    g.save(); g.fillStyle = '#0a1018'; g.beginPath(); g.roundRect(x0, y0, w, h, Math.min(w, h) * 0.1); g.fill();
+    g.strokeStyle = '#26324a'; g.lineWidth = Math.max(1, h * 0.025); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (role === 'map') {
+      g.save(); g.beginPath(); g.roundRect(x0, y0, w, h, Math.min(w, h) * 0.1); g.clip(); g.strokeStyle = '#3a5a8a'; g.lineWidth = Math.max(1, h * 0.03);
+      for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(x0, y0 + h * (0.12 + i * 0.2)); g.bezierCurveTo(x0 + w * 0.3, y0 + h * (0.02 + i * 0.22), x0 + w * 0.6, y0 + h * (0.3 + i * 0.12), x0 + w, y0 + h * (0.14 + i * 0.18)); g.stroke(); }
+      g.fillStyle = '#ff3a2a'; g.beginPath(); g.moveTo(x, y - h * 0.1); g.lineTo(x + h * 0.07, y + h * 0.08); g.lineTo(x - h * 0.07, y + h * 0.08); g.fill(); g.restore();
+    } else if (role === 'power') {
+      g.fillStyle = '#9aa6c0'; g.font = `bold ${Math.round(h * 0.13)}px Arial, sans-serif`; g.fillText('POWER', x, y0 + h * 0.18); g.font = `${Math.round(h * 0.12)}px Arial, sans-serif`; g.fillText('hp', x, y0 + h * 0.8);
+      if (!dyn) { g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(h * 0.28)}px Arial, sans-serif`; g.fillText('0', x, y); }
+    } else if (role === 'speed') { if (!dyn) { g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(h * 0.3)}px Arial, sans-serif`; g.fillText('0', x, y); } } // 時速的數字、km/h 另外畫
+    else if (dyn) { if (o.txt) { g.fillStyle = '#9aa6c0'; g.font = `bold ${Math.round(h * 0.13)}px Arial, sans-serif`; g.fillText(o.txt, x, y0 + h * 0.84); } }
+    else { g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(h * 0.22)}px Arial, sans-serif`; g.fillText(o.txt || '4WD', x, y - h * 0.12); g.fillStyle = '#ff3a2a'; g.fillRect(x - w * 0.35, y + h * 0.12, w * 0.35, h * 0.08); g.fillStyle = '#3a8aff'; g.fillRect(x, y + h * 0.12, w * 0.35, h * 0.08); }
+    g.restore();
+  }
+  // 第 98 批：數位儀表的排法（style：circle 中間圓的轉速表（預設）、ring 黃色一圈（AV12）、round 兩邊圓的小螢幕（918）、bar 上面橫條（FK、沙灘車、N4）、thin 細細一條（SN8）、bike 碼錶）
+  //   位置都是比例：[fx 從左, fy 從上, 大小（乘 h）]；dig＝時速數字 [fx, fy, 寬（乘 h）, 高（乘 h）]；bar＝轉速橫條 [fx0, fx1, fy, 粗（乘 h）]
+  function digLay(key, K = {}) {
+    const p9 = key === 'p918' || key === 'jesko', s = K.style || 'circle';
+    const L = { s, acc: K.acc ?? (key === 'p918' ? '#b9f02a' : key === 'jesko' ? '#ff3a2a' : '#ffcf2a'), hot: K.hot ?? '#ff3a2a', max: K.max ?? (p9 ? 9 : 10), red: K.red ?? (p9 ? 8.5 : 9),
+      a0: -130, a1: 130, bg: '#05070a', ink: '#f2f6ff', mode: K.mode ?? (key === 'p918' ? 'E-POWER' : 'RACE'), gearTxt: K.gear ?? 'D' };
+    if (s === 'bar') Object.assign(L, { bar: [0.07, 0.93, 0.2, 0.15], dig: [0.5, 0.64, 1.0, 0.46], gear: [0.86, 0.64, 0.4], modeP: [0.14, 0.64, 0.17], bg: '#0b0e14' });
+    else if (s === 'thin') Object.assign(L, { bar: [0.22, 0.66, 0.42, 0.3], dig: [0.84, 0.5, 0.9, 0.52], gear: [0.1, 0.5, 0.62], modeP: [0.44, 0.8, 0.13], bg: '#0b0e14' });
+    else if (s === 'bike') Object.assign(L, { dig: [0.5, 0.42, 1.1, 0.56], bg: '#aab595', ink: '#1d2318' });
+    else {
+      Object.assign(L, { circ: [0.5, 0.52, 0.46], dig: [0.5, 0.68, 0.34, 0.17], gear: [0.16, 0.42, 0.28], modeP: [0.16, 0.72, 0.09] });
+      if (s === 'ring') Object.assign(L, { gear: [0.5, 0.47, 0.3], dig: [0.5, 0.75, 0.36, 0.15], modeP: [0.16, 0.5, 0.11] });
+      if (s === 'round') Object.assign(L, { gear: [0.17, 0.46, 0.3], modeP: [0.17, 0.7, 0.08] });
+    }
+    return L;
+  }
+  // 數位儀表的底（會動的：指針／弧／橫條、時速數字另外做；dyn＝畫面下面用：檔位也另外畫）
+  function digital(g, x, y, w, h, key, K = {}, dyn = false) {
+    const L = digLay(key, K), F = (fx, fy) => [x + fx * w, y + fy * h];
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (L.s === 'bike') { // 碼錶：灰綠色的液晶
+      g.fillStyle = '#202226'; g.fillRect(x, y, w, h);
+      g.fillStyle = L.bg; g.beginPath(); g.roundRect(x + w * 0.05, y + h * 0.07, w * 0.9, h * 0.86, h * 0.08); g.fill();
+      g.fillStyle = L.ink; g.globalAlpha = 0.8; g.font = `bold ${Math.round(h * 0.1)}px Arial, sans-serif`;
+      g.fillText('TRIP 2.4', ...F(0.3, 0.84)); g.fillText('0:12', ...F(0.76, 0.84));
+      g.strokeStyle = L.ink; g.globalAlpha = 0.35; g.lineWidth = Math.max(1, h * 0.012); g.beginPath(); g.moveTo(...F(0.1, 0.73)); g.lineTo(...F(0.9, 0.73)); g.stroke();
+      g.restore(); return L;
+    }
     const bg = g.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, '#07090d'); bg.addColorStop(1, '#101521');
     g.fillStyle = bg; g.fillRect(x, y, w, h);
-    const cx = x + w / 2, cy = y + h * 0.52, R = h * 0.46, acc = K.acc ?? (key === 'p918' ? '#b9f02a' : key === 'jesko' ? '#ff3a2a' : '#ffcf2a');
-    const a0 = -130 * D2R, a1 = 130 * D2R, max = K.max ?? (key === 'p918' ? 9 : key === 'jesko' ? 9 : 10), red = K.red ?? (key === 'p918' ? 8.5 : key === 'jesko' ? 8.5 : 9);
-    g.fillStyle = '#05070a'; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.fill();
-    g.lineWidth = R * 0.07; g.strokeStyle = '#3a4150'; g.beginPath(); g.arc(cx, cy, R * 0.97, 0, 2 * Math.PI); g.stroke();
-    g.lineWidth = R * 0.08; g.strokeStyle = acc; g.globalAlpha = 0.35; g.beginPath(); g.arc(cx, cy, R * 0.86, a0 - Math.PI / 2, a1 - Math.PI / 2); g.stroke(); g.globalAlpha = 1;
-    g.strokeStyle = '#ff2a1a'; g.beginPath(); g.arc(cx, cy, R * 0.86, lerp(a0, a1, red / max) - Math.PI / 2, a1 - Math.PI / 2); g.stroke();
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(R * 0.17)}px Arial, sans-serif`;
-    for (let i = 0; i <= max; i++) { const a = lerp(a0, a1, i / max); g.fillStyle = i >= red ? '#ff4a3a' : '#e8eef8'; g.fillText(String(i), cx + Math.sin(a) * R * 0.64, cy - Math.cos(a) * R * 0.64); }
-    // 兩邊：左邊檔位＋條、右邊地圖或能量
-    g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(h * 0.28)}px Arial, sans-serif`; g.fillText(K.gear ?? 'D', x + w * 0.16, y + h * 0.42);
-    g.font = `${Math.round(h * 0.09)}px Arial, sans-serif`; g.fillStyle = acc; g.fillText(K.mode ?? (key === 'p918' ? 'E-POWER' : 'RACE'), x + w * 0.16, y + h * 0.72);
-    for (let i = 0; i < 6; i++) { g.fillStyle = i < 4 ? acc : '#2a3140'; g.fillRect(x + w * 0.8 - w * 0.07 + i * w * 0.025, y + h * 0.66 - i * h * 0.05, w * 0.018, h * 0.08 + i * h * 0.05); }
-    g.strokeStyle = '#4a6a9a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + w * 0.74, y + h * 0.3); g.bezierCurveTo(x + w * 0.8, y + h * 0.2, x + w * 0.86, y + h * 0.42, x + w * 0.93, y + h * 0.26); g.stroke();
-    return { cx, cy, R, a0: -130, a1: 130, max, red };
+    if (L.circ) {
+      const [cx, cy] = F(L.circ[0], L.circ[1]), R = h * L.circ[2], a0 = L.a0 * D2R, a1 = L.a1 * D2R, A = (f) => lerp(a0, a1, f) - Math.PI / 2, ring = L.s === 'ring';
+      if (L.s === 'round') for (const fx of [0.17, 0.83]) { const [sx, sy] = F(fx, 0.52); g.fillStyle = '#05070a'; g.beginPath(); g.arc(sx, sy, h * 0.38, 0, 2 * Math.PI); g.fill(); g.lineWidth = h * 0.025; g.strokeStyle = '#3a4150'; g.stroke(); }
+      g.fillStyle = '#05070a'; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.fill();
+      g.lineWidth = R * 0.07; g.strokeStyle = '#3a4150'; g.beginPath(); g.arc(cx, cy, R * 0.97, 0, 2 * Math.PI); g.stroke();
+      const rr = ring ? 0.82 : 0.86;
+      g.lineWidth = R * (ring ? 0.14 : 0.08); g.strokeStyle = L.acc; g.globalAlpha = ring ? 0.16 : 0.35; g.beginPath(); g.arc(cx, cy, R * rr, A(0), A(1)); g.stroke(); g.globalAlpha = ring ? 0.5 : 1;
+      g.strokeStyle = '#ff2a1a'; g.beginPath(); g.arc(cx, cy, R * rr, A(L.red / L.max), A(1)); g.stroke(); g.globalAlpha = 1;
+      g.font = `bold ${Math.round(R * 0.17)}px Arial, sans-serif`;
+      for (let i = 0; i <= L.max; i++) { const a = lerp(a0, a1, i / L.max), rn = ring ? 0.64 : 0.64; g.fillStyle = i >= L.red ? '#ff4a3a' : '#e8eef8'; g.fillText(String(i), cx + Math.sin(a) * R * rn, cy - Math.cos(a) * R * rn); }
+      if (L.s === 'round') { // 918：右邊圓的螢幕＝地圖
+        const [sx, sy] = F(0.83, 0.52), r2 = h * 0.36; g.save(); g.beginPath(); g.arc(sx, sy, r2, 0, 2 * Math.PI); g.clip(); g.strokeStyle = '#4a6a9a'; g.lineWidth = Math.max(1, h * 0.025);
+        for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(sx - r2, sy - r2 * 0.6 + i * r2 * 0.45); g.bezierCurveTo(sx - r2 * 0.3, sy - r2 + i * r2 * 0.5, sx + r2 * 0.3, sy - r2 * 0.2 + i * r2 * 0.3, sx + r2, sy - r2 * 0.5 + i * r2 * 0.4); g.stroke(); }
+        g.fillStyle = L.acc; g.beginPath(); g.moveTo(sx, sy - r2 * 0.2); g.lineTo(sx + r2 * 0.14, sy + r2 * 0.16); g.lineTo(sx - r2 * 0.14, sy + r2 * 0.16); g.fill(); g.restore();
+      } else { // 右邊：能量條＋地圖的線
+        for (let i = 0; i < 6; i++) { g.fillStyle = i < 4 ? L.acc : '#2a3140'; g.fillRect(x + w * 0.8 - w * 0.07 + i * w * 0.025, y + h * 0.66 - i * h * 0.05, w * 0.018, h * 0.08 + i * h * 0.05); }
+        g.strokeStyle = '#4a6a9a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + w * 0.74, y + h * 0.3); g.bezierCurveTo(x + w * 0.8, y + h * 0.2, x + w * 0.86, y + h * 0.42, x + w * 0.93, y + h * 0.26); g.stroke();
+      }
+    } else { // 轉速橫條（bar、thin）：一格一格；紅線以上紅紅的
+      const [bx0, bx1, bfy, bth] = L.bar, X0 = x + bx0 * w, X1 = x + bx1 * w, BY = y + bfy * h, TH = bth * h, n = Math.round(L.max * 4), gap = Math.max(1, ((X1 - X0) / n) * 0.18);
+      g.fillStyle = '#161a22'; g.fillRect(X0, BY - TH / 2, X1 - X0, TH);
+      g.fillStyle = 'rgba(255,42,26,0.3)'; g.fillRect(X0 + ((X1 - X0) * L.red) / L.max, BY - TH / 2, (X1 - X0) * (1 - L.red / L.max), TH);
+      g.fillStyle = '#07090d'; for (let i = 1; i < n; i++) g.fillRect(X0 + ((X1 - X0) * i) / n - gap / 2, BY - TH / 2, gap, TH);
+      if (L.s === 'bar') { g.font = `bold ${Math.round(h * 0.09)}px Arial, sans-serif`; for (let i = 0; i <= L.max; i++) { g.fillStyle = i >= L.red ? '#ff4a3a' : '#c8d0dc'; g.fillText(String(i), X0 + ((X1 - X0) * i) / L.max, BY + TH / 2 + h * 0.08); }
+        const [gx, gy] = F(L.gear[0], L.gear[1]), q = h * L.gear[2]; g.strokeStyle = '#3a4150'; g.lineWidth = Math.max(1, h * 0.02); g.beginPath(); g.roundRect(gx - q * 0.62, gy - q * 0.62, q * 1.24, q * 1.24, q * 0.16); g.stroke(); }
+    }
+    if (!dyn) { g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(h * L.gear[2])}px Arial, sans-serif`; g.fillText(L.gearTxt, ...F(L.gear[0], L.gear[1])); }
+    g.font = `${L.s === 'bar' ? 'bold ' : ''}${Math.round(h * L.modeP[2])}px Arial, sans-serif`; g.fillStyle = L.acc; g.fillText(L.mode, ...F(L.modeP[0], L.modeP[1]));
+    g.restore();
+    return L;
+  }
+  // 第 98 批：一整塊儀表（駕駛座的貼圖、畫面下面「原車的」都用這個）
+  function drawCluster(g, rx, ry, rw, rh, key, K, dyn = false) {
+    if (K.type !== 'analog') return digital(g, rx, ry, rw, rh, key, K, dyn);
+    const k = rw / K.w, PX = (u, v) => [rx + (u + K.w / 2) * k, ry + (K.h / 2 - v) * k];
+    g.fillStyle = '#050506'; g.fillRect(rx, ry, rw, rh);
+    for (const d of K.dials) {
+      const [x, y] = PX(d.u, d.v);
+      if (d.k === 'small') small(g, x, y, d.r * k, { ...d, face: K.face, ink: K.ink });
+      else if (d.k === 'tft') tft(g, x, y, d.w * k, d.h * k, d, dyn);
+      else dial(g, x, y, d.r * k, { face: K.face, ink: K.ink, ...d });
+    }
+    return null;
+  }
+  // 第 98 批：會動的東西（u、v 公尺，跟 STYLE 的 dials 一樣）：needle 指針、arc 一段弧長出來（螢幕的轉速）、bar 橫條、digits 時速數字、gear 檔位、num 數字（馬力）
+  function clusterParts(key, K) {
+    const out = [];
+    if (K.type === 'analog') {
+      for (const d of K.dials) {
+        if (d.k === 'tach' || d.k === 'speed') out.push(d.scr ? { t: 'arc', u: d.u, v: d.v, r: d.r * 0.78, th: d.r * 0.125, k: d.k, a0: -135, a1: 135, max: d.max, red: d.red, num: d.k === 'tach', col: '#5ad0ff', hot: '#ff3a2a' }
+          : { t: 'needle', u: d.u, v: d.v, len: d.r * 0.86, k: d.k, a0: -135, a1: 135, max: d.max, red: d.red, w: 1 });
+        else if (d.k === 'tft') {
+          const role = d.role || 'gear';
+          if (role === 'gear') out.push({ t: 'gear', u: d.u, v: d.v + d.h * 0.06, s: d.h * 0.5 });
+          else if (role === 'speed') out.push({ t: 'digits', u: d.u, v: d.v + d.h * 0.06, w: d.w * 0.9, h: d.h * 0.6 });
+          else if (role === 'power') out.push({ t: 'num', u: d.u, v: d.v, s: d.h * 0.28 });
+        }
+      }
+      return out;
+    }
+    const L = digLay(key, K), U = (fx) => (fx - 0.5) * K.w, V = (fy) => (0.5 - fy) * K.h, h = K.h;
+    if (L.circ) {
+      const R = L.circ[2] * h, u = U(L.circ[0]), v = V(L.circ[1]);
+      out.push(L.s === 'ring' ? { t: 'arc', u, v, r: R * 0.82, th: R * 0.14, k: 'tach', a0: L.a0, a1: L.a1, max: L.max, red: L.red, col: L.acc, hot: L.hot }
+        : { t: 'needle', u, v, len: R * 0.78, k: 'tach', a0: L.a0, a1: L.a1, max: L.max, red: L.red, w: 0.7 });
+    }
+    if (L.bar) out.push({ t: 'bar', u0: U(L.bar[0]), len: (L.bar[1] - L.bar[0]) * K.w, v: V(L.bar[2]), th: L.bar[3] * h, k: 'tach', max: L.max, red: L.red, col: L.acc, hot: L.hot, n: Math.round(L.max * 4) });
+    if (L.dig) out.push({ t: 'digits', u: U(L.dig[0]), v: V(L.dig[1]), w: L.dig[2] * h, h: L.dig[3] * h, ink: L.ink, bg: L.bg });
+    if (L.gear) out.push({ t: 'gear', u: U(L.gear[0]), v: V(L.gear[1]), s: L.gear[2] * h });
+    return out;
   }
   function makeAtlas(key, st) {
     if (typeof document === 'undefined') return null;
@@ -2651,16 +2775,7 @@ const CABIN3D = (() => {
     const g = cv.getContext('2d'), K = st.cl, c = st.c;
     g.fillStyle = '#121214'; g.fillRect(0, 0, 1024, 512);
     // 儀表
-    const [rx, ry, rw, rh] = clReg(K), k = rw / K.w, PX = (u, v) => [rx + (u + K.w / 2) * k, ry + (K.h / 2 - v) * k];
-    if (K.type === 'analog') {
-      g.fillStyle = '#050506'; g.fillRect(rx, ry, rw, rh);
-      for (const d of K.dials) {
-        const [x, y] = PX(d.u, d.v);
-        if (d.k === 'small') small(g, x, y, d.r * k, { ...d, face: K.face, ink: K.ink });
-        else if (d.k === 'tft') { g.fillStyle = '#0a1018'; g.beginPath(); g.roundRect(x - (d.w * k) / 2, y - (d.h * k) / 2, d.w * k, d.h * k, 6); g.fill(); g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(d.h * k * 0.22)}px Arial`; g.textAlign = 'center'; g.fillText('4WD', x, y - d.h * k * 0.12); g.fillStyle = '#ff3a2a'; g.fillRect(x - d.w * k * 0.35, y + d.h * k * 0.12, d.w * k * 0.35, d.h * k * 0.08); g.fillStyle = '#3a8aff'; g.fillRect(x, y + d.h * k * 0.12, d.w * k * 0.35, d.h * k * 0.08); }
-        else dial(g, x, y, d.r * k, { face: K.face, ink: K.ink, ...d });
-      }
-    } else st._dg = digital(g, rx, ry, rw, rh, key, K);
+    drawCluster(g, ...clReg(K), key, K, false);
     // 中控面板
     const [sx, sy, sw, sh] = REG.st, kind = st.stack.kind;
     g.fillStyle = kind === 'glass' || kind === 'tablet' ? '#07080a' : '#18191c'; g.fillRect(sx, sy, sw, sh);
@@ -2763,7 +2878,7 @@ const CABIN3D = (() => {
     };
 
     // ---- 儀表：遮光罩（一個斷面沿著橫向拉）＋儀表面（貼圖）＋會動的指針 ----
-    const K = st.cl, needles = [];
+    const K = st.cl, needles = [], fills = [];
     {
       let Cg, W = null;
       if (K.col) { // Jesko：裝在轉向柱上、方向盤後面
@@ -2782,11 +2897,10 @@ const CABIN3D = (() => {
       const [rx, ry, rw, rh] = clReg(K), r = uvOf([rx, ry, rw, rh]);
       put('face', quadUV(P(0, 0, 0.002), U, V, K.w, K.h, r, K.bend || 0, N));
       const frame = (u, v, R) => ({ o: P(u, v, 0.005), U: U.clone().multiplyScalar(R), V: V.clone().multiplyScalar(R) });
-      if (K.type === 'analog') { for (const d of K.dials) if (d.k === 'tach' || d.k === 'speed') needles.push({ ...frame(d.u, d.v, d.r * 0.86), k: d.k, a0: -135, a1: 135, max: d.max, red: d.red, w: 1 }); }
-      else { // 數位：中間轉速表的指針（細一點）＋時速數字
-        const R = K.h * 0.46, dg = { a0: -130, a1: 130, max: 10, red: 9 }; if (key === 'p918' || key === 'jesko') Object.assign(dg, { max: 9, red: 8.5 }); if (K.max) dg.max = K.max; if (K.red) dg.red = K.red;
-        needles.push({ ...frame(0, -K.h * 0.02, R * 0.78), k: 'tach', ...dg, w: 0.7 });
-        cab.userData._dig = { o: P(0, -K.h * 0.18, 0.004), U, V, w: K.h * 0.34, h: K.h * 0.17 };
+      for (const p of clusterParts(key, K)) { // 第 98 批：指針、轉速橫條、時速數字照每台車真的樣子（跟畫面下面「原車的」同一套）；螢幕的弧在這裡用細指針
+        if (p.t === 'needle' || p.t === 'arc') needles.push({ ...frame(p.u, p.v, p.t === 'arc' ? p.r : p.len), k: p.k, a0: p.a0, a1: p.a1, max: p.max, red: p.red, w: p.t === 'arc' ? 0.6 : p.w });
+        else if (p.t === 'bar') fills.push({ o: P(p.u0, p.v, 0.004), U, V, len: p.len, th: p.th, max: p.max, red: p.red, col: p.col });
+        else if (p.t === 'digits' && !cab.userData._dig) cab.userData._dig = { o: P(p.u, p.v, 0.004), U, V, w: p.w, h: p.h, bg: p.bg };
       }
     }
 
@@ -3121,8 +3235,15 @@ const CABIN3D = (() => {
     // 數位儀表的時速
     let digits = null;
     if (cab.userData._dig) {
-      const d = cab.userData._dig, t = makeDigits('#05070a');
+      const d = cab.userData._dig, t = makeDigits(d.bg || '#05070a');
       if (t) { digits = t; const m = new THREE.Mesh(quadUV(d.o, d.U, d.V, d.w, d.h, [0, 0, 1, 1]), new THREE.MeshBasicMaterial({ map: t })); m.name = 'cabin-digits'; cab.add(m); }
+    }
+    // 第 98 批：轉速橫條（FK、SN8）：一個 mesh，每條 4 個點，從左往右長
+    const fpos = new Float32Array(Math.max(1, fills.length) * 12), fm = fills.length ? new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: fills[0].col, side: THREE.DoubleSide })) : null;
+    if (fm) {
+      const fidx = []; fills.forEach((f, i) => fidx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3));
+      fm.geometry.setAttribute('position', new THREE.BufferAttribute(fpos, 3)); fm.geometry.setIndex(fidx); fm.geometry.boundingSphere = new THREE.Sphere(V3(xE + 0.6, yE - 0.2, zd), 0.8);
+      fm.name = 'cabin-fill'; cab.add(fm);
     }
     let mirror = null; // 第 25 批：真的後照鏡（平常藏著；材質、uv 是 town.src.js 給的）
     if (cab.userData._mir) { mirror = new THREE.Mesh(cab.userData._mir, mat.face); mirror.name = 'cabin-mirror'; mirror.visible = false; cab.add(mirror); }
@@ -3137,6 +3258,11 @@ const CABIN3D = (() => {
         NQ.forEach(([l, w], j) => { _p.copy(n.o).addScaledVector(_d, l).addScaledVector(_s, w * n.w); const o = (i * 4 + j) * 3; npos[o] = _p.x; npos[o + 1] = _p.y; npos[o + 2] = _p.z; });
       });
       ng.attributes.position.needsUpdate = true;
+      fills.forEach((b, i) => { // 橫條：長度＝轉速（紅線＝red/max）
+        const L = Math.max(0.0005, b.len * cl((cl(rpm, 0, 1.04) * b.red) / b.max, 0, 1));
+        [[0, -0.5], [0, 0.5], [L, 0.5], [L, -0.5]].forEach(([u, v], j) => { _p.copy(b.o).addScaledVector(b.U, u).addScaledVector(b.V, v * b.th); const o = (i * 4 + j) * 3; fpos[o] = _p.x; fpos[o + 1] = _p.y; fpos[o + 2] = _p.z; });
+      });
+      if (fm) fm.geometry.attributes.position.needsUpdate = true;
       if (digits) digits.userData.set(kmh);
     };
     setGauges(0, 0);
@@ -3186,8 +3312,58 @@ const CABIN3D = (() => {
     }
     return out;
   }
-  return { build, aim, seats, VIEW, STYLE, fitOf };
+  // ---- 第 98 批：畫面下面「原車的」儀表（Nick 2026-11-17「去查每台車的儀表版長怎樣並把所有儀表板換成那台車的樣子」，草稿「儀表板」那一頁「照這樣做」）----
+  // 跟駕駛座同一套（STYLE[key].cl）；沒有車內的車（沙灘車、N4、腳踏車、怪獸卡車）用這裡的
+  const HUDONLY = {
+    monster: { w: 0.30, h: 0.14, type: 'analog', face: '#0b0b0d', ink: '#f0f0f0', needle: 0xff6a1a, dials: [TACH(-0.04, 0, 0.062, 8, 6.8), TFT(0.105, 0, 0.075, 0.085, { role: 'speed' })] },
+    z2: { w: 0.20, h: 0.08, type: 'digital', style: 'bar', acc: '#46e08a', max: 9, red: 8.5, mode: 'Z2' },
+    n4: { w: 0.20, h: 0.08, type: 'digital', style: 'bar', acc: '#ff7a1a', max: 12, red: 11, mode: 'N4' },
+    mtb: { w: 0.15, h: 0.10, type: 'digital', style: 'bike' }, road: { w: 0.15, h: 0.10, type: 'digital', style: 'bike' },
+  };
+  // hud(key) → { key, aspect, parts, draw(g, W, H, s) }；s＝{ rpm（1＝紅線）, kmh, gear（字）, off（引擎關著）, hp }；底圖（640 寬）一台車做一次
+  const HUDC = new Map(), hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  function hud(key) {
+    const K = STYLE[key]?.cl || HUDONLY[key]; if (!K || typeof document === 'undefined') return null;
+    if (HUDC.has(key)) return HUDC.get(key);
+    const W0 = 640, H0 = Math.round((640 * K.h) / K.w), face = document.createElement('canvas'); face.width = W0; face.height = H0;
+    drawCluster(face.getContext('2d'), 0, 0, W0, H0, key, K, true);
+    const parts = clusterParts(key, K), needle = hex(STYLE[key]?.c?.needle ?? K.needle ?? 0xff5a1a), aspect = K.w / K.h;
+    const fr = (p, rpm, kmh) => (p.k === 'tach' ? (cl(rpm, 0, 1.08) * p.red) / p.max : cl(kmh / p.max, 0, 1.02));
+    function draw(g, W, H, s) {
+      g.clearRect(0, 0, W, H);
+      let dw = W, dh = W / aspect; if (dh > H) { dh = H; dw = H * aspect; }
+      const x0 = (W - dw) / 2, y0 = (H - dh) / 2, k = dw / K.w, X = (u) => x0 + (u + K.w / 2) * k, Y = (v) => y0 + (K.h / 2 - v) * k, rr = Math.min(dh * 0.16, 16), rpm = s.off ? 0 : s.rpm;
+      g.save(); g.beginPath(); g.roundRect(x0, y0, dw, dh, rr); g.clip(); g.drawImage(face, x0, y0, dw, dh);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineCap = 'round';
+      for (const p of parts) {
+        if (p.t === 'needle') { // 順時針往上（0＝正上）
+          const a = (p.a0 + (p.a1 - p.a0) * fr(p, rpm, s.kmh)) * D2R, cx = X(p.u), cy = Y(p.v), L = p.len * k, dx = Math.sin(a), dy = -Math.cos(a);
+          g.strokeStyle = needle; g.lineWidth = Math.max(1.5, L * 0.065 * p.w); g.beginPath(); g.moveTo(cx - dx * L * 0.18, cy - dy * L * 0.18); g.lineTo(cx + dx * L, cy + dy * L); g.stroke();
+          g.fillStyle = '#1a1a1c'; g.beginPath(); g.arc(cx, cy, Math.max(2, L * 0.11), 0, 2 * Math.PI); g.fill();
+        } else if (s.off) continue;
+        else if (p.t === 'arc') { // 弧從左下長到右下
+          const f = fr(p, rpm, s.kmh), cx = X(p.u), cy = Y(p.v);
+          if (f > 0.002) { g.lineCap = 'butt'; g.strokeStyle = f * p.max >= p.red ? p.hot : p.col; g.lineWidth = p.th * k; g.beginPath(); g.arc(cx, cy, p.r * k, p.a0 * D2R - Math.PI / 2, (p.a0 + (p.a1 - p.a0) * f) * D2R - Math.PI / 2); g.stroke(); g.lineCap = 'round'; }
+          if (p.num) { g.fillStyle = '#f2f6ff'; g.font = `bold ${Math.round(p.r * k * 0.46)}px Arial, sans-serif`; g.fillText(String(Math.round(cl(rpm, 0, 1.08) * p.red * 10) * 100), cx, cy + p.r * k * 0.06); }
+        } else if (p.t === 'bar') { // 一格一格從左往右亮
+          const f = (cl(rpm, 0, 1.04) * p.red) / p.max, on = Math.min(p.n, Math.round(f * p.n)), x1 = X(p.u0), sw = (p.len * k) / p.n, y = Y(p.v), th = p.th * k;
+          for (let i = 0; i < on; i++) { g.fillStyle = ((i + 0.5) / p.n) * p.max >= p.red ? p.hot : p.col; g.fillRect(x1 + i * sw + sw * 0.09, y - th / 2, sw * 0.82, th); }
+        } else if (p.t === 'digits') {
+          const hh = p.h * k; g.fillStyle = p.ink || '#f2f6ff'; g.font = `bold ${Math.round(hh * 0.69)}px Arial, sans-serif`; g.fillText(String(Math.round(s.kmh)), X(p.u), Y(p.v) - hh * 0.09);
+          g.font = `${Math.round(hh * 0.22)}px Arial, sans-serif`; g.globalAlpha = 0.75; g.fillText('km/h', X(p.u), Y(p.v) + hh * 0.37); g.globalAlpha = 1;
+        } else if (p.t === 'gear') { g.fillStyle = s.gear === 'R' ? '#ff5a4a' : '#f2f6ff'; g.font = `bold ${Math.round(p.s * k)}px Arial, sans-serif`; g.fillText(s.gear, X(p.u), Y(p.v)); }
+        else if (p.t === 'num') { g.fillStyle = '#e8eef8'; g.font = `bold ${Math.round(p.s * k)}px Arial, sans-serif`; g.fillText(String(Math.max(0, Math.round(s.hp || 0))), X(p.u), Y(p.v)); }
+      }
+      if (s.off) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x0, y0, dw, dh); } // 熄火：螢幕暗下來、轉速 0
+      g.restore();
+      g.strokeStyle = 'rgba(242,243,245,0.22)'; g.lineWidth = Math.max(1, dh * 0.018); g.beginPath(); g.roundRect(x0 + 0.5, y0 + 0.5, dw - 1, dh - 1, rr); g.stroke();
+    }
+    const o = { key, aspect, parts, draw }; HUDC.set(key, o); return o;
+  }
+  return { build, aim, seats, VIEW, STYLE, fitOf, hud, HUDONLY };
 })();
+// cabinHud(key)：畫面下面「原車的」儀表（第 98 批）：{ aspect, draw(g, W, H, { rpm, kmh, gear, off, hp }) }；沒有＝null
+function cabinHud(key) { return CABIN3D.hud(key); }
 // cabinSeats(key)：這台車的每個位子（車身座標；見上面 seats）；沒有車內的車（怪獸卡車、沙灘車）＝[]
 function cabinSeats(key) { return CABIN3D.seats(key); }
 // 人坐進位子（第 57 批）：C＝buildCharacter(look, { state: 'sit', shadow: false, plant: false })，C.group 放進車身（body）；s＝cabinSeats(key) 的一個；P＝重複用的物件
@@ -3242,6 +3418,212 @@ function cabinCamera(camera, body, key, yaw = 0, pitch = 0) { return CABIN3D.aim
 function cabinFov(key, aspect = 1.5) {
   const f = CABIN3D.VIEW[key]?.fov ?? 72, r = Math.PI / 180, h = (v) => (2 * Math.atan(Math.tan((v * r) / 2) * aspect)) / r, v = (hh) => (2 * Math.atan(Math.tan((hh * r) / 2) / aspect)) / r;
   return h(f) < 60 ? Math.min(100, v(60)) : h(f) > 110 ? v(110) : f;
+}
+
+// ---- doors.js ----
+// 第 98 批（Nick 2026-11-17「車門做成是可自己打開關起來的 請上網查影片各車的開門樣子 像AV12是剪刀門上開的」）：
+//   車門＝把車身（還有車裡面靠門的那一塊：門板）照門的形狀切下來，掛在鉸鏈上轉；關好了換回原本的網格（跟後車廂 mart.src.js trunkCut 一樣的作法）
+//   種類（照真的車）：conv＝一般的門（前面當軸往外轉）、scissor＝剪刀門（AV12：前面當軸整片往上翻）、butterfly＝蝴蝶門（SP3、SN8、LF：往上又往外）、
+//   gull＝鷗翼門（HY：車頂中間當軸往上掀）、dihedral＝轉出去再翻上來（JESKO）
+//   座標：車子自己的（car 的 local）：+x 往前、+y 往上、+z 右邊；side＝−1 左邊、+1 右邊
+//   門的形狀（側面看）：下面一塊長方形（門檻到窗下緣）＋上面窗框（前緣照 A 柱斜）＝一個凸多邊形；z 只切外面那一層（|z| > zIn）
+//   doorProbe(S, key) 量這台車（輪子、車身的盒子、側窗）→ 每一邊、每一排（前門、後門）的門；doorCut 切；doorRig 開關（每一格 step）
+
+const DOOR_KIND = { aventador: 'scissor', sp3: 'butterfly', senna: 'butterfly', laferrari: 'butterfly', huayra: 'gull', jesko: 'dihedral' };
+const DOOR_FOUR = { altis: 1, evo: 1, p8: 1, civic: 1 }; // 四門（後座有自己的門）
+// 每台車量好的（node door-fit.mjs --write 用 cview.html 量，寫在這裡：遊戲裡不用再打射線，量一次要好幾秒）；左右一樣（車子是鏡射的）
+//   xf 門的前緣、xr 後緣、yb 下緣、yw 窗下緣、yt 上緣、xat 窗框上面前緣（A 柱）、zIn 切到哪裡（|z| 比這個大的才是門）、zOut 門外面、zt 窗上緣的玻璃、roof 車頂、xr2 後門的後緣（四門）；車身（S.body）的座標，公尺
+//   沒有的車（新車）：遊戲裡現場量（慢）
+const DOOR_FIT = {"gc8":{"xf":0.77,"xr":-0.23,"yb":0.262,"yw":0.962,"yt":1.357,"xat":0.27,"zIn":0.587,"zOut":0.855,"zt":0.637,"roof":1.378},"yaris":{"xf":0.751,"xr":-0.304,"yb":0.269,"yw":0.889,"yt":1.376,"xat":0.401,"zIn":0.599,"zOut":0.845,"zt":0.649,"roof":1.366},"supra":{"xf":0.788,"xr":-0.254,"yb":0.275,"yw":0.869,"yt":1.346,"xat":0.438,"zIn":0.686,"zOut":0.866,"zt":0.686,"roof":1.209},"gtr":{"xf":0.863,"xr":-0.247,"yb":0.277,"yw":0.947,"yt":1.252,"xat":0.51,"zIn":0.606,"zOut":0.855,"zt":0.656,"roof":1.278},"rx7":{"xf":0.794,"xr":-0.206,"yb":0.266,"yw":0.777,"yt":1.158,"xat":0.444,"zIn":0.64,"zOut":0.843,"zt":0.64,"roof":0.975},"ae86":{"xf":0.914,"xr":-0.086,"yb":0.341,"yw":0.89,"yt":1.28,"xat":0.564,"zIn":0.57,"zOut":0.794,"zt":0.57,"roof":1.149},"civic":{"xf":0.863,"xr":-0.137,"yb":0.278,"yw":0.884,"yt":1.356,"xat":0.513,"zIn":0.603,"zOut":0.886,"zt":0.636,"roof":1.324,"xr2":-1.022,"roof2":1.435},"evo":{"xf":0.878,"xr":-0.122,"yb":0.272,"yw":1.04,"yt":1.614,"xat":0.528,"zIn":0.652,"zOut":0.851,"zt":0.652,"roof":1.244,"xr2":-0.943,"roof2":1.45},"altis":{"xf":0.969,"xr":-0.031,"yb":0.266,"yw":0.931,"yt":1.433,"xat":0.619,"zIn":0.728,"zOut":0.872,"zt":0.728,"roof":1.229,"xr2":-0.939,"roof2":1.374},"p918":{"xf":0.866,"xr":-0.259,"yb":0.297,"yw":0.713,"yt":1.088,"xat":0.517,"zIn":0.572,"zOut":0.905,"zt":0.612,"roof":1.131},"sp3":{"xf":0.777,"xr":-0.317,"yb":0.284,"yw":0.831,"yt":1.301,"xat":0.427,"zIn":0.747,"zOut":0.938,"zt":0.747,"roof":1.126},"jesko":{"xf":0.903,"xr":-0.204,"yb":0.297,"yw":0.735,"yt":1.133,"xat":0.553,"zIn":0.587,"zOut":0.932,"zt":0.243,"roof":1.083},"chiron":{"xf":0.931,"xr":-0.193,"yb":0.29,"yw":0.754,"yt":1.16,"xat":0.581,"zIn":0.71,"zOut":0.923,"zt":0.71,"roof":0.981},"aventador":{"xf":0.719,"xr":-0.408,"yb":0.281,"yw":0.691,"yt":1.057,"xat":0.369,"zIn":0.625,"zOut":0.958,"zt":0.675,"roof":1.127},"senna":{"xf":0.665,"xr":-0.449,"yb":0.277,"yw":0.751,"yt":1.158,"xat":0.315,"zIn":0.584,"zOut":0.917,"zt":0.599,"roof":1.19},"huayra":{"xf":0.84,"xr":-0.347,"yb":0.281,"yw":0.709,"yt":1.09,"xat":0.49,"zIn":0.589,"zOut":0.931,"zt":0.612,"roof":1.145},"laferrari":{"xf":0.844,"xr":-0.265,"yb":0.271,"yw":0.673,"yt":1.038,"xat":0.494,"zIn":0.64,"zOut":0.924,"zt":0.69,"roof":1.097},"jp4":{"xf":0.705,"xr":-0.295,"yb":0.393,"yw":1.299,"yt":1.948,"xat":0.355,"zIn":0.664,"zOut":0.86,"zt":0.714,"roof":2.028},"k2":{"xf":0.635,"xr":-0.365,"yb":0.315,"yw":1.234,"yt":2.057,"xat":0.285,"zIn":0.66,"zOut":0.8,"zt":0.66,"roof":1.732},"p8":{"xf":1.18,"xr":0.18,"yb":0.37,"yw":1.302,"yt":2.035,"xat":0.83,"zIn":0.783,"zOut":1,"zt":0.783,"roof":1.617,"xr2":-0.77,"roof2":1.847}}; // door-fit.mjs --write 換掉這一行
+function doorKind(k) { return DOOR_KIND[k] || 'conv'; }
+
+const DR_V = new THREE.Vector3(), DR_M = new THREE.Matrix4();
+function drMeshes(root, skip) {
+  const out = []; const walk = (o) => { if (skip(o)) return; if (o.isMesh && o.geometry && !o.isInstancedMesh && !o.isSkinnedMesh && o.visible !== false) out.push(o); for (const c of o.children) walk(c); };
+  walk(root); return out;
+}
+const drGlass = (m) => !!m && (m.transparent || /glass|window/i.test(m.name || ''));
+
+// 量（左邊，右邊一樣）：打射線找側窗、A 柱、門檻
+function doorMeasure(S, key) {
+  const car = S.body; S.car.updateMatrixWorld(true); // 車身（S.body）自己的座標：開車的時候車身會晃（懸吊），門跟著車身
+  const inv = new THREE.Matrix4().copy(car.matrixWorld).invert();
+  const skipCut = (o) => !!o.userData.seated || o.name === 'mart-trunk' || o.name === 'door-rig' || /^z2-rider|^seat-me|^lid-|^door-/.test(o.name);
+  const body = drMeshes(S.body, (o) => skipCut(o) || o.name === 'interior');
+  const box = new THREE.Box3(), bb = new THREE.Box3();
+  for (const o of body) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); DR_M.multiplyMatrices(inv, o.matrixWorld); bb.copy(o.geometry.boundingBox).applyMatrix4(DR_M); box.union(bb); }
+  const hubs = (S.wheels || []).map((w) => w.parent).filter(Boolean).map((h) => { h.updateMatrixWorld(true); return car.worldToLocal(h.getWorldPosition(new THREE.Vector3())); }); // 輪子：前軸、後軸、半徑
+  const xs = hubs.map((p) => p.x), xF = xs.length ? Math.max(...xs) : box.max.x - 0.9, xR = xs.length ? Math.min(...xs) : box.min.x + 0.9, R = hubs.length ? hubs[0].y : 0.32;
+  const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(), s = -1;
+  const hitSide = (x, y) => { // 從左邊往裡面打：打到的第一個（點、是不是玻璃）
+    o.set(x, y, s * (box.max.z - box.min.z + 2)).applyMatrix4(car.matrixWorld); d.set(0, 0, -s).transformDirection(car.matrixWorld); ray.set(o, d); ray.far = 6;
+    const h = ray.intersectObjects(body, false)[0]; if (!h) return null; const p = car.worldToLocal(h.point.clone()); const mt = Array.isArray(h.object.material) ? h.object.material[h.face?.materialIndex ?? 0] : h.object.material; return { z: p.z, glass: drGlass(mt) }; };
+  const topAt = (x) => { let top = -1e9; for (const z of [0.12, -0.12, 0.3, -0.3]) { o.set(x, box.max.y + 1, z).applyMatrix4(car.matrixWorld); d.set(0, -1, 0).transformDirection(car.matrixWorld); ray.set(o, d); ray.far = box.max.y + 3; const h = ray.intersectObjects(body, false)[0]; if (h) top = Math.max(top, car.worldToLocal(h.point.clone()).y); } return top > -1e9 ? top : box.max.y; }; // 車頂：正中間（z 0）是左右兩半的縫，射線會穿過去（SUPRA 量到 0.44）→ 兩邊各打兩條取最高
+  const halfW = Math.max(box.max.z, -box.min.z), four = !!DOOR_FOUR[key], r3 = (v) => Math.round(v * 1000) / 1000;
+  const glassY = (x) => { let lo = null, hi = null; for (let y = R; y < box.max.y; y += 0.03) { const h = hitSide(x, y); if (h && h.glass) { if (lo == null) lo = y; hi = y; } } return lo == null ? null : [lo, hi]; }; // 側窗的上下（每 3 公分）
+  const front = (y) => { for (let x = xF; x > xR; x -= 0.06) { const h = hitSide(x, y); if (h && h.glass) { let a = x; for (let k = 1; k < 6; k++) { const q = hitSide(x + 0.01 * k, y); if (q && q.glass) a = x + 0.01 * k; else break; } return a; } } return null; }; // 窗的前緣（先 6 公分一格，再 1 公分）
+  const xMid = (xF + xR) / 2, win = glassY(xMid) || glassY(xMid + 0.25) || glassY(xMid - 0.25);
+  const yb = Math.max(box.min.y + 0.1, R - 0.05), yw = win ? win[0] - 0.01 : box.min.y + (box.max.y - box.min.y) * 0.58, yt = win ? win[1] + 0.025 : box.max.y - 0.08;
+  const xwb = front(yw + 0.04), xwt = front(yt - 0.05);
+  const xf = Math.min(xF - R - 0.1, xwb != null ? xwb + 0.12 : xF - R - 0.1);
+  const xr = xf - (four ? 1.0 : Math.min(1.35, Math.max(1.0, (xf - (xR + R + 0.12)) * 0.62)));
+  const xat = Math.min(xf - 0.05, xwt != null ? xwt + 0.03 : xf - 0.35);
+  // 門外面那一層：窗的上緣那裡玻璃在哪裡（往裡 5 公分）、門檻那裡車身在哪裡（往裡 14 公分），取比較外面的；最少車寬的 55%
+  const gz = hitSide((xf + xr) / 2, yt - 0.06), sz = hitSide((xf + xr) / 2, yb + 0.06);
+  let zSkin = sz && !sz.glass ? Math.abs(sz.z) : 0; for (let k = 1; k <= 4; k++) { const h = hitSide((xf + xr) / 2, yb + 0.06 + (yw - 0.04 - yb - 0.06) * k / 4); if (h && !h.glass) zSkin = Math.max(zSkin, Math.abs(h.z)); } // 門外面的鈑金：門檻到窗下緣打 5 條取最外面（J4 門檻那條打到大樑 0.42）
+  const zS = sz && Math.abs(sz.z) > zSkin - 0.15 ? Math.abs(sz.z) : zSkin; // 門檻打到的比鈑金裡面 15 公分以上（大樑、踏板）＝不算
+  const zIn = Math.max(halfW * 0.55, Math.min(gz ? Math.abs(gz.z) - 0.05 : halfW - 0.3, zS ? zS - 0.14 : halfW - 0.3));
+  const F = { xf, xr, yb, yw, yt, xat, zIn, zOut: Math.max(zSkin || halfW, zIn + 0.1), zt: gz ? Math.abs(gz.z) : zIn, roof: topAt((xf + xr) / 2) };
+  if (four) { F.xr2 = Math.max(xR + R + 0.06, xr - 0.95); F.roof2 = topAt((xr + F.xr2) / 2); }
+  for (const k of Object.keys(F)) F[k] = r3(F[k]);
+  return F;
+}
+// 每一個門 { side, row, kind, poly:[[x,y]…]（側面的凸多邊形，逆時針）, zIn, zOut, pivot, at(t, g), planes }
+function doorProbe(S, key) {
+  if (S._doors) return S._doors;
+  const F = DOOR_FIT[key] || doorMeasure(S, key), kind = doorKind(key), doors = [];
+  for (const s of [-1, 1]) {
+    const { xf, xr, yb, yw, yt, xat, zIn, zOut } = F;
+    doors.push(drMk(kind, s, 0, [[xr, yb], [xf, yb], [xf, yw], [xat, yt], [xr, yt]], zIn, zOut, { xf, xr, yb, yw, yt, xat, zt: F.zt, roof: F.roof }));
+    if (F.xr2 != null) { // 後門：前門後緣到後輪拱前面；窗下緣一樣、上緣到車頂
+      const xr2 = F.xr2, xf2 = xr - 0.008;
+      doors.push(drMk('conv', s, 1, [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]], zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }));
+    }
+  }
+  return (S._doors = { doors, kind, key, F });
+}
+
+// 鉸鏈和打開的樣子：rig＝{ pivot:[x,y,z], at(t, g) } g＝鉸鏈的 Group（position＝pivot），t 0 關～1 開
+function drMk(kind, s, row, poly, zIn, zOut, m) {
+  const D = { kind, side: s, row, poly, zIn, zOut, m };
+  const z = s * (zOut - 0.03);
+  if (kind === 'scissor') { D.pivot = [m.xf - 0.08, m.yw - 0.05, z]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(0, 0, 0); g.rotateY(s * 0.12 * e); g.rotateZ(-1.2 * e); }; }
+  else if (kind === 'butterfly') { D.pivot = [m.xat + 0.05, m.yt - 0.02, s * (zIn + 0.05)]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(0, 0, 0); g.rotateY(s * 0.42 * e); g.rotateZ(-0.95 * e); g.rotateX(-s * 0.3 * e); }; }
+  else if (kind === 'gull') { D.pivot = [(m.xf + m.xr) / 2, m.yt, s * Math.max(zIn, (m.zt ?? zIn) - 0.02)]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(-s * 1.25 * e, 0, 0); }; } // 鷗翼：窗的上緣（車頂的邊）當軸往上掀
+  else if (kind === 'dihedral') { D.pivot = [m.xf - 0.06, m.yb + 0.3, z]; D.at = (t, g) => { const a = drEase(Math.min(1, t / 0.4)), b = drEase(Math.max(0, (t - 0.3) / 0.7)); g.rotation.set(0, s * 0.3 * a, -1.3 * b, 'ZYX'); }; } // 先往外轉（前面當軸），再照車子的橫軸翻上來：站起來的時候還在外面（以前先翻再轉＝跟剪刀門差不多，只往外 4 公分）
+  else { D.pivot = [m.xf - 0.04, 0, z]; D.at = (t, g) => { g.rotation.set(0, s * 1.08 * drEase(t), 0); }; } // 一般的門：前面當軸往外（後緣往外 62 度）
+  // 切的範圍＝側面的多邊形（每一個邊一個面）＋ |z| > zIn
+  const P = []; const n = poly.length;
+  for (let i = 0; i < n; i++) { const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % n], ex = x1 - x0, ey = y1 - y0, L = Math.hypot(ex, ey) || 1; const nx = ey / L, ny = -ex / L; P.push([nx, ny, 0, nx * x0 + ny * y0]); } // 逆時針：外面的法線 (ey, −ex)
+  P.push([0, 0, -s, -zIn]); // s·z ≥ zIn
+  D.planes = P;
+  D.inR = (x, y, zz) => { for (const p of P) if (p[0] * x + p[1] * y + p[2] * zz > p[3] + 1e-6) return false; return true; };
+  return D;
+}
+const drEase = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
+// 切：每個網格的三角形照門的那幾個面切開：裡面的＝門、外面的＝剩下的（跟 mart.src.js trunkCut 一樣，面可以是斜的）；同一份頂點，只換 index（切到的邊多幾個點）
+function doorCut(S, D) {
+  D.cut = D.cut || new Map();
+  const car = S.body; S.car.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), parts = [];
+  const skip = (o) => !!o.userData.seated || o.name === 'mart-trunk' || o.name === 'door-rig' || /^z2-rider|^seat-me|^lid-|^door-/.test(o.name);
+  for (const ob of drMeshes(S.body, skip)) {
+    if (!ob.geometry.attributes.position) continue;
+    const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry, key = g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
+    let sp = D.cut.get(key);
+    if (sp === undefined) { sp = drSplit(g, rel, D); D.cut.set(key, sp); }
+    if (sp) parts.push({ mesh: ob, g0: g, sp, rel });
+  }
+  return parts;
+}
+function drSplit(g, rel, D) {
+  const pos = g.attributes.position, n = pos.count, C = new Float32Array(n * 3), inside = new Uint8Array(n);
+  if (!g.boundingBox) g.computeBoundingBox();
+  const bb = g.boundingBox.clone().applyMatrix4(rel), xs = D.poly.map((p) => p[0]), ys = D.poly.map((p) => p[1]);
+  if (bb.max.x < Math.min(...xs) || bb.min.x > Math.max(...xs) || bb.max.y < Math.min(...ys) || bb.min.y > Math.max(...ys) || (D.side > 0 ? bb.max.z < D.zIn : bb.min.z > -D.zIn)) return null;
+  for (let i = 0; i < n; i++) { DR_V.fromBufferAttribute(pos, i).applyMatrix4(rel); C[i * 3] = DR_V.x; C[i * 3 + 1] = DR_V.y; C[i * 3 + 2] = DR_V.z; inside[i] = D.inR(DR_V.x, DR_V.y, DR_V.z) ? 1 : 0; }
+  const CC = Array.from(C), PL = D.planes, nv = [], ek = new Map();
+  const cf = (id, ax) => CC[id * 3 + ax], fOf = (id, p) => p[0] * cf(id, 0) + p[1] * cf(id, 1) + p[2] * cf(id, 2) - p[3];
+  const split = (A, B, pi, fa, fb) => { if (fa === 0) return A; if (fb === 0) return B;
+    const lo = A < B ? A : B, hi = A < B ? B : A, key = lo * 64 + pi + '_' + hi; let id = ek.get(key); if (id !== undefined) return id;
+    const t = lo === A ? fa / (fa - fb) : fb / (fb - fa); id = n + nv.length; nv.push([lo, hi, t]);
+    for (let ax = 0; ax < 3; ax++) CC.push(cf(lo, ax) + (cf(hi, ax) - cf(lo, ax)) * t); ek.set(key, id); return id; };
+  const fan = (poly, out) => { for (let q = 1; q + 1 < poly.length; q++) out.push(poly[0], poly[q], poly[q + 1]); };
+  const idx = g.index ? g.index.array : null, cnt = idx ? idx.length : n, I = (k) => (idx ? idx[k] : k);
+  const groups = g.groups.length ? g.groups : [{ start: 0, count: g.drawRange.count === Infinity ? cnt : Math.min(cnt, g.drawRange.count), materialIndex: 0 }];
+  const lid = [], rest = [], gl = [], gr = []; let any = false;
+  for (const gp of groups) { const l0 = lid.length, r0 = rest.length;
+    for (let k = gp.start; k + 2 < gp.start + gp.count && k + 2 < cnt; k += 3) {
+      const a = I(k), b = I(k + 1), c = I(k + 2);
+      if (inside[a] && inside[b] && inside[c]) { lid.push(a, b, c); any = true; continue; }
+      let out = false; for (const p of PL) if (fOf(a, p) > 0 && fOf(b, p) > 0 && fOf(c, p) > 0) { out = true; break; }
+      if (out) { rest.push(a, b, c); continue; }
+      let poly = [a, b, c];
+      for (let pi = 0; pi < PL.length && poly.length >= 3; pi++) { const pl = PL[pi], ins = [], outs = [];
+        for (let q = 0; q < poly.length; q++) { const A = poly[q], B = poly[(q + 1) % poly.length], fa = fOf(A, pl), fb = fOf(B, pl);
+          if (fa <= 0) ins.push(A); if (fa >= 0) outs.push(A);
+          if ((fa < 0 && fb > 0) || (fa > 0 && fb < 0)) { const N = split(A, B, pi, fa, fb); ins.push(N); outs.push(N); } }
+        if (outs.length >= 3) fan(outs, rest); poly = ins; }
+      if (poly.length >= 3) { fan(poly, lid); any = true; }
+    }
+    gl.push({ start: l0, count: lid.length - l0, materialIndex: gp.materialIndex }); gr.push({ start: r0, count: rest.length - r0, materialIndex: gp.materialIndex });
+  }
+  if (!any) return null;
+  let attrs = g.attributes, N = n;
+  if (nv.length) { attrs = {}; N = n + nv.length;
+    for (const [k, a] of Object.entries(g.attributes)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
+      for (let i = 0; i < n; i++) for (let c = 0; c < s2; c++) arr[i * s2 + c] = get(i, c);
+      for (let j = 0; j < nv.length; j++) { const [i0, i1, t] = nv[j], o = (n + j) * s2; for (let c = 0; c < s2; c++) arr[o + c] = arr[i0 * s2 + c] + (arr[i1 * s2 + c] - arr[i0 * s2 + c]) * t;
+        if ((k === 'normal' || k === 'tangent') && s2 >= 3) { const L = Math.hypot(arr[o], arr[o + 1], arr[o + 2]) || 1; arr[o] /= L; arr[o + 1] /= L; arr[o + 2] /= L; } }
+      attrs[k] = new THREE.BufferAttribute(arr, s2); } }
+  const mk = (arr, gs) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) q.setAttribute(k, a); q.setIndex(new (N > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(arr, 1)); if (g.groups.length) for (const x of gs) q.addGroup(x.start, x.count, x.materialIndex); q.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); q.boundingBox = g.boundingBox; return q; };
+  return { lid: mk(lid, gl), rest: mk(rest, gr), added: nv.length, tris: lid.length / 3 };
+}
+
+// 開關：rig.set(i, want)（i＝第幾個門，want 0／1）、rig.step(dt)（每一格）；全部關好＝車身換回原本的網格（不多 draw call）
+//   同一個網格可能被兩個門切到（左右兩邊、前後門）：先切第一個門，剩下的再給第二個門切（照順序疊上去）
+function doorRig(S, key) {
+  if (S._doorRig) return S._doorRig;
+  const P = doorProbe(S, key), root = new THREE.Group(); root.name = 'door-rig'; S.body.add(root);
+  const DS = P.doors.map((D) => ({ D, t: 0, want: 0, g: null, inner: null, lids: [], on: false }));
+  let cutOn = false, base = []; // base：每個網格原本的 geometry
+  function apply() { // 照現在開著的門重新切（只有開關那一下）
+    for (const b of base) b.mesh.geometry = b.g0; base = [];
+    for (const d of DS) { for (const m of d.lids) m.removeFromParent(); d.lids.length = 0; }
+    cutOn = DS.some((d) => d.on);
+    if (!cutOn) return;
+    const seen = new Map();
+    for (const d of DS) {
+      if (!d.on) continue;
+      if (!d.g) { d.g = new THREE.Group(); d.g.name = 'door-hinge'; d.g.position.set(...d.D.pivot); root.add(d.g); d.inner = new THREE.Group(); d.inner.position.set(-d.D.pivot[0], -d.D.pivot[1], -d.D.pivot[2]); d.g.add(d.inner); }
+      for (const p of doorCut(S, d.D)) {
+        if (!seen.has(p.mesh)) { seen.set(p.mesh, p.g0); base.push({ mesh: p.mesh, g0: p.g0 }); }
+        const cur = p.mesh.geometry === p.g0 ? p.sp : null; // 這個網格已經被前一個門切過了：再切剩下的那一份
+        const sp = cur || drSplit(p.mesh.geometry, p.rel, d.D); if (!sp) continue;
+        p.mesh.geometry = sp.rest;
+        const m = new THREE.Mesh(sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'door-' + (p.mesh.name || 'part'); m.frustumCulled = false;
+        d.inner.add(m); d.lids.push(m);
+      }
+    }
+  }
+  const rig = {
+    P, doors: DS,
+    get any() { return DS.some((d) => d.want > 0 || d.t > 0); },
+    open(i) { const d = DS[i]; return d ? d.t : 0; },
+    set(i, want) { const d = DS[i]; if (!d) return; d.want = want ? 1 : 0; if (d.want && !d.on) { d.on = true; apply(); } },
+    slam(i) { const d = DS[i]; if (d && d.want) { d.want = 0; d.fast = true; } }, // 開快了：門自己甩上（很快關）
+    nudge(i, t) { const d = DS[i]; if (!d) return; rig.set(i, 1); d.t = Math.max(d.t, t); }, // 下車：門先開一點（人才走得出來）
+    snap(i, t) { const d = DS[i]; if (!d) return; d.t = d.want = t ? 1 : 0; if (d.want && !d.on) { d.on = true; apply(); } rig.step(0); },
+    step(dt, T = 0.6) {
+      let re = false;
+      for (const d of DS) {
+        if (!d.on) continue;
+        if (d.t !== d.want) d.t = d.want > d.t ? Math.min(d.want, d.t + dt / T) : Math.max(d.want, d.t - dt / (T * (d.fast ? 0.3 : 0.8)));
+        if (d.want) d.fast = false;
+        if (d.g) { d.D.at(d.t, d.g); d.g.updateMatrixWorld(true); }
+        if (d.t === 0 && d.want === 0) { d.on = false; re = true; } // 關好了：換回原本的網格
+      }
+      if (re) apply();
+    },
+    near(x, z, side) { // 這台車哪一個門離 (x, z)（車子座標）最近；side 只看那一邊
+      let best = -1, bd = 1e9; for (let i = 0; i < DS.length; i++) { const D = DS[i].D; if (side && D.side !== side) continue; const xm = (D.m.xf + D.m.xr) / 2, dd = Math.hypot(x - xm, z - D.side * D.zOut); if (dd < bd) { bd = dd; best = i; } } return best; },
+    dispose() { // 換回原本的網格、切好的都丟掉（量的 S._doors 留著：下次不用再量）
+      for (const b of base) b.mesh.geometry = b.g0; base = []; root.removeFromParent();
+      for (const d of DS) { for (const sp of d.D.cut?.values() || []) if (sp) { sp.lid.dispose(); sp.rest.dispose(); } d.D.cut = null; }
+      S._doorRig = null; },
+  };
+  return (S._doorRig = rig);
 }
 
 // ---- wings.js ----
@@ -4661,6 +5043,7 @@ function buildApt() {
 //       speed    車速 m/s（可省略；918 前輪電動馬達的聲音跟車速走）
 //       limit    斷油轉速÷紅線（預設 1；起跑線上兩段式起步控制給 0.6，轉速頂在那裡「啪啪啪」）
 //   v.shift()             升檔那一下：斷油、洩壓閥（渦輪車）、GT-R 的渦輪回流「嘟嘟嘟」、放炮、雙離合的「啵」
+//   v.blip()              第 97 批：手排降檔接上那一下：不斷油、轉速滑上去、補完油零星一兩聲小「啵」
 //   v.setGain(0–1)  v.setPan(−1–1)  v.dispose()（0.1 秒淡出）  v.alive
 //   audio.crash({ strength, glass, pan })   撞車的聲音（damage.js 撞的時候叫）：strength 0–1（多大力：0.1 輕輕擦到、1 高速撞牆），
 //                         glass 0–1（有沒有玻璃、燈碎掉：叮叮噹噹）、pan −1–1；金屬擠壓＋悶響、玻璃是合成的（resume() 之後在背景先算好，4 種大小＋玻璃）
@@ -4755,7 +5138,7 @@ function SND_core(P, sr, seed) {
   // ---- 每個取樣都會改的狀態放在 Float64Array：閉包裡的小數每寫一次就要配置記憶體（V8），慢十倍 ----
   const Z = new Float64Array(32), NB = new Float32Array(K * 8);
   const PH = 0, DP = 1, IP = 2, RH = 3, CX = 4, CY = 5, DX = 6, DY = 7, TD = 8, IH = 9, BS = 10, WC = 11, WS = 12, WC2 = 13, WS2 = 14;
-  const MC = 15, MS = 16, RC = 17, RS = 18, SCC = 19, SCS = 20, PE = 21, BT = 22, BE = 23, FP = 24, FE = 25, FL = 26, FH = 27;
+  const MC = 15, MS = 16, RC = 17, RS = 18, SCC = 19, SCS = 20, PE = 21, BT = 22, BE = 23, FP = 24, FE = 25, FL = 26, FH = 27, TZ = 28;
   Z[WC] = Z[WC2] = Z[MC] = Z[RC] = Z[SCC] = 1; Z[DP] = (6 * P.idle * P.red) / sr;
   let rq = (seed ^ 0x5bd1e995) | 0 || 1;
   // ---- 控制率的狀態 ----
@@ -4769,6 +5152,12 @@ function SND_core(P, sr, seed) {
   let mcw = 1, msw = 0, mA = 0, mrcw = 1, mrsw = 0, mrA = 0, sccw = 1, scsw = 0, scA = 0;
   const sm = P.smooth || 0.01, kR = kc(sm), kTu = kc(0.025), kTd = kc(0.04), kSp = kc(0.06), kG = kc(0.012), kWn = kc(0.3), kAw = kc(0.15), kOvU = kc(0.18), kOvD = kc(0.05); // 第 79 批：放油門的聲浪 0.18 秒起來（先讓油門那一下掉下去）、踩油門 0.05 秒收掉
   const kBu = kc(0.12), kBd = kc(0.045);
+  const kRg = kc(0.04); let glT = 0; // 第 97 批：降檔補油：轉速 0.04 秒（兩段）滑上去，不是 0.01 秒跳上去
+  // 第 97 批（Nick 2026-11-17「AV12 低轉速時聲浪要低沉越高轉越高亢越大聲」）：P.tone＝跟著轉速變的音色、音量（只有 AV12 有）：
+  //   一階低通分成低（×bass）、高（×treb）兩半再加回來：低轉低通 f[0]、低的多、高的少（低沉）→ 高轉 f[1]、高的多（高亢）；
+  //   lev＝[[轉速, dB]…] 照轉速補的音量（量出來的：排氣管的共鳴讓某些轉速比較小聲，補成越高轉越大聲）
+  const TN = P.tone || null; let tnC = 0, tnB = 1, tnK = 1, tnG = 1;
+  function tnLev(r) { const L = TN.lev; if (!L || !L.length) return 0; if (r <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (r <= L[i][0]) { const a = L[i - 1], b = L[i]; return a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]); } return L[L.length - 1][1]; }
 
   function qpop(dt, lvl, dur) {
     if (pqN >= 12) return;
@@ -4793,6 +5182,15 @@ function SND_core(P, sr, seed) {
     }
     if (P.dct && rn > 0.4) qpop(0.006, PP.burp, 0.009); // 雙離合升檔的「啵」
   }
+  // 第 97 批（Nick 2026-11-17「降檔聲稍微不要那麼頓挫」）：手排降檔接上那一下：以前用 doShift（斷油一段＝聲音斷掉、洩壓、放炮一串）；
+  //   現在不斷油、不洩壓，轉速滑上去（glT），補完油才零星一兩聲小小的「啵」
+  function doBlip() {
+    glT = 0.18;
+    if (PP.shift > 0 && rnd() < 0.6 * PP.shift) {
+      let n = 1 + ((rnd() * 1.2 * PP.shift) | 0);
+      while (n-- > 0) qpop(0.22 + rnd() * 0.3, PP.lvl * (0.3 + 0.25 * rnd()), 0.002);
+    }
+  }
   // 一缸開始排氣：這次有沒有燒、燒多大
   function ev(i) {
     let f = !(cutT > 0 || fuelCut);
@@ -4814,7 +5212,8 @@ function SND_core(P, sr, seed) {
     t += dtc;
     gE += (tG - gE) * kG;
     if (tG < 0.5 && gE < 1e-4) dead = true;
-    r1 += (tR - r1) * kR; r2 += (r1 - r2) * kR;
+    const kr = glT > 0 ? kRg : kR; if (glT > 0) glT -= dtc;
+    r1 += (tR - r1) * kr; r2 += (r1 - r2) * kr;
     thr += (tT - thr) * (tT > thr ? kTu : kTd);
     if (tS >= 0) spd += (tS - spd) * kSp;
     const idl = cl((0.26 - r2) * 10, 0, 1); // 1＝怠速附近
@@ -4841,6 +5240,8 @@ function SND_core(P, sr, seed) {
     const shp = Math.max(ld, 0.6 * idl, 0.55 * ovr); // 怠速的排氣脈衝也滿尖的（汽缸裡還有壓力），聽得到「噗噗」
     rF = 0.32 + (P.rise - 0.32) * shp; sF = 0.1 + (P.decay - 0.1) * shp;
     gI = 1 + (P.idleGain - 1) * idl;
+    if (TN) { const u = cl((rn - TN.r[0]) / (TN.r[1] - TN.r[0]), 0, 1), w = u * u * (3 - 2 * u);
+      tnC = op(TN.f[0] * Math.pow(TN.f[1] / TN.f[0], w)); tnB = TN.bass[0] + (TN.bass[1] - TN.bass[0]) * w; tnK = TN.treb[0] + (TN.treb[1] - TN.treb[0]) * w; tnG = Math.pow(10, tnLev(rn) / 20); }
     vr = P.vari * (1 + 1.2 * idl); jit = P.jit * (1 + idl);
     raspA = P.rasp * (0.2 + 0.8 * ldA) * (fuelCut ? 0.6 : 1);
     flowA = P.flow * (0.12 + 0.88 * ldA) * (0.15 + 0.85 * Math.min(rn, 1)) * (fuelCut ? 0.75 : 1);
@@ -5079,6 +5480,11 @@ function SND_core(P, sr, seed) {
         Z[SCC] = c; Z[SCS] = d;
       }
       // 9. 音量、去直流、輸出
+      if (TN) { // 第 97 批：AV12 跟著轉速的音色、音量
+        let z = Z[TZ]; const c = tnC, kb = tnB * tnG, kt = tnK * tnG;
+        for (let j = 0; j < m; j++) { const x = Y[j]; z += c * (x - z); Y[j] = kb * z + kt * (x - z); }
+        Z[TZ] = z;
+      }
       {
         let dx = Z[DX], dy = Z[DY];
         const g = gE * gI * P.gain * OUT;
@@ -5097,6 +5503,7 @@ function SND_core(P, sr, seed) {
       if (g === g && g != null) tG = g > 0.5 ? 1 : 0;
     },
     shift: doShift,
+    blip: doBlip,
     render,
     dead: () => dead,
     info: () => ({ rpm: rn, throttle: thr, load: ld, over: ovr, spool: sp, boost: bst, cut: cutT > 0, pops: pqN }),
@@ -5230,7 +5637,9 @@ Object.assign(SND_CARS, {
     lp: 10000, eq: [[240, 1.0, 3], [1650, 1.3, 5], [3300, 1.5, 5]], hp: 85, drive: 2.1, rasp: 0.7, raspHz: 3000,
     intake: { lvl: 0.4, f: 560, q: 1.3, f2: 2200, mix2: 0.6, tone: 0.45, hiss: 0.15 },
     pops: { lift: 1.0, shift: 1.0, lvl: 1.4, rate: 16, dur: 1.2, als: 0, crack: 0.6, burp: 0.9 },
-    over: 0.7, burble: 11, dct: false, cut: 0.16 },
+    over: 0.7, burble: 11, dct: false, cut: 0.16,
+    // 第 97 批（Nick「低轉速時聲浪要低沉越高轉越高亢越大聲」）：見 SND_core 的 P.tone
+    tone: { r: [0.15, 0.95], f: [550, 2800], bass: [1.5, 1.0], treb: [0.35, 1.7], lev: [[0.13, -3.4], [0.15, -4.1], [0.18, -2.1], [0.2, -2.1], [0.23, -3.3], [0.26, -4.6], [0.28, -5.3], [0.31, -4.9], [0.33, -3.7], [0.36, -1.6], [0.38, -0.6], [0.41, -0.5], [0.43, -1.5], [0.46, -1.5], [0.48, -1.4], [0.51, -0.3], [0.53, 0.1], [0.56, 1.1], [0.58, 1], [0.61, 1.9], [0.63, 2.1], [0.66, 1.2], [0.68, 0.9], [0.71, -0.1], [0.73, -0.3], [0.76, 1.3], [0.78, 0.6], [0.81, 0.1], [0.83, -0.1], [0.86, -0.9], [0.88, -0.6], [0.91, -0.1], [0.93, 0.2], [0.96, 0.9], [0.98, 0.8]] } },
   senna: { ...SND_CARS.jesko, name: '4.0 V8 平面曲軸雙渦輪', red: 8250 },
   laferrari: { ...SND_CARS.sp3, name: '6.3 V12＋電動馬達', red: 9250, motor: SND_CARS.p918.motor },
   huayra: { ...SND_CARS.sp3, name: '6.0 V12 雙渦輪', red: 6000, fire: SND_V12, lp: 5000, turbo: { ...SND_CARS.jesko.turbo, whoosh: 0.9, bov: 'atmo', bovLvl: 1.1 } },
@@ -5281,7 +5690,7 @@ function SND_profile(key, parts) {
 }
 
 // ---- AudioWorklet（用 Blob 網址載入；同一個 AudioContext 只載一次，名字帶雜湊，不同版本不會打架）----
-const SND_PARAMS = [['rpm', 0.12, 0, 1.2], ['throttle', 0, 0, 1], ['speed', -1, -1, 200], ['limit', 1, 0.2, 1.2], ['shift', 0, 0, 1e9], ['gate', 1, 0, 1]];
+const SND_PARAMS = [['rpm', 0.12, 0, 1.2], ['throttle', 0, 0, 1], ['speed', -1, -1, 200], ['limit', 1, 0.2, 1.2], ['shift', 0, 0, 1e9], ['gate', 1, 0, 1], ['blip', 0, 0, 1e9]]; // blip：第 97 批 降檔補油
 let SND_src = null, SND_name = '';
 function SND_worklet() {
   if (SND_src) return SND_src;
@@ -5289,12 +5698,13 @@ function SND_worklet() {
   const body = `const SND_core = ${SND_core.toString()};
 class SND_Proc extends AudioWorkletProcessor {
   static get parameterDescriptors() { return ${JSON.stringify(desc)}; }
-  constructor(o) { super(); const q = (o && o.processorOptions) || {}; this.c = SND_core(q.P, sampleRate, q.seed); this.n = 0; }
+  constructor(o) { super(); const q = (o && o.processorOptions) || {}; this.c = SND_core(q.P, sampleRate, q.seed); this.n = 0; this.b = 0; }
   process(inputs, outputs, p) {
     const c = this.c, o = outputs[0];
     try {
       c.set(p.rpm[0], p.throttle[0], p.speed[0], p.limit[0], p.gate[0]);
       const s = p.shift[0]; if (s !== this.n) { this.n = s; c.shift(); }
+      const b = p.blip ? p.blip[0] : 0; if (b !== this.b) { this.b = b; c.blip(); }
       if (o && o[0]) { c.render(o[0], o[0].length); for (let k = 1; k < o.length; k++) o[k].set(o[0]); }
     } catch (e) { return false; }
     return !c.dead();
@@ -5531,7 +5941,7 @@ function createEngineAudio(opt = {}) {
   function voice(key, o = {}) {
     let P;
     try { P = SND_profile(key, o && o.parts); } catch (e) { warn(e); P = SND_profile('supra', []); }
-    const v = { key, P, gain: num(o && o.gain, 1), pan: num(o && o.pan, 0), st: null, src: null, g: null, pn: null, prm: null, core: null, dead: false, live: false, sh: 0 };
+    const v = { key, P, gain: num(o && o.gain, 1), pan: num(o && o.pan, 0), st: null, src: null, g: null, pn: null, prm: null, core: null, dead: false, live: false, sh: 0, bl: 0 };
     v.st = { rpm: v.P.idle, throttle: 0, speed: -1, limit: 1 };
     const api = {
       key,
@@ -5551,6 +5961,13 @@ function createEngineAudio(opt = {}) {
           if (v.dead) return;
           v.sh++;
           if (v.prm) v.prm.shift.value = v.sh; else if (v.core) v.core.shift();
+        } catch (e) { warn(e); }
+      },
+      blip() { // 第 97 批：手排降檔接上那一下（不斷油、轉速滑上去）
+        try {
+          if (v.dead) return;
+          v.bl++;
+          if (v.prm && v.prm.blip) v.prm.blip.value = v.bl; else if (v.core) v.core.blip(); else if (v.prm) v.prm.shift.value = ++v.sh;
         } catch (e) { warn(e); }
       },
       setGain(g) {
@@ -5648,6 +6065,7 @@ function createEngineAudio(opt = {}) {
       if (S.gone) return h;
       const ctx = ensureCtx(); if (!ctx) return h;
       wake(); clearTimeout(S.idleT);
+      const hi = o.key === 'aventador', sf = hi ? 1.3 : 1, wk = hi ? 1.45 : 1; // 第 98 批（Nick「去查AV12發動的聲音」）：AV12 的起動馬達尖、急（嘰聲高、大聲），V12 壓縮很密
       let ncyl = 4; try { const P = SND_profile(o.key || 'supra', []); ncyl = Array.isArray(P.fire) && P.fire.length ? P.fire.length : 4; } catch { /* 照 4 缸 */ }
       const dur = Math.max(0.3, Math.min(2, num(o.dur, 0.85))), t0 = ctx.currentTime + 0.01, tm = t0 + 0.09, keep = [];
       const out = ctx.createGain(); out.gain.value = 0.4 * Math.max(0, num(o.gain, 1)); out.connect(S.inp); keep.push(out); // 0.4：轉的時候比怠速大約 10 dB（量過：1.0 的時候大 18 dB，太吵）
@@ -5660,19 +6078,19 @@ function createEngineAudio(opt = {}) {
       const mot = ctx.createGain(), mod = ctx.createGain(); mot.gain.setValueAtTime(0, tm); mot.gain.linearRampToValueAtTime(1, tm + 0.08); mod.gain.value = 0.6; mod.connect(mot); mot.connect(out); keep.push(mot, mod);
       const saw = ctx.createOscillator(), lp = ctx.createBiquadFilter(), sg = ctx.createGain(); saw.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 1000; lp.Q.value = 0.8; sg.gain.value = 0.26;
       saw.connect(lp); lp.connect(sg); sg.connect(mod); keep.push(saw, lp, sg);
-      const wh = ctx.createOscillator(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(); wh.type = 'square'; wf.type = 'bandpass'; wf.frequency.value = 1500; wf.Q.value = 3; wg.gain.value = 0.035; // 齒輪的嘰聲
+      const wh = ctx.createOscillator(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(); wh.type = 'square'; wf.type = 'bandpass'; wf.frequency.value = 1500 * wk; wf.Q.value = 3; wg.gain.value = hi ? 0.08 : 0.035; // 齒輪的嘰聲
       wh.connect(wf); wf.connect(wg); wg.connect(mod); keep.push(wh, wf, wg);
       const ns = ctx.createBufferSource(), nb = ctx.createBiquadFilter(), ng = ctx.createGain(); ns.buffer = noiseBuf(ctx); ns.loop = true; nb.type = 'bandpass'; nb.frequency.value = 700; nb.Q.value = 0.8; ng.gain.value = 0.05;
       ns.connect(nb); nb.connect(ng); ng.connect(mod); keep.push(ns, nb, ng);
       const thump = ctx.createOscillator(), tg = ctx.createGain(); thump.type = 'sine'; thump.frequency.value = 52; tg.gain.value = 0; thump.connect(tg); tg.connect(out); keep.push(thump, tg); // 每次壓縮低低的「嗯」
-      saw.frequency.setValueAtTime(70, tm); wh.frequency.setValueAtTime(1100, tm); saw.frequency.linearRampToValueAtTime(118, tm + 0.1); wh.frequency.linearRampToValueAtTime(1650, tm + 0.1);
+      saw.frequency.setValueAtTime(70 * sf, tm); wh.frequency.setValueAtTime(1100 * wk, tm); saw.frequency.linearRampToValueAtTime(118 * sf, tm + 0.1); wh.frequency.linearRampToValueAtTime(1650 * wk, tm + 0.1);
       // 曲軸約 200→250 rpm：一秒壓縮 rpm/60 × 缸數/2 次（3.5～16）
       const fc = (k) => Math.max(3.5, Math.min(16, ((200 + 60 * k) / 60) * (ncyl / 2)));
       const end = t0 + dur;
       for (let t = tm + 0.12, k = 0; t < end - 0.02; k++) {
         const T = 1 / fc((t - tm) / dur), tp = t + T * 0.3;
         mod.gain.setValueAtTime(0.55, t); mod.gain.linearRampToValueAtTime(1, tp); mod.gain.linearRampToValueAtTime(0.55, t + T);
-        saw.frequency.setValueAtTime(118 + 14 * k / 8, t); saw.frequency.linearRampToValueAtTime(100 + 14 * k / 8, tp); saw.frequency.linearRampToValueAtTime(118 + 14 * k / 8, t + T);
+        saw.frequency.setValueAtTime((118 + 14 * k / 8) * sf, t); saw.frequency.linearRampToValueAtTime((100 + 14 * k / 8) * sf, tp); saw.frequency.linearRampToValueAtTime((118 + 14 * k / 8) * sf, t + T);
         tg.gain.setValueAtTime(0, t); tg.gain.linearRampToValueAtTime(0.2, tp); tg.gain.linearRampToValueAtTime(0, t + T * 0.85);
         t += T;
       }
@@ -16076,6 +16494,7 @@ return { createRide, RIDE: { CLS, SURF } };
 //   drive.setMarkers(list | null, tag?)   小地圖上多畫的點（警車⋯）：[{ x, z, fill, ring, r（半徑 px，預設 5）, on（false＝這幀不畫）, label（點上的字）, fg }]；tag＝另外一組（比賽的對手 'race'），null 拿掉；
 //                          只記住陣列本身，每一幀照裡面現在的值畫（陣列可以一直改，不用再叫）；地圖外面的貼在邊上；null＝不畫
 //   drive.setCameraMode('chase' | 'eye' | 'none', view?)   追車／駕駛座／不管鏡頭；drive.cameraMode 是現在的
+//   drive.setGauge(G | null)   第 98 批：下面中間的錶換成那台車真的儀表（G＝cabin.js cabinHud(車)）；null＝遊戲的（圓的轉速表）；drive.gauge＝畫著的那台（沒有＝null）
 //   drive.teleport({ x, z, heading }, { intro })   把車放到那裡停好（不叫 onZone）；intro：鏡頭從車前面繞到後面（出門的時候）
 //   drive.parkAt(pose, onDone)   自己開到 pose（{ x, z, heading }，或 { noseX, z, heading }＝車頭對齊 noseX）停好再叫 onDone
 //   drive.setDyno(pose | null)   第 77 批：馬力機：綁在 pose（{ x, z, heading }）的滾筒上：車不動、輪子照速度轉、油門／煞車／換檔照舊（方向盤、手煞車不算）；telemetry 多 dyno、whp（輪上馬力）、whpX（那時候的轉速÷紅線）、redline；null＝放開
@@ -16196,6 +16615,12 @@ const CSS = `
 .dv-spd em.n{background:#C6CAD1}.dv-spd.tach em.n{background:none;color:#C6CAD1} /* 第 68 批：手排的空檔 N */
 .dv-spd.tach>b{font-size:17px;margin-top:1px}
 .dv-spd.tach>span{font-size:8px;margin-top:1px}
+.dv .dv-spd canvas.dv-cg{display:none}
+.dv-spd.carg{left:90px;right:90px;bottom:138px;height:84px;min-width:0;padding:0;border-radius:0;background:none;transform:none}
+.dv .dv-spd.carg canvas.dv-cg{display:block;position:absolute;inset:0;width:100%;height:100%}
+.dv-spd.carg>b,.dv-spd.carg>span,.dv-spd.carg>em{display:none}
+.dv.carg i.dv-mth{bottom:232px}
+@media (max-height:560px){.dv-spd.carg{left:166px;right:236px;bottom:12px;height:92px}.dv.pop .dv-spd.carg{right:308px}.dv.carg i.dv-mth{bottom:140px}} /* 第 98 批：「原車的」儀表：直拿放在「去哪裡」、手煞車上面（中間）；橫拿放在方向鍵和手煞車（跳燈）中間；canvas 寫 .dv .dv-spd canvas.dv-cg：garage.css 的 .stage canvas 也是 display:block */
 .dv-steer{bottom:12px;left:10px;display:flex;gap:8px;pointer-events:auto;touch-action:none}
 .dv-steer b,.dv-ped b{display:grid;place-items:center;touch-action:none;cursor:pointer}
 .dv-steer b{width:70px;height:74px;border-radius:18px;background:rgba(14,15,18,0.62);box-shadow:0 4px 0 rgba(0,0,0,0.35)}
@@ -16243,7 +16668,7 @@ const CSS = `
 /* 第 69 批（Nick 2026-11-07「換檔在左邊螢幕做一個垂直的用上下滑動換檔」）：左邊一條直的換檔桿 R N 1 2 … NG；手指按著＝踩著離合器，往上滑一格＝升一檔、往下＝降一檔（一次只換一檔） */
 .dv.mt .dv-shf{display:flex;flex-direction:column;left:10px;top:62px;width:52px;padding:4px;box-sizing:border-box;border-radius:14px;background:rgba(14,15,18,0.62);pointer-events:auto;cursor:ns-resize;touch-action:none;-webkit-user-select:none;user-select:none;transition:background .1s,box-shadow .1s}
 .dv.mt .dv-shf.on{background:rgba(14,15,18,0.85);box-shadow:0 0 0 3px #FF6A1F} /* 手指按著＝離合器踩著 */
-.dv-shf{--shh:min(28px,calc(224px / var(--shn,8)))} /* 第 96 批：一格多高：7～10 檔的車（自排車也能手排）格子矮一點，整條跟 6 檔一樣高 */
+.dv-shf,.dv-off{--shh:min(28px,calc(224px / var(--shn,8)))} /* 第 96 批：一格多高：7～10 檔的車（自排車也能手排）格子矮一點，整條跟 6 檔一樣高 */
 .dv-shf b{height:var(--shh);display:grid;place-items:center;border-radius:9px;font:700 min(15px,calc(var(--shh) - 3px))/1 ${COND};color:#C6CAD1;pointer-events:none}
 .dv-shf b.r{color:#FF8A8A}
 .dv-shf b.cur{background:#FF6A1F;color:#1A0F07;font-size:min(19px,calc(var(--shh) - 2px))}
@@ -16251,9 +16676,18 @@ const CSS = `
 .dv-shf b.cur.stall{background:#55585F;color:#C6CAD1}
 .dv-shf b.hot{color:#FF6A1F;background:rgba(255,106,31,0.22)} /* 下一檔亮橘＝該升（或該降）了 */
 .dv-shf b.lim{color:#fff;background:#FF3B30} /* 撞紅線：上面那一格閃紅 */
-.dv.mt .dv-mth{display:block;bottom:140px;left:50%;transform:translateX(-50%);padding:4px 11px;border-radius:999px;background:#FF3B30;color:#fff;font:700 13px/1 ${SANS};font-style:normal;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
-.dv.mt .dv-mth.show{opacity:1}.dv.mt .dv-mth.warn{background:#FF6A1F;color:#1A0F07}
-@media (max-height:560px){.dv.mt .dv-shf{top:58px}.dv-shf{--shh:min(22px,calc(176px / var(--shn,8)),calc((100cqh - 160px) / var(--shn,8)))}.dv-shf b{font-size:min(14px,calc(var(--shh) - 2px))}.dv-shf b.cur{font-size:min(17px,calc(var(--shh) - 1px))}} /* 橫拿：矮一點；第 96 批：整條的底在方向鍵 ◀ ▶ 上面（338 高的手機 6 檔以前壓到 6 像素） */
+.dv.mt .dv-mth,.dv.engoff .dv-mth{display:block;bottom:140px;left:50%;transform:translateX(-50%);padding:4px 11px;border-radius:999px;background:#FF3B30;color:#fff;font:700 13px/1 ${SANS};font-style:normal;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
+.dv.mt .dv-mth.show,.dv.engoff .dv-mth.show{opacity:1}.dv.mt .dv-mth.warn,.dv.engoff .dv-mth.warn{background:#FF6A1F;color:#1A0F07}
+/* 第 98 批（Nick 2026-11-17「手排車熄火時把油門鍵改成發動鍵發動後做一個小熄火按鈕在換檔下方」，草稿「照這樣做」）：引擎關著油門那顆＝「發動」（電源的圖）；
+   發動著＝換檔桿下面小小的「熄火」（自排沒有換檔桿：直拿放在一樣的地方、橫拿放在「去哪裡」上面）；換檔桿橫拿矮一點讓出位子 */
+.dv-gas.start{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:20px;font-weight:900}
+.dv-gas.start svg{width:28px;height:28px;fill:none;stroke:#1A0F07;stroke-width:2.6;stroke-linecap:round}
+.dv-gas.crank{background:#FFB37A;font-size:16px}
+.dv-off{left:10px;top:calc(78px + var(--shh) * var(--shn,8));width:52px;height:28px;box-sizing:border-box;border-radius:10px;background:rgba(14,15,18,0.78);color:#FF8A8A;font:700 13px/28px ${SANS};letter-spacing:.06em;text-align:center;pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.dv-off.on{background:#FF3B30;color:#fff}
+@media (max-height:560px){.dv-off{top:calc(72px + var(--shh) * var(--shn,8))}.dv:not(.mt) .dv-off{top:auto;bottom:140px}}
+@container (max-height:300px){.dv-off{display:none}} /* 沒全螢幕的小舞台：放不下，用鍵盤 X */
+@media (max-height:560px){.dv.mt .dv-shf{top:58px}.dv-shf,.dv-off{--shh:min(22px,calc(176px / var(--shn,8)),calc((100cqh - 194px) / var(--shn,8)))}.dv-shf b{font-size:min(14px,calc(var(--shh) - 2px))}.dv-shf b.cur{font-size:min(17px,calc(var(--shh) - 1px))}} /* 橫拿：矮一點；第 96 批：整條的底在方向鍵 ◀ ▶ 上面（338 高的手機 6 檔以前壓到 6 像素） */
 @container (max-height:290px){.dv.mt .dv-mth{left:auto;right:366px;transform:none}} /* 很矮：提示跟著轉速表 */
 @container (max-height:300px){.dv.mt .dv-shf{display:none}} /* 沒全螢幕的小舞台（電腦，290 高）：換檔桿放不下，用鍵盤（Shift＋Q／Z）；338 高的手機還放得下 */
 .dv-spd i{position:absolute;bottom:calc(100% + 24px);left:50%;transform:translateX(-50%);padding:5px 13px;border-radius:999px;background:#FF6A1F;color:#1A0F07;font:700 17px/1 ${SANS};font-style:normal;letter-spacing:.04em;white-space:nowrap;box-shadow:0 3px 0 #9E4213}
@@ -16272,6 +16706,7 @@ const ICON = {
   door: '<svg viewBox="0 0 24 24"><path d="M3.5 20.5v-16h17v16"/><path d="M3.5 8.5h17M3.5 12h17"/><path d="M12 20.5v-5.8M9.2 17.2l2.8-2.8 2.8 2.8"/></svg>',
   key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4.2"/><path d="M11 12.5l8.5-8.5M16.2 7.3l2.6 2.6M13.8 9.7l2 2"/></svg>',
   hand: '<svg viewBox="0 0 24 24"><path d="M10.2 21l-3.6-4.6a1.5 1.5 0 0 1 2.3-1.9l1.3 1.5V9.2a1.6 1.6 0 0 1 3.2 0v4.6l3.8.8a1.9 1.9 0 0 1 1.5 2.1l-.6 4.3"/><path d="M7.6 6.6a5 5 0 0 1 8.3 0"/></svg>',
+  power: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>', // 第 98 批：發動
   pop: '<svg viewBox="0 0 30 22" aria-hidden="true"><rect x="9" y="5" width="13" height="12" rx="3"/><path d="M3 6L7 8M2 11L7 11M3 16L7 14"/></svg>', // 跳燈（燈＋光線，跟草稿一樣）
   // 第二顆按鈕（下車）：走路的人
   walk: '<svg viewBox="0 0 24 24"><circle cx="13.4" cy="4.3" r="2"/><path d="M11.6 8.5l-3 1.6-1.3 3.2M11.6 8.5l2.4 2 2.9.6M11.6 8.5l-1 5.3 3 2.5.9 4.3M10.6 13.8l-1.9 3.4-3 1.3"/></svg>',
@@ -16282,7 +16717,7 @@ const ICON = {
 // 第 57 批：量車身的盒子（大小、碰撞）：坐在裡面的人（userData.seated：你、朋友；character.js 的骨架 Box3 量出來很大）先拿下來，量完放回去
 //   上車再做一個 drv 的時候人還坐在車上（比賽完、下車再上車），不拿下來的話碰撞盒變成 2.4 公尺寬、車尾多 0.4 公尺：開進圓塔的格子會卡在玻璃上轉掉（test-b1 第 7 段）
 function bodyBox(body, box = new THREE.Box3()) {
-  const off = []; body.traverse((o) => { if (o.userData.seated) off.push([o, o.parent]); });
+  const off = []; body.traverse((o) => { if (o.userData.seated || o.name === 'door-rig') off.push([o, o.parent]); }); // 第 98 批：開著的車門（doors.js 的 door-rig）也不算：門開著上車，車子不會變寬
   for (const [o] of off) o.removeFromParent();
   box.setFromObject(body);
   for (const [o, par] of off) par.add(o);
@@ -16453,8 +16888,14 @@ function createDrive(o) {
   // 第 68 批：手排（setGearbox('mt')）：mg＝排在哪一檔（−1 R、0 N、1–6；st.gear／st.rev 跟著它）、clu＝離合器接上多少（0 踩著～1 接上）、stall＝熄火了、crank＝發動中（秒）、
   //   grind＝「咔咔」沒換進去（秒；grindWhy 1 沒按離合器、2 太快不能倒車）、lim＝撞到紅線斷油中、limT＝計時（紅線噠噠噠、閃）、shq＝按了 ▲ ▼ 還沒處理的
   Object.assign(st, { mt: false, noStall: false, mg: 0, clu: 1, cluPrev: 1, stall: false, crank: 0, grind: 0, grindWhy: 0, lim: false, limT: 0, shq: [] });
-  // 第 89 批（Nick「車子發動要有點火」）：ign＝起動馬達還在轉（秒；轉速表 0.07 抖、沒有引擎聲）、踩油門馬上發動；發動那一下 flare（轉速衝到 0.37 再慢慢回到怠速）
-  const FLARE_T = 1.0; Object.assign(st, { ign: 0, ignT: 0, flare: 0 });
+  // 第 89 批（Nick「車子發動要有點火」）：發動那一下 flare（轉速衝到 0.37 再慢慢回到怠速）
+  // 第 98 批（Nick 2026-11-17「要可自己發動熄火…只能在車上發動熄火…AV12也是只是改成要踩著剎車才可以發動AV12發動時間大約1秒」）：
+  //   stall＝引擎關著（自排、手排都一樣；以前只有手排熄火）：油門那顆變「發動」，按了起動馬達轉 CRANK 秒（crank；轉速表 0.07 抖、沒有引擎聲）再發動；
+  //   P.startBrk（AV12）要按著煞車才轉得動（沒踩：轉速表上面「踩著煞車，再按發動」閃紅）；發動以後還按著煞車＝不會換倒車（brkLatch：放開煞車再說）；
+  //   熄火（stopEngine：換檔桿下面的「熄火」、鍵盤 X）＝引擎停、車照樣滑；P.crank＝起動馬達轉幾秒（沒寫 0.8）、P.flare＝發動那一下轉速衝多高（0.24）、
+  //   P.flareT＝回到怠速要幾秒（1）、P.flareLoad＝那一下引擎聲多大（0＝照油門）；腳踏車（P.bike）沒有引擎：永遠發動著、沒有「熄火」
+  const FLARE_T = +P.flareT || 1.0, FLARE_A = +P.flare || 0.24, FLARE_L = +P.flareLoad || 0, CRANK = +P.crank || 0.8, NOENG = !!P.bike;
+  Object.assign(st, { ignT: 0, flare: 0, pressL: false, brkLatch: false, nbT: 0 });
   const dmgP = { power: 1, top: 1, maxKmh: Infinity, steerPull: 0 }; // 撞壞了（setDamage）
   let imp = null; // 這一幀最大的一下（onImpact）
   const human = { thr: 0, brk: 0, steer: 0, hb: 0, clu: 0, kb: {} };
@@ -16582,7 +17023,10 @@ function createDrive(o) {
   //   多出來的加速度（出力 − 阻力）乘 (1 − s)^0.4（s：0.55 → 1 倍極速 ＝ 0 → 1），最多 TAPER_E·√(離極速幾 m/s)：越接近極速加越慢，到極速剛好 0
   //   （以前 98% 極速還有 1.2～5.8 m/s²，然後突然停住）
   const ACC_K = o.accel0 ? 1 : 0.87, TAPER0 = o.accel0 ? 2 : 0.55, TAPER_P = 0.4, TAPER_E = 1; // o.accel0＝第 94 批以前的加速（drift-test 跟主幹比一模一樣用）
-  const BLIP_T = 0.55, FREE_UP = 2.4, FREE_DOWN = 4; // 第 74 批：降檔補油聲幾秒；空催轉速上去、空檔下來的快慢（以前跟接著輪子一樣 12；踩著離合器放油門照舊 12）
+  const BLIP_T = 0.7, BLIP_A = 0.05, FREE_UP = 2.4, FREE_DOWN = 2.5; // 第 98 批：空檔放油門掉慢一點（以前 4）；第 74 批：降檔補油聲幾秒；空催轉速上去、空檔下來的快慢（以前跟接著輪子一樣 12；踩著離合器放油門照舊 12）
+  // 第 97 批（Nick 2026-11-17「降檔聲稍微不要那麼頓挫」）：補油的 load 以前一下子跳到 1、0.55 秒後從 0.6 一下子掉到 0（兩下「頓」）；
+  //   現在 BLIP_A 秒滑上去、整段照 smoothstep 慢慢退到 0（BLIP_T 0.55 → 0.7）；聲音那邊不斷油、轉速滑上去（sound.js blip()）
+  const blipEnv = (e) => { const a = clamp(e / BLIP_A, 0, 1), u = clamp(e / BLIP_T, 0, 1); return a * a * (3 - 2 * a) * (1 - u * u * (3 - 2 * u)); };
   function mtStep(h, inp) {
     const want = inp.clu > 0.5 ? 0 : 1;
     st.clu = want <= st.clu ? want : Math.min(1, st.clu + h / 0.12); // 踩下去馬上分開，放開 0.12 秒接上
@@ -16600,13 +17044,37 @@ function createDrive(o) {
       st.mg = g; st.rev = g === -1; st.gear = Math.max(0, g - 1); st.hold = 0; st.shifts++;
       if (d > 0 && g > 1) events.push(['shift', g]);
     }
-    if (st.stall) { if (st.crank > 0) { st.crank -= h; if (st.crank <= 0) { st.stall = false; st.crank = 0; st.flare = FLARE_T; events.push(['engine', true]); } } else if (inp.thr > 0.3) { st.crank = 0.6; events.push(['crank', 0.6]); } } // 第 89 批：重新發動也有起動馬達的聲音（crank）、發動那一下轉速衝上去（flare）
     st.grind = Math.max(0, st.grind - h); st.limT += h;
+  }
+  // 第 98 批：引擎關著（自排、手排）：按「發動」（油門那顆；按下去那一下）＝起動馬達轉 CRANK 秒再發動（第 89 批：起動馬達的聲音 crank、發動那一下轉速衝上去 flare）；
+  //   AV12（P.startBrk）要按著煞車：沒按跳提示（nbT 秒內補踩煞車也算）；油門一直按著（熄火的時候也按著）不算，要放開再按
+  function engStep(h, inp) {
+    st.nbT = Math.max(0, st.nbT - h);
+    if (st.brkLatch && inp.brk < 0.3) st.brkLatch = false;
+    const press = inp.thr > 0.3, edge = press && !st.pressL; st.pressL = press;
+    if (!st.stall) return;
+    st.ignT += h;
+    if (st.crank > 0) { st.crank -= h; if (st.crank <= 0) { st.stall = false; st.crank = 0; st.flare = FLARE_T; st.brkLatch = inp.brk > 0.3; events.push(['engine', true]); } return; }
+    if (!press) return;
+    if (P.startBrk && inp.brk < 0.5) { if (edge) { st.nbT = 1.6; events.push(['needBrake']); } return; }
+    if (edge || st.nbT > 0) { st.nbT = 0; st.crank = CRANK; st.ignT = 0; events.push(['crank', CRANK]); }
+  }
+  // 第 98 批：熄火（換檔桿下面的「熄火」、鍵盤 X）：引擎停（onEngine(false)）、車照樣滑；油門按著也要放開再按「發動」
+  function stopEngine() {
+    if (NOENG || st.stall || paused || !alive) return false;
+    st.stall = true; st.crank = 0; st.flare = 0; st.cut = 0; st.blip = 0; st.lim = false; st.pressL = true; st.nbT = 0; events.push(['engine', false]);
+    return true;
+  }
+  // 第 98 批：照存的樣子放好（不叫 onEngine：叫的人自己弄引擎聲）：上車的時候引擎關著、下車再上來還發動著
+  function setEngine(on) {
+    if (NOENG) return; on = !!on; st.crank = 0; st.flare = 0; st.nbT = 0; // pressL 不動：上車的時候油門已經按著（鍵盤 ↑）＝馬上發動（第 89 批：踩油門馬上發動）
+    if (on === !st.stall) return;
+    st.stall = !on; st.rpm = on ? 0.13 : 0; st.load = 0;
   }
   function setGearbox(k, opt) {
     st.noStall = !!(opt && opt.noStall); // 第 96 批（Nick 2026-11-16「改成自排車也能換手排只是不會突然熄火」）：本來是自排的車也能用手排，放開離合器不會熄火（轉速停在怠速、像自排的變扭器那樣滑）
     const on = k === 'mt'; if (on === st.mt) return;
-    st.mt = on; st.stall = false; st.crank = 0; st.grind = 0; st.lim = false; st.clu = st.cluPrev = 1; st.shq.length = 0;
+    st.mt = on; st.grind = 0; st.lim = false; st.clu = st.cluPrev = 1; st.shq.length = 0; // 第 98 批：引擎關著換 AT／MT 還是關著（stall、crank 不動）
     if (on) st.mg = st.rev ? -1 : Math.abs(st.v) > 0.5 ? st.gear + 1 : 0; // 開著換成手排＝現在這一檔；停著＝空檔
     if (hud) { hud.root.classList.toggle('mt', on); hud.last.gear = undefined; hud.last.rev = undefined; }
   }
@@ -16616,16 +17084,16 @@ function createDrive(o) {
   function physics(h, inp) {
     const R = ride && ride.on && !st.dyno ? ride : null; kGeo = R ? kGeo0 * R.k.ws : kGeo0; // 第 4 批：在地形上（村子裡 null：照舊）；四輪轉向；第 79 批：綁在馬力機上（台子墊高＝地形）照平路算（滾筒不吃地形的抓地力）
     const MT = st.mt; if (MT) mtStep(h, inp); // 第 68 批：手排：離合器、▲ ▼、熄火、發動
-    if (st.ign > 0) { st.ignT += h; st.ign -= h; if (inp.thr > 0.15) st.ign = 0; if (st.ign <= 0) { st.ign = 0; st.flare = FLARE_T; events.push(['ignite']); } } else if (st.flare > 0) st.flare = Math.max(0, st.flare - h); // 第 89 批：點火
+    engStep(h, inp); if (st.flare > 0 && !st.stall) st.flare = Math.max(0, st.flare - h); // 第 98 批：發動、熄火（自排、手排）；第 89 批：發動那一下
     // 停住了還按著煞車＝換倒車；倒車停住了按油門＝換前進（手排：油門永遠是往前／往後走、煞車永遠是煞車；停住按著煞車 R ↔ 1 檔照舊）
     const go0 = st.rev && !MT ? inp.brk : inp.thr, stop0 = st.rev && !MT ? inp.thr : inp.brk, u0 = st.v * (st.rev ? -1 : 1);
-    if (stop0 > 0.5 && go0 < 0.05 && u0 < 0.3 && !inp.hb && !MT) { st.hold += h; if (st.hold > 0.25) { st.rev = !st.rev; st.hold = 0; st.gear = 0; st.thr = st.brk = 0; } } else st.hold = 0; // 第 69 批：手排沒有「停住按著煞車＝倒車」，R 在換檔桿上（N 再往下） // 手排：按著煞車一次只換一次（放開再按才又換）
+    if (stop0 > 0.5 && go0 < 0.05 && u0 < 0.3 && !inp.hb && !MT && !st.stall && !st.brkLatch) { st.hold += h; if (st.hold > 0.25) { st.rev = !st.rev; st.hold = 0; st.gear = 0; st.thr = st.brk = 0; } } else st.hold = 0; // 第 69 批：手排沒有「停住按著煞車＝倒車」，R 在換檔桿上（N 再往下） // 手排：按著煞車一次只換一次（放開再按才又換）
     // 方向盤：放開回正快、轉過去慢一點，越快越慢（300 km/h 點一下只換一點點車道）；油門慢慢踩下去
     const vab0 = Math.abs(st.v), back = Math.abs(inp.steer) < Math.abs(st.steer) || inp.steer * st.steer < 0;
     st.steer = toward(st.steer, inp.steer, h * (back ? 6 : 4 - 2 * Math.min(1, vab0 / 70)));
     st.thr = toward(st.thr, inp.thr, h * (inp.thr > st.thr ? 3.2 : 8)); st.brk = toward(st.brk, inp.brk, h * (inp.brk > st.brk ? 7 : 10)); st.hb = inp.hb || 0;
     const sg = st.rev ? -1 : 1, go = st.rev && !MT ? st.brk : st.thr, stop = Math.max(st.rev && !MT ? st.thr : st.brk, st.hb * (1 - 0.65 * clamp((vab0 - 6) / 6, 0, 1))), u = st.v * sg, v0 = st.v; // 第 3 批：手煞車快的時候只煞三分之一（後輪鎖住、甩出去）
-    const eng = MT ? (st.mg === 0 || st.stall ? 0 : st.clu) : 1; // 第 68 批：引擎接到輪子多少（空檔、熄火、踩著離合器＝0）
+    const eng = st.stall ? 0 : MT ? (st.mg === 0 ? 0 : st.clu) : 1; // 第 68 批：引擎接到輪子多少（空檔、熄火、踩著離合器＝0）；第 98 批：自排的引擎關著也是 0
     const vdm = Math.min(vtop * dmgP.top, dmgP.maxKmh / 3.6), sf = (R && R.sf(st.surf)) || SURF[st.surf] || SURF[0], capS = st.rev ? 4.5 : Math.min(vdm, sf.cap), soft = !st.rev && sf.cap < vdm; st.cap = capS; // 撞壞了極速變低
     // 轉彎：方向盤→想要的曲率（低速＝打死 tan 0.6，快的時候＝打滿要側向 aF）；快到抓地 aG 就推頭：實際轉得少一點、多的那份（scrub）把速度吃掉
     // aF：100 km/h 以下＝抓地 ×1.35、200 km/h ×1.25、320 km/h ×0.95（很穩）；推頭吃掉速度的比例 kS：100 km/h 以下 1.3（村子的彎抱著方向盤自己慢下來）、
@@ -16673,13 +17141,13 @@ function createDrive(o) {
       const free = 0.13 + 0.87 * go;
       want = st.stall ? (st.crank > 0 ? 0.07 + 0.03 * Math.sin(st.limT * 60) : 0) : st.lim ? (st.limT % 0.1 < 0.05 ? 0.96 : 1.02) : (st.clu >= 0.5 && st.mg !== 0 ? 1 : eng) * Math.min(1.02, xr + slip) + (st.clu >= 0.5 && st.mg !== 0 ? 0 : 1 - eng) * free; // 第 69 批：接上過半轉速就跟著輪子（降檔瞬間衝上去，不被怠速拉回來）
     }
-    if (st.ign > 0) want = 0.075 + 0.02 * Math.sin(st.ignT * 46); // 第 89 批：起動馬達在轉
-    else if (st.flare > 0 && !(MT && st.stall)) want = Math.max(want, 0.13 + 0.24 * Math.pow(st.flare / FLARE_T, 1.3)); // 發動那一下
+    if (st.stall) want = st.crank > 0 ? 0.075 + 0.02 * Math.sin(st.ignT * 46) : 0; // 第 89 批：起動馬達在轉；第 98 批：引擎關著＝0（自排也是）
+    else if (st.flare > 0) want = Math.max(want, 0.13 + FLARE_A * Math.pow(st.flare / FLARE_T, 1.3)); // 發動那一下（AV12 衝高一點、慢一點回來）
     const freeRev = MT && !st.stall && (st.mg === 0 || st.clu < 0.5); // 第 74 批（Nick「空檔踩的時候轉速表不要升那麼快」）：引擎沒接到輪子＝空催，轉速慢慢上去（0.3 秒一半、1 秒到 9 成）；空檔放油門掉下來也慢一點
-    st.rpm += (want - st.rpm) * (1 - Math.exp(-h * ((MT && st.stall) || st.ign > 0 ? 6 : freeRev ? (want > st.rpm ? FREE_UP : st.mg === 0 ? FREE_DOWN : 12) : 12)));
+    st.rpm += (want - st.rpm) * (1 - Math.exp(-h * (st.stall ? 6 : freeRev ? (want > st.rpm ? FREE_UP : st.mg === 0 ? FREE_DOWN : 12) : 12)));
     st.load = MT && (st.stall || st.mg === 0 || st.clu < 0.5) ? (st.stall ? 0 : go * (st.mg === 0 ? 1 : 0.6)) : st.cut > 0 ? st.cutLoad : go > 0.02 ? go * (0.65 + 0.35 * lim) : 0;
-    if (st.ign > 0) st.load = 0;
-    if (st.blip > 0) { st.blip -= h; if (!st.stall) st.load = Math.max(st.load, 0.6 + 0.4 * clamp(st.blip / BLIP_T, 0, 1)); } // 第 74 批：降檔那一下補一腳油的聲音（0.55 秒慢慢退）
+    if (st.stall) st.load = 0; else if (FLARE_L && st.flare > 0) st.load = Math.max(st.load, FLARE_L * Math.pow(st.flare / FLARE_T, 1.5)); // 第 98 批：AV12 發動那一下大聲「轟」
+    if (st.blip > 0) { st.blip -= h; if (!st.stall) st.load = Math.max(st.load, blipEnv(BLIP_T - st.blip)); } // 第 74 批：降檔那一下補一腳油的聲音；第 97 批：滑上去、慢慢退到 0（不頓）
     // 走：後軸沿著車頭方向走、繞後軸轉（腳踏車模型）
     const vab = Math.abs(st.v);
     // 頂住東西了還踩油門：方向盤照「想走的速度」轉（原地轉出來，不會一直卡著）
@@ -16921,7 +17389,28 @@ function createDrive(o) {
       if (m === 'eye') camera.fov = (view || o.eye || defEye).fov || 72;
       camera.updateProjectionMatrix(); cam.ok = false; cam.yaw = st.th; cam.d = 6.5;
     }
-    if (hud) { hud.cam.setAttribute('aria-pressed', String(m === 'eye')); hud.spdBox.classList.toggle('tach', m !== 'eye'); }
+    if (hud) { hud.cam.setAttribute('aria-pressed', String(m === 'eye')); spdMode(); }
+  }
+  // 第 98 批（Nick 2026-11-17，草稿「儀表板」那一頁「照這樣做」）：下面中間的錶＝「遊戲的」（圓的轉速表）或「原車的」（cabin.js cabinHud：那台車真的儀表）
+  //   setGauge(G)：G＝cabinHud(車) 或 null（遊戲的）；駕駛座視角照舊只有時速；放不下的小畫面（沒全螢幕的電腦、很矮的橫拿）用圓的
+  let gauge = null, cgOn = false, cgT = 0;
+  const cgFits = () => { const h = hud.root.clientHeight; if (!h) return false; return matchMedia('(max-height:560px)').matches ? h > 300 : h >= 541; };
+  function spdMode() {
+    if (!hud) return;
+    cgOn = !!gauge && mode !== 'eye' && cgFits(); cgT = 0; hud.cgKey = null;
+    hud.spdBox.classList.toggle('carg', cgOn); hud.root.classList.toggle('carg', cgOn); hud.spdBox.classList.toggle('tach', mode !== 'eye' && !cgOn);
+  }
+  function setGauge(G) { gauge = G || null; spdMode(); }
+  function cgTick(dt, kmh, gear) {
+    const H = hud;
+    if ((cgT -= dt) <= 0) {
+      cgT = 0.5; if (cgFits() !== cgOn) spdMode();
+      if (cgOn) { const r = H.cg.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w > 1 && h > 1 && (H.cg.width !== w || H.cg.height !== h)) { H.cg.width = w; H.cg.height = h; H.cgKey = null; } }
+    }
+    if (!cgOn) return;
+    const off = !NOENG && st.stall, hp = Math.round((st.pw || 0) / 745.7 / 5) * 5, k = `${Math.round(st.rpm * 300)}|${kmh}|${gear}|${off}|${hp}`;
+    if (k === H.cgKey) return;
+    H.cgKey = k; gauge.draw(H.cgCtx, H.cg.width, H.cg.height, { rpm: NOENG ? 0 : st.rpm, kmh, gear, off, hp });
   }
 
   // ---- HUD：左上目的地（下面一顆大按鈕）、右上小地圖、下面方向鍵、速度、油門煞車 ----
@@ -16930,13 +17419,13 @@ function createDrive(o) {
     if (!document.getElementById('dv-style')) { const s = document.createElement('style'); s.id = 'dv-style'; s.textContent = CSS; document.head.append(s); }
     const root = document.createElement('div'); root.className = 'dv';
     root.innerHTML = `<div class="dv-chip" hidden><i>${ICON.up}</i><b></b><small></small></div><button type="button" class="dv-act" hidden><i></i><span></span><kbd>E</kbd></button><div class="dv-map"><canvas></canvas><b class="dv-mapt" hidden></b><b class="dv-mapb" hidden></b></div>`
-      + `<b class="dv-cam" role="button" aria-label="換視角" aria-pressed="false">${ICON.cam}</b><button type="button" class="dv-act2" hidden><i></i><span></span></button><div class="dv-spd"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="t" d="M20.3 79.7A42 42 0 1 1 79.7 79.7"/><path class="z" d="M91.87 53.3A42 42 0 0 1 79.7 79.7"/><path class="a" d="M20.3 79.7A42 42 0 1 1 79.7 79.7" pathLength="100" stroke-dasharray="0 100"/></svg><b>0</b><span>KM/H</span><em>1</em><i hidden>甩尾<span></span></i></div>`
+      + `<b class="dv-cam" role="button" aria-label="換視角" aria-pressed="false">${ICON.cam}</b><button type="button" class="dv-act2" hidden><i></i><span></span></button><div class="dv-spd"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="t" d="M20.3 79.7A42 42 0 1 1 79.7 79.7"/><path class="z" d="M91.87 53.3A42 42 0 0 1 79.7 79.7"/><path class="a" d="M20.3 79.7A42 42 0 1 1 79.7 79.7" pathLength="100" stroke-dasharray="0 100"/></svg><b>0</b><span>KM/H</span><em>1</em><canvas class="dv-cg" aria-hidden="true"></canvas><i hidden>甩尾<span></span></i></div>`
       + `<div class="dv-steer"><b role="button" aria-label="左轉">${ICON.L}</b><b role="button" aria-label="右轉">${ICON.R}</b></div>`
       + `<div class="dv-tilt"><i aria-hidden="true"><svg viewBox="-30 -30 60 60"><g><circle r="24" stroke-width="6"/><path d="M-22 2L-7 5M22 2L7 5M0 9V22" stroke-width="5"/><circle r="6" fill="#F2F3F5" stroke="none"/><rect class="r" x="-3" y="-28" width="6" height="9" rx="1.5"/></g></svg></i><b role="button" aria-label="置中">置中</b></div>`
       + `<div class="dv-ped"><b class="dv-brk" role="button" aria-label="煞車">煞車</b><b class="dv-gas" role="button" aria-label="油門">油門</b></div><div class="dv-toast" role="status"></div>`
       + `<b class="dv-hb" role="button" aria-label="手煞車">手煞車</b>` // 第 3 批（甩尾）
       + `<button type="button" class="dv-pop" aria-pressed="false" hidden>${ICON.pop}<span>跳燈</span></button>` // 跳燈（86、RX-7）
-      + `<div class="dv-shf" role="group" aria-label="換檔桿（按著往上滑升檔、往下滑降檔）"></div><i class="dv-mth" role="status"></i>`; // 第 68 批：手排；第 69 批：▲ ▼ 離合器按鈕 → 左邊的換檔桿
+      + `<div class="dv-shf" role="group" aria-label="換檔桿（按著往上滑升檔、往下滑降檔）"></div><i class="dv-mth" role="status"></i><b class="dv-off" role="button" aria-label="熄火" hidden>熄火</b>`; // 第 98 批：熄火（換檔桿下面）；第 68 批：手排；第 69 批：▲ ▼ 離合器按鈕 → 左邊的換檔桿
     o.hudParent.append(root);
     const q = (s) => root.querySelector(s), H = { root, chip: q('.dv-chip'), arrow: q('.dv-chip svg'), name: q('.dv-chip b'), dist: q('.dv-chip small'), map: q('.dv-map canvas'), cam: q('.dv-cam'),
       act: q('.dv-act'), actIcon: q('.dv-act i'), actText: q('.dv-act span'), act2: q('.dv-act2'), act2Icon: q('.dv-act2 i'), act2Text: q('.dv-act2 span'),
@@ -16946,9 +17435,10 @@ function createDrive(o) {
     H.tiltG = q('.dv-tilt g'); H.tiltC = q('.dv-tilt b'); // 轉手機開車
     H.pop = q('.dv-pop'); // 跳燈
     H.shf = q('.dv-shf'); H.mth = q('.dv-mth'); H.slots = []; // 第 68 批：手排；第 69 批：換檔桿（每一格一個 <b>：NG … 1、N、R）
-    H.shf.style.setProperty('--shn', NG + 2); for (let g = NG; g >= -1; g--) { const b = document.createElement('b'); b.textContent = g === 0 ? 'N' : g === -1 ? 'R' : String(g); if (g === -1) b.className = 'r'; b.dataset.g = g; H.shf.append(b); H.slots.push(b); }
+    H.offB = q('.dv-off'); root.style.setProperty('--shn', NG + 2); for (let g = NG; g >= -1; g--) { const b = document.createElement('b'); b.textContent = g === 0 ? 'N' : g === -1 ? 'R' : String(g); if (g === -1) b.className = 'r'; b.dataset.g = g; H.shf.append(b); H.slots.push(b); }
     H.shfY = null; H.shfId = null; H.shfDone = false;
     H.spdBox = q('.dv-spd'); H.tach = q('.dv-spd svg'); H.tachA = q('.dv-spd svg .a'); H.spdBox.classList.toggle('tach', mode !== 'eye'); // 轉速表
+    H.cg = q('.dv-cg'); H.cgCtx = H.cg.getContext('2d'); H.cgKey = null; // 第 98 批：「原車的」儀表（setGauge）
     const on = (el, t, f, opt) => { el.addEventListener(t, f, opt); H.off.push(() => el.removeEventListener(t, f, opt)); };
     on(root, 'contextmenu', (e) => e.preventDefault());
     // 按住：手指按下去就抓住（滑出去也算按著），放開才放
@@ -16965,6 +17455,9 @@ function createDrive(o) {
     on(H.shf, 'pointermove', (e) => { if (H.shfY === null || e.pointerId !== H.shfId || H.shfDone) return; const dy = H.shfY - e.clientY; if (Math.abs(dy) >= SHF_SWIPE) { H.shfDone = true; shift(dy > 0 ? 1 : -1); } });
     const shfEnd = (e) => { if (H.shfY === null || e.pointerId !== H.shfId) return; H.shfY = null; human.clu = 0; H.shf.classList.remove('on'); };
     on(H.shf, 'pointerup', shfEnd); on(H.shf, 'pointercancel', shfEnd);
+    on(H.offB, 'pointerdown', () => H.offB.classList.add('on')); // 第 98 批：熄火：按下去縮一下，放開（click）才熄
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) on(H.offB, t, () => H.offB.classList.remove('on'));
+    on(H.offB, 'click', (e) => { e.preventDefault(); stopEngine(); });
     const fingers = new Map(), steerNow = () => { let s = 0; for (const v of fingers.values()) s = v; human.steer = s; H.steerB[0].classList.toggle('on', s < 0); H.steerB[1].classList.toggle('on', s > 0); };
     hold(H.steer, (e) => { const r = H.steer.getBoundingClientRect(); fingers.delete(e.pointerId); fingers.set(e.pointerId, e.clientX < r.left + r.width / 2 ? -1 : 1); steerNow(); }, (e) => { fingers.delete(e.pointerId); steerNow(); });
     on(H.cam, 'click', () => setCameraMode(mode === 'eye' ? 'chase' : 'eye'));
@@ -17056,9 +17549,16 @@ function createDrive(o) {
   }
   function hudTick(dt) {
     const H = hud; if (!H) return;
-    const kmh = Math.round(Math.abs(st.v) * 3.6), gear = st.mt ? (st.stall ? '熄' : st.mg === 0 ? 'N' : st.mg === -1 ? 'R' : String(st.mg)) : st.rev ? 'R' : String(st.gear + 1), set = (k, v, f) => { if (H.last[k] !== v) { H.last[k] = v; f(v); } };
+    const kmh = Math.round(Math.abs(st.v) * 3.6), gear = st.stall ? '熄' : st.mt ? (st.mg === 0 ? 'N' : st.mg === -1 ? 'R' : String(st.mg)) : st.rev ? 'R' : String(st.gear + 1), set = (k, v, f) => { if (H.last[k] !== v) { H.last[k] = v; f(v); } };
     set('spd', kmh, (v) => (H.spd.textContent = v)); set('gear', gear, (v) => { H.gear.textContent = v; H.gear.classList.toggle('r', v === 'R' || v === '熄'); H.gear.classList.toggle('n', v === 'N'); });
-    if (st.mt) mtHud(set);
+    if (st.mt) mtHud(set); else if (!NOENG) atHud(set);
+    // 第 98 批：引擎關著：油門那顆變「發動」（起動馬達在轉＝「發動中」）、「熄火」收起來；發動著：「油門」、換檔桿下面「熄火」
+    set('eng', NOENG ? 'run' : st.stall ? (st.crank > 0 ? 'crank' : 'off') : 'run', (v) => {
+      H.root.classList.toggle('engoff', v !== 'run'); H.gas.classList.toggle('start', v !== 'run'); H.gas.classList.toggle('crank', v === 'crank');
+      H.gas.innerHTML = v === 'run' ? '油門' : v === 'crank' ? '<span>發動中</span>' : `${ICON.power}<span>發動</span>`; H.gas.setAttribute('aria-label', v === 'run' ? '油門' : '發動');
+      H.offB.hidden = v !== 'run' || NOENG; H.offB.classList.remove('on');
+    });
+    if (gauge && mode !== 'eye') cgTick(dt, kmh, gear);
     if (mode !== 'eye') { const r = Math.min(1, st.rpm); set('rpm', Math.round(r * 50), (v) => H.tachA.setAttribute('stroke-dasharray', `${v * 2} 100`)); set('redl', r > 0.86, (v) => H.tach.classList.toggle('red', v)); } // 轉速表：50 格，紅區（86% 以上）弧變紅
     if (tilt.on) set('tilt', Math.round(tilt.val * 45), (v) => H.tiltG.setAttribute('transform', `rotate(${v * 2})`)); // 轉手機開車：小方向盤（打到底 90 度，跟駕駛座的一樣）
     set('rev', st.rev && !st.mt, (v) => { H.brk.textContent = v ? '倒車' : '煞車'; H.brk.classList.toggle('rev', v); }); // 手排：煞車永遠是煞車（R 檔油門往後走）
@@ -17078,13 +17578,19 @@ function createDrive(o) {
   // 第 68 批：手排的提示（轉速表上面一條）、▲ ▼ 亮：熄火 ＞ 咔咔 ＞ 紅線噠噠噠 ＞ 空檔踩油門 ＞ 檔太高；甩尾的字出來的時候不顯示
   function mtHud(set) {
     const H = hud, go = st.rev ? 0 : st.thr, x = st.mg > 0 ? xOf(st.v, st.gear) : 0, lug = st.mg >= 2 && go > 0.3 && Math.abs(st.v) > 1 && x < 0.22 && !st.stall && st.clu > 0.5;
-    const msg = st.stall ? (st.crank > 0 ? '發動中⋯' : '熄火了！按油門重新發動') : st.grind > 0 ? (st.grindWhy === 2 ? '咔咔！停下來才能倒車' : '咔咔！要按著離合器（Shift）') : st.lim ? '噠噠噠 要升檔了！往上滑' : st.mg === 0 && go > 0.3 ? '空檔：按著換檔桿往上滑排 1 檔' : lug ? '檔太高了 往下滑' : '';
+    const msg = st.stall ? (st.crank > 0 ? '發動中⋯' : P.startBrk ? '踩著煞車，再按發動' : '熄火了！按「發動」') : st.grind > 0 ? (st.grindWhy === 2 ? '咔咔！停下來才能倒車' : '咔咔！要按著離合器（Shift）') : st.lim ? '噠噠噠 要升檔了！往上滑' : st.mg === 0 && go > 0.3 ? '空檔：按著換檔桿往上滑排 1 檔' : lug ? '檔太高了 往下滑' : '';
     const warn = !st.stall && st.grind <= 0 && !st.lim;
     set('mth', st.dShow > 0 ? '' : msg, (v) => { if (v) H.mth.textContent = v; H.mth.classList.toggle('show', !!v); });
     set('mthW', warn, (v) => H.mth.classList.toggle('warn', v));
     // 換檔桿的格子：現在這一檔橘色（熄火＝灰）、該升檔＝上面那格亮橘、撞紅線＝上面那格閃紅、檔太高＝下面那格亮橘
     const upHot = st.mg > 0 && st.mg < NG && !st.lim && st.rpm > 0.86, upLim = st.lim && st.mg < NG && (st.limT % 0.3 < 0.15);
     set('shf', `${st.mg}|${st.stall ? 1 : 0}|${upHot ? 1 : 0}|${upLim ? 1 : 0}|${lug ? 1 : 0}`, () => { for (const b of H.slots) { const g = +b.dataset.g; b.className = (g === -1 ? 'r' : '') + (g === st.mg ? ' cur' + (st.stall ? ' stall' : '') : g === st.mg + 1 && upLim ? ' lim' : g === st.mg + 1 && upHot ? ' hot' : g === st.mg - 1 && lug ? ' hot' : ''); } });
+  }
+  // 第 98 批：自排的提示：引擎關著只有 AV12 要說（踩著煞車，再按發動；沒踩就按＝閃紅）；起動馬達在轉＝「發動中⋯」
+  function atHud(set) {
+    const msg = st.stall ? (st.crank > 0 ? '發動中⋯' : P.startBrk ? '踩著煞車，再按發動' : st.brk > 0.3 ? '引擎還沒發動：先按「發動」' : '') : ''; // 第 98 批：引擎關著按煞車（想倒車）＝提示先發動
+    set('mth', st.dShow > 0 ? '' : msg, (v) => { if (v) hud.mth.textContent = v; hud.mth.classList.toggle('show', !!v); });
+    set('mthW', st.nbT <= 0, (v) => hud.mth.classList.toggle('warn', v));
   }
   let toastT = 0;
   function toast(text, ms = 1600) { if (!hud) return; hud.toast.textContent = text; hud.toast.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => hud && hud.toast.classList.remove('show'), ms); }
@@ -17131,6 +17637,7 @@ function createDrive(o) {
     if (k) { if (!paused) e.preventDefault(); human.kb[k] = down; }
     else if (down && e.code === 'KeyC' && !e.repeat && !paused) setCameraMode(mode === 'eye' ? 'chase' : 'eye');
     else if (down && e.code === 'KeyL' && !e.repeat && !paused && popOn !== null) { e.preventDefault(); doPop(); } // 跳燈
+    else if (down && e.code === 'KeyX' && !e.repeat && !paused) { e.preventDefault(); stopEngine(); } // 第 98 批：熄火（發動＝油門）
     else if (down && (e.code === 'KeyQ' || e.code === 'KeyZ') && !e.repeat && !paused && st.mt) { e.preventDefault(); shift(e.code === 'KeyQ' ? 1 : -1); } // 第 68 批：手排
     else if (down && e.code === 'KeyE' && !e.repeat && !paused && (action || action2)) { e.preventDefault(); if (action) doAction(); else doAction2(); } // 沒有大按鈕：按第二顆（下車）
   };
@@ -17230,8 +17737,8 @@ function createDrive(o) {
       else if (e[0] === 'shift' && o.onShift) o.onShift(e[1]);
       else if (e[0] === 'blip' && o.onBlip) o.onBlip(e[1]); // 第 74 批：手排降檔接上那一下（引擎聲放炮）
       else if (e[0] === 'engine' && o.onEngine) o.onEngine(e[1]); // 第 68 批：手排熄火（false）、重新發動（true）
-      else if (e[0] === 'ignite' && o.onIgnite) o.onIgnite(); // 第 89 批：點火：引擎發動了（起動馬達停、引擎聲出來）
-      else if (e[0] === 'crank' && o.onCrank) o.onCrank(e[1]); // 第 89 批：手排熄火以後按油門：起動馬達轉 e[1] 秒
+      else if (e[0] === 'needBrake' && o.onNeedBrake) o.onNeedBrake(); // 第 98 批：AV12 沒踩煞車按發動
+      else if (e[0] === 'crank' && o.onCrank) o.onCrank(e[1]); // 第 89 批：起動馬達轉 e[1] 秒；第 98 批：引擎關著按「發動」（自排、手排）
       else if (e[0] === 'grind' && o.onGrind) o.onGrind(e[1]);
       else if (e[0] === 'bump' && o.onBump) o.onBump(e[1]);
       else if (e[0] === 'land') { cam.shake = Math.max(cam.shake, Math.min(0.3, e[1].speed * 0.025)); if (o.onLand) o.onLand(e[1]); } // 第 4 批：落地
@@ -17245,13 +17752,13 @@ function createDrive(o) {
   function setDyno(p) { st.dyno = p ? { x: +p.x, z: +p.z, heading: +p.heading || 0 } : null; if (st.dyno) { auto = null; dynoPin(); st.v = 0; st.spin = 0; } }
   function neutral() {
     st.slip = st.slipV = st.loose = st.dm = st.skid = st.skidM = st.flick = st.thrMem = st.kickT = st.pwT = st.dT = st.dShow = st.hb = 0; // 第 3 批：不甩
-    st.roll = st.rollV = st.pitch = st.pitchV = st.kap = st.steer = st.v = st.scrub = st.push = 0; st.thr = st.brk = st.thrEff = st.load = 0; st.rpm = 0.13; st.hitW = st.touch = st.blocked = 0;
+    st.roll = st.rollV = st.pitch = st.pitchV = st.kap = st.steer = st.v = st.scrub = st.push = 0; st.thr = st.brk = st.thrEff = st.load = 0; st.rpm = st.stall && !st.crank ? 0 : 0.13; st.hitW = st.touch = st.blocked = 0;
     body.rotation.x = 0; body.rotation.z = 0; body.position.x = base.bx; body.position.z = base.bz; hubs.forEach((hb, i) => (hb.rotation.y = hub0[i]));
   }
   function setHidden(h) { if (hud) hud.root.hidden = h; fx.shadow.visible = !h; if (h) fx.beacon.visible = false; }
   function teleport(p, op = {}) {
     auto = null; events.length = 0;
-    st.x = p.x; st.z = p.z; st.th = p.heading ?? 0; st.gear = 0; st.rev = false; st.hold = 0; st.cut = 0; st.mg = 0; st.stall = false; st.crank = 0; st.grind = 0; st.lim = false; st.clu = st.cluPrev = 1; st.shq.length = 0; neutral(); // 手排：空檔、沒熄火
+    st.x = p.x; st.z = p.z; st.th = p.heading ?? 0; st.gear = 0; st.rev = false; st.hold = 0; st.cut = 0; st.mg = 0; st.grind = 0; st.lim = false; st.clu = st.cluPrev = 1; st.shq.length = 0; neutral(); // 手排：空檔；第 98 批：引擎照舊（關著還是關著）
     if (ride) ride.reset(); // 第 4 批
     pose(); zones(true); routeTick(0, true); cam.ok = false; cam.yaw = st.th; cam.d = 6.5; cam.spd = 0; cam.acc = 0; cam.shake = 0;
     intro = op.intro ? { t: 0, T: 3.4, a0: 2.8, d0: 8.5, h0: 1.45 } : null;
@@ -17262,7 +17769,7 @@ function createDrive(o) {
     const x1 = p.noseX != null ? p.noseX - f1[0] * info.nose : p.x, z1 = p.noseX != null ? p.z - f1[1] * info.nose : p.z;
     const dx = x1 - st.x, dz = z1 - st.z, dist = Math.hypot(dx, dz);
     auto = { t: 0, T: clamp(dist / 4.5 + 0.5, 0.6, 3.2), x0: st.x, z0: st.z, th0: st.th, x1, z1, th1, k: dist, f0, f1, onDone, curve: dist > 0.5 && dx * f0[0] + dz * f0[1] > 0 && f0[0] * f1[0] + f0[1] * f1[1] > 0.3 };
-    st.rev = false; st.gear = 0; st.hold = 0; st.mg = st.mt ? 1 : 0; st.stall = false; st.crank = 0; st.shq.length = 0; // 手排：自動停車排 1 檔
+    st.rev = false; st.gear = 0; st.hold = 0; st.mg = st.mt ? 1 : 0; st.shq.length = 0; // 手排：自動停車排 1 檔（第 98 批：引擎照舊）
     st.slip = st.slipV = st.loose = st.dm = 0; // 第 3 批：自動停車不甩
   }
   function pause() { paused = true; auto = null; events.length = 0; neutral(); setHidden(true); human.thr = human.brk = human.steer = human.hb = human.clu = 0; human.kb = {}; fxOff(); if (hud) hud.hb.classList.remove('on'); /* 第 3 批 */ if (hud) { hud.act.classList.remove('on'); hud.act2.classList.remove('on'); hud.pop.classList.remove('on'); hud.shf.classList.remove('on'); hud.shfY = null; } st.shq.length = 0; }
@@ -17282,7 +17789,7 @@ function createDrive(o) {
     brake: Math.max(st.rev ? st.thr : st.brk, st.hb), steer: st.steer, surface: st.surf, cap: Math.min(999, Math.round(st.cap * 36) / 10), reversing: st.rev, bumps: st.bumps, shifts: st.shifts, zone: zoneNow, dest, destDist: routeData ? Math.max(0, routeData.len - routeS) : null, auto: !!auto, paused,
     slip: st.slip, travel: wrapA(st.th + st.slip), drift: st.dm, drifting: Math.abs(st.slip) > 0.175, drifts: st.drifts, loose: st.loose, skid: st.skid, handbrake: st.hb > 0 ? 1 : 0, // 第 3 批（甩尾）
     marks: SK ? SK.count() : 0, smoke: SK ? SK.alive() : 0, tilt: tilt.on ? tilt.val : null,
-    ngears: NG, mt: st.mt, noStall: st.noStall, mgear: st.mt ? st.mg : null, clutch: st.mt ? +(1 - st.clu).toFixed(3) : 0, stalled: st.stall, cranking: st.crank > 0, igniting: st.ign > 0, grind: st.grind > 0 ? st.grindWhy : 0, limiter: st.lim, // 第 68 批：手排
+    ngears: NG, mt: st.mt, noStall: st.noStall, mgear: st.mt ? st.mg : null, clutch: st.mt ? +(1 - st.clu).toFixed(3) : 0, stalled: st.stall, cranking: st.crank > 0, engine: !st.stall, crankT: CRANK, startBrk: !!P.startBrk, noEngine: NOENG, grind: st.grind > 0 ? st.grindWhy : 0, limiter: st.lim, // 第 68 批：手排
     dyno: !!st.dyno, whp: paused ? 0 : st.pw / 745.7, whpX: st.px, redline: P.red, // 第 77 批：馬力機：在滾筒上、輪上馬力（hp）、那時候的轉速（÷紅線）、紅線轉速
     ...(ride ? ride.tele() : null) });
 
@@ -17301,7 +17808,8 @@ function createDrive(o) {
     setTilt, get tilt() { return tilt.on; },
     setPop, get pop() { return popOn; }, // 跳燈
     setInput: (i) => { forced = i ? { thr: +i.throttle || 0, brk: +i.brake || 0, hb: +i.handbrake || 0, clu: +i.clutch || 0, steer: clamp(+i.steer || 0, -1, 1) } : null; },
-    ignite(sec = 0.85) { st.ign = Math.max(0, sec); st.ignT = 0; st.flare = 0; }, get igniting() { return st.ign > 0; }, // 第 89 批：點火（上車、出門）：sec 秒起動馬達，踩油門馬上發動
+    setEngine, stopEngine, get engine() { return !st.stall; }, // 第 98 批：setEngine(on)＝照存的放好（不叫 onEngine）、stopEngine()＝熄火（叫 onEngine(false)）；發動＝按油門那顆（「發動」）
+    setGauge, get gauge() { return cgOn && gauge ? gauge.key : null; }, // 第 98 批：「原車的」儀表（gauge＝畫在畫面上的那台車；null＝圓的）
     setGearbox, shift, get gearbox() { return st.mt ? 'mt' : 'at'; }, // 第 68 批：手排（'mt'）／自排（'at'）；shift(±1)＝按 ▲ ▼
     setDyno, get dyno() { return !!st.dyno; }, // 第 77 批：馬力機：setDyno({ x, z, heading }) 綁上去（車不動、輪子轉、油門換檔照舊）、setDyno(null) 放開
     get cameraMode() { return mode; }, get route() { return routeData; }, get action() { return action ? action.label : null; }, get action2() { return action2 ? action2.label : null; },
@@ -25261,6 +25769,7 @@ void main() {
 //   walker.getOut(drv, S, { key, name, h })   下車：|v| < 1 m/s 才可以（不行回傳 null）。drv.pause()（車子停在原地、影子留著），這台變成可以上的車（car.drive＝true），
 //                          人從駕駛座那邊（左）走出來 0.42 秒（左邊擋住→右邊→後面→前面），鏡頭從開車的慢慢接過來；回傳那台 car
 //   walker.getIn(car?)         上車（「上車」按鈕就是叫這個）：走到車門（站在哪一邊就走哪一邊；前後就先繞過車角）、轉身坐進去 → onGetIn(car)；推搖桿可以取消
+//                              第 98 批：car.dside（getOut 的 op.dside、setCars 給的）＝駕駛座那一邊：有車門的車走去那一邊、下車也從那一邊出來
 //   walker.getIn(car, { seat: { i, side, u } })   第 57 批：坐那個位子：走到那一邊（side −1 左、1 右）、車身長方形中間往前 u 公尺的門 → onGetIn(car, seat)
 //   walker.getOut(drv, S, { seat: { side, u }, paused: true })   第 57 批：從那個位子下車（先站那一邊）；paused＝開車的暫停著也可以（坐別的位子）
 //   walker.exitAt({ x, z, heading, hx, hz, cx, cz }, { side, u })   第 57 批：從朋友的車下來（沒有自己的 drv；車子不留給你上）→ true／false
@@ -25724,7 +26233,7 @@ function createWalker(o) {
     const side = R + 0.14, u = se && isFinite(se.u) ? +se.u : r.door;
     const C = [[u, -(r.hz + side), u, -(r.hz - 0.28), Math.PI / 2], [u, r.hz + side, u, r.hz - 0.28, -Math.PI / 2], [-(r.hx + side + 0.1), 0, -(r.hx - 0.3), 0, Math.PI], [r.hx + side + 0.1, 0, r.hx - 0.3, 0, 0],
       [u, -(r.hz + side + 0.5), u, -(r.hz - 0.28), Math.PI / 2], [u, r.hz + side + 0.5, u, r.hz - 0.28, -Math.PI / 2], [u - 1.2, -(r.hz + side), u - 1.2, -(r.hz - 0.28), Math.PI / 2], [u + 1.2, -(r.hz + side), u + 1.2, -(r.hz - 0.28), Math.PI / 2]];
-    if (se && se.side > 0) { [C[0], C[1]] = [C[1], C[0]]; [C[4], C[5]] = [C[5], C[4]]; } // 右邊的位子：先右邊
+    if ((se ? se.side : r.car.dside) > 0) { [C[0], C[1]] = [C[1], C[0]]; [C[4], C[5]] = [C[5], C[4]]; } // 右邊的位子：先右邊（第 98 批：右駕、有車門的車從駕駛座下車也是）
     const IN = [0, 0];
     for (const c of C) { // 站得下、從車門走出去中間沒有牆（車子自己的碰撞這時候還沒放）
       toWorldU(r, c[0], c[1], PT); toWorldU(r, c[2], c[3], IN);
@@ -25736,7 +26245,7 @@ function createWalker(o) {
     if (!alive || !drv || st.mode !== 'off') return null;
     const t = drv.telemetry(); if ((t.paused && !op.paused) || Math.abs(t.v) >= 1) return null; // 第 57 批：坐別的位子（車子停著、開車的暫停著）：op.paused
     const ci = drv.carInfo;
-    const car = { key: op.key ?? null, name: op.name ?? null, x: t.x, z: t.z, heading: t.heading, hx: ci.len / 2, hz: ci.halfW, cx: (ci.nose + ci.tail) / 2, cz: 0, h: op.h ?? 1.4, door: op.door ?? 0, object: S ? S.car : null, drive: true, drv, S };
+    const car = { key: op.key ?? null, name: op.name ?? null, x: t.x, z: t.z, heading: t.heading, hx: ci.len / 2, hz: ci.halfW, cx: (ci.nose + ci.tail) / 2, cz: 0, h: op.h ?? 1.4, door: op.door ?? 0, dside: op.dside ?? 0, object: S ? S.car : null, drive: true, drv, S }; // 第 98 批：dside＝駕駛座在哪一邊（有車門的車：右駕 1、左駕 −1；0＝照舊）
     const prev = parked; parked = car; rebuildCars(true); // 同一台在清單裡的舊位置拿掉；自己的碰撞先不放
     const spot = exitSpot(recs[0], op.seat);
     if (!spot) { parked = prev; rebuildCars(); if (drv.toast && !op.paused) drv.toast('這裡太擠了，下不了車', 1800); return null; } // 四邊都沒地方站：不下車
@@ -25775,7 +26284,7 @@ function createWalker(o) {
     const se = op.seat || null, u = se && isFinite(se.u) ? +se.u : r.door;
     const dx = st.x - r.bx, dz = st.z - r.bz, lu = dx * r.c - dz * r.s, lw = dx * r.s + dz * r.c;
     const spot = (sd) => toWorldU(r, u, sd * (r.hz + R + 0.12), [0, 0]);
-    let side = se && se.side ? Math.sign(se.side) : lw > 0.2 ? 1 : -1; // 站在哪一邊就走哪一邊（中間、前後＝駕駛座）
+    let side = se && se.side ? Math.sign(se.side) : r.car.dside ? Math.sign(r.car.dside) : lw > 0.2 ? 1 : -1; // 站在哪一邊就走哪一邊（中間、前後＝駕駛座）；第 98 批：有車門的車走去駕駛座那一邊（另一邊的門＝副駕駛座，cardoor.src.js 給的「上車」）
     if (!freeAt(...spot(side), R + 0.02) && freeAt(...spot(-side), R + 0.02)) side = -side;
     const pts = [], add = (u, w) => { const p = toWorldU(r, u, w, [0, 0]); pts.push(p[0], p[1]); };
     const cu = r.hx + R + 0.25, cwd = r.hz + R + 0.25;
@@ -26273,6 +26782,7 @@ function createWalker(o) {
     removeColliders: (tag) => cw.remove(tag),
     get action() { return eff ? eff.label : null; }, get action2() { return eff2 ? eff2.label : null; }, get nearCar() { return st.near ? st.near.car : null; }, get character() { return ch; }, get cars() { return recs.map((r) => r.car); }, get parked() { return parked; },
     get doors() { return doorList.map((d) => ({ ref: d.ref, ...d.zone, w: d.w })); }, get cameraMode() { return cam.mode; }, get cameraDist() { return cam.dist; }, get mode() { return st.mode; }, hud: hud && hud.root,
+    get inTarget() { if (tgt && tgt.rec) { const n = tgt.pts.length; return { car: tgt.rec.car, x: tgt.pts[n - 2], z: tgt.pts[n - 1], seat: tgt.seat }; } if (scr && (scr.kind === 'seat' || scr.kind === 'out') && scr.rec) return { car: scr.rec.car, x: scr.kind === 'out' ? scr.x0 : scr.x1, z: scr.kind === 'out' ? scr.z0 : scr.z1, seat: scr.seat || null, out: scr.kind === 'out' }; return null; }, // 第 98 批：要坐進去（走過去、坐下）／走出來的那台車和車門的位置（車門照這個打開）
     get mapLayer() { return (hud && hud.layer) || o.mapLayer || mapLayer(world); },
   };
   setCharacter(o.character);
@@ -29517,6 +30027,35 @@ function cap(G, a, b, r0, r1, color, skin, o = {}) {
   _M.compose(_p.set(a[0], a[1], a[2]), _q, _s.set(1, 1, 1));
   put(G, new THREE.LatheGeometry(pts, o.seg || 14), _M, color, skin, o);
 }
+// 第 97 批（Nick 2026-11-17「所有寵物便可愛一點」）：貼在頭上的東西（大眼睛、亮點、腮紅、笑嘴）
+// 頭（橢球 c、r）上 az（左右，弧度：0＝正前方 +x，+＝+z 那一邊）、el（往上）那一點：點 p、法線 n、橫的切線 t、往上的切線 u
+const _fx = new THREE.Vector3(), _fy = new THREE.Vector3(), _fz = new THREE.Vector3(), _FB = new THREE.Matrix4(), _FR = new THREE.Matrix4();
+function onEll(c, r, az, el) {
+  const dx = Math.cos(el) * Math.cos(az), dy = Math.sin(el), dz = Math.cos(el) * Math.sin(az);
+  _fz.set(dx / r[0], dy / r[1], dz / r[2]).normalize(); _fx.crossVectors(_Y, _fz).normalize(); _fy.crossVectors(_fz, _fx).normalize();
+  return { p: [c[0] + r[0] * dx, c[1] + r[1] * dy, c[2] + r[2] * dz], n: _fz.toArray(), t: _fx.toArray(), u: _fy.toArray() };
+}
+// 貼一塊（扁的橢球或別的 geo）：F 那一點往外 lift、在面上往 t 移 dx、往 u 移 dy；半徑 [橫, 直, 厚]、在面上轉 rot
+function decal(G, F, rr, lift, color, skin, o = {}) {
+  _fx.fromArray(F.t); _fy.fromArray(F.u); _fz.fromArray(F.n);
+  _FB.makeBasis(_fx, _fy, _fz).multiply(_FR.makeRotationZ(o.rot || 0)).scale(_s.set(rr[0], rr[1], rr[2]));
+  const dx = o.dx || 0, dy = o.dy || 0;
+  _FB.setPosition(F.p[0] + F.n[0] * lift + F.t[0] * dx + F.u[0] * dy, F.p[1] + F.n[1] * lift + F.t[1] * dx + F.u[1] * dy, F.p[2] + F.n[2] * lift + F.t[2] * dx + F.u[2] * dy);
+  put(G, o.geo || new THREE.SphereGeometry(1, o.w || 16, o.h || 10), _FB, color, skin, o);
+}
+// 大眼睛：黑色亮亮的扁圓、上面一大一小兩個白色亮點（兩隻眼睛的亮點在同一邊）
+function cuteEye(G, F, rw, rh, skin, o = {}) {
+  const EYE = col(o.eye || '#141012'), GL = col('#ffffff');
+  decal(G, F, [rw, rh, rw * 0.42], 0, EYE, skin, { w: 18, h: 12, fuzz: 0, rough: 0.18 });
+  decal(G, F, [rw * 0.36, rh * 0.36, rw * 0.2], rw * 0.32, GL, skin, { dx: -rw * 0.3, dy: rh * 0.36, w: 10, h: 6, fuzz: 0, rough: 0.3 });
+  decal(G, F, [rw * 0.17, rh * 0.17, rw * 0.12], rw * 0.3, GL, skin, { dx: rw * 0.34, dy: -rh * 0.34, w: 8, h: 5, fuzz: 0, rough: 0.3 });
+}
+// 笑嘴：一小段往下彎的弧（U）
+function smile(G, F, R, tube, color, skin, o = {}) {
+  const arc = o.arc || PI * 0.62;
+  decal(G, F, [1, 1, 1], tube * 0.6, color, skin, { geo: new THREE.TorusGeometry(R, tube, 5, 14, arc), rot: -PI / 2 - arc / 2, fuzz: 0, rough: 0.5, dy: R * 0.6 });
+}
+
 function finish(G, sc = 1) {
   const g = new THREE.BufferGeometry();
   const P = new Float32Array(G.P); if (sc !== 1) for (let i = 0; i < P.length; i++) P[i] *= sc;
@@ -29539,14 +30078,17 @@ const PIG = {
     ['armL', 'body', 0.02, 0.405, -0.135], ['armR', 'body', 0.02, 0.405, 0.135], ['legL', 'body', 0, 0.15, -0.07], ['legR', 'body', 0, 0.15, 0.07], ['tail', 'body', -0.15, 0.25, 0]],
   height: 0.8, radius: 0.26, shadow: [0.5, 0.46, 0], sc: 1,
   geo(G, B) {
-    const BODY = col('#e4ddd2'), FEET = col('#d3c9bd'), EARIN = col('#e9a4a6'), SNOUT = col('#eba1a8'), NOS = col('#8c3946'), EYE = col('#141012'), GLINT = col('#ffffff');
+    const BODY = col('#e4ddd2'), FEET = col('#d3c9bd'), EARIN = col('#e9a4a6'), SNOUT = col('#eba1a8'), NOS = col('#8c3946');
     ell(G, [0, 0.3, 0], [0.15, 0.17, 0.155], null, BODY, B.body, { w: 22, h: 16 });
     ell(G, [0.025, 0.575, 0], [0.195, 0.175, 0.215], null, BODY, B.head, { w: 26, h: 18 });
-    ell(G, [0.205, 0.535, 0], [0.05, 0.062, 0.088], null, SNOUT, B.head, { w: 18, h: 12, fuzz: 0.015 });
+    // 第 97 批（可愛一點）：鼻子小一點、低一點，大眼睛（兩個亮點）、粉紅腮紅、鼻子下面一個小小的笑嘴
+    const HC = [0.025, 0.575, 0], HR = [0.195, 0.175, 0.215], BLUSH = col('#f4a3b1');
+    ell(G, [0.207, 0.525, 0], [0.046, 0.054, 0.078], null, SNOUT, B.head, { w: 18, h: 12, fuzz: 0.015 });
+    smile(G, onEll(HC, HR, 0, -0.62), 0.017, 0.0032, NOS, B.head);
     for (const s of [-1, 1]) {
-      ell(G, [0.252, 0.537, s * 0.032], [0.012, 0.026, 0.015], null, NOS, B.head, { w: 10, h: 8, fuzz: 0 });
-      ell(G, [0.19, 0.615, s * 0.088], [0.021, 0.021, 0.021], null, EYE, B.head, { w: 12, h: 8, fuzz: 0, rough: 0.22 });
-      ell(G, [0.207, 0.624, s * 0.081], [0.006, 0.006, 0.006], null, GLINT, B.head, { w: 6, h: 4, fuzz: 0, rough: 0.3 });
+      ell(G, [0.25, 0.527, s * 0.028], [0.011, 0.022, 0.013], null, NOS, B.head, { w: 10, h: 8, fuzz: 0 });
+      cuteEye(G, onEll(HC, HR, s * 0.5, 0.15), 0.031, 0.036, B.head);
+      decal(G, onEll(HC, HR, s * 0.9, -0.1), [0.04, 0.026, 0.008], 0, BLUSH, B.head, { w: 14, h: 8, fuzz: 0.01 });
       const th = s * 0.65, ear = s < 0 ? B.earL : B.earR, ex = -0.005, ey = 0.7, ez = s * 0.12, dy = Math.cos(th), dz = Math.sin(th);
       ell(G, [ex, ey + 0.06 * dy, ez + 0.06 * dz], [0.026, 0.085, 0.066], [th, 0, 0], BODY, ear, { w: 14, h: 10 });
       ell(G, [ex + 0.017, ey + 0.058 * dy, ez + 0.058 * dz], [0.012, 0.062, 0.046], [th, 0, 0], EARIN, ear, { w: 12, h: 8, fuzz: 0.015 });
@@ -29567,19 +30109,19 @@ const PINKY = {
     ['thighR', 'hips', 0, 0.27, 0.075], ['shinR', 'thighR', 0, 0.155, 0.075], ['footR', 'shinR', 0, 0.045, 0.075], ['tail', 'hips', -0.12, 0.27, 0]],
   height: 0.85, radius: 0.25, shadow: [0.46, 0.46, 0.01], sc: 1,
   geo(G, B) {
-    const BODY = col('#efcfc4'), FLEECE = col('#f0dcd2'), EARIN = col('#e7a99f'), NOSE = col('#e2b2a6'), STITCH = col('#2a1a1a'), EYE = col('#141012'), GLINT = col('#ffffff');
+    const BODY = col('#efcfc4'), FLEECE = col('#f0dcd2'), EARIN = col('#e7a99f'), NOSE = col('#e2b2a6'), STITCH = col('#2a1a1a'), BLUSH = col('#f0919f'), PH_C = [0.02, 0.645, 0], PH_R = [0.13, 0.12, 0.125];
     const STR = [col('#4fae80'), col('#ea8a2c'), col('#5c4231')];
     ell(G, [0, 0.43, 0], [0.125, 0.15, 0.135], null, BODY, (x, y) => mix2(B.hips, B.chest, 0.36, 0.48, y), { w: 22, h: 16 });
     ell(G, [-0.005, 0.32, 0], [0.142, 0.118, 0.152], null, FLEECE, B.hips, { w: 24, h: 16, jit: 0.007, fuzz: 0.06 });
-    ell(G, [0.02, 0.645, 0], [0.13, 0.12, 0.125], null, BODY, B.head, { w: 22, h: 16 });
+    ell(G, PH_C, PH_R, null, BODY, B.head, { w: 22, h: 16 });
     // 第 89 批（Nick「粉紅色豬鼻子太長」）：鼻子短一點（露出頭的那段 15.5 → 9.5 公分）；第 96 批（Nick 2026-11-16 又說「粉紅豬鼻子太長了」）：再往回 4 公分（9.5 → 5.5）
     const NB = -0.04, pa = Math.atan2(0.024, 0.09), nby = NB * 0.024 / 0.09; // 鼻子整段往頭裡面推（斜度不變）
     cap(G, [0.1, 0.63, 0], [0.19 + NB, 0.654 + nby, 0], 0.075, 0.052, BODY, B.head, { seg: 16, k: 6 });
     ell(G, [0.233 + NB, 0.664 + nby, 0], [0.016, 0.046, 0.049], [0, 0, pa], NOSE, B.head, { w: 14, h: 10, fuzz: 0.01 });
     for (const s of [-1, 1]) {
       ell(G, [0.247 + NB, 0.668 + nby, s * 0.02], [0.006, 0.015, 0.008], [0, 0, pa], STITCH, B.head, { w: 8, h: 6, fuzz: 0 });
-      ell(G, [0.098, 0.69, s * 0.085], [0.017, 0.017, 0.017], null, EYE, B.head, { w: 12, h: 8, fuzz: 0, rough: 0.22 });
-      ell(G, [0.112, 0.697, s * 0.08], [0.005, 0.005, 0.005], null, GLINT, B.head, { w: 6, h: 4, fuzz: 0, rough: 0.3 });
+      cuteEye(G, onEll(PH_C, PH_R, s * 0.78, 0.3), 0.024, 0.028, B.head); // 第 97 批：大眼睛（兩個亮點）、腮紅
+      decal(G, onEll(PH_C, PH_R, s * 1.2, 0.0), [0.03, 0.02, 0.006], 0, BLUSH, B.head, { w: 14, h: 8, fuzz: 0.01 });
       const th = s * 0.33, ear = s < 0 ? B.earL : B.earR, ex = -0.01, ey = 0.73, ez = s * 0.075, dy = Math.cos(th), dz = Math.sin(th);
       ell(G, [ex - 0.01, ey + 0.095 * dy, ez + 0.095 * dz], [0.022, 0.1, 0.058], [th, 0, -0.12], BODY, ear, { w: 14, h: 12 });
       ell(G, [ex + 0.004, ey + 0.095 * dy, ez + 0.095 * dz], [0.01, 0.078, 0.04], [th, 0, -0.12], EARIN, ear, { w: 12, h: 10, fuzz: 0.015 });
@@ -29601,10 +30143,12 @@ const CHAM_SC = 1.2;
 // 第 89 批（Nick「變色龍腳太長」）：身體低 6 公分、肚子往下多 7.5 公分（belly）、腳變短：露出來的腳短約三分之一（放大前 0.35 → 0.23）
 // 第 96 批（Nick 2026-11-16「便色龍腳短一點」）：身體再低 1 公分、肚子再往下 4 公分、肩膀／手肘跟著低：露出來的腳再短約四分之一（0.22 → 0.17；後腳 0.20 → 0.15）；
 //   肩膀、髖 0.36 → 0.27（側面看得到的大腿短一截）；背還是 0.9 公尺（變色龍還是最大）；腳短了步子也小一點（CHAM.anim 的 lam × LEG_K）
-const CLEG = { F: { x: 0.22, u: 0.27, lx: -0.085, l: 0.15, f: 0.035 }, H: { x: -0.37, u: 0.27, lx: 0.085, l: 0.15, f: 0.035 } };
+// 第 97 批（Nick 2026-11-17「變色龍腳變短」）：背的高度不動（還是最大），肚子再往下 4 公分（圓圓的肚子）、肩膀／髖 0.27 → 0.21、手肘／膝蓋 0.15 → 0.115：
+//   露出來的腳 17 → 約 12 公分（後腳 15 → 約 11）；步子再小一點
+const CLEG = { F: { x: 0.22, u: 0.21, lx: -0.075, l: 0.115, f: 0.035 }, H: { x: -0.37, u: 0.21, lx: 0.075, l: 0.115, f: 0.035 } };
 const CHAM_DY = -0.07; // 中線（身體、頭、尾巴）往下
-const LEG_K = 0.78; // 步子（腳站著的高度 0.235 ÷ 0.325 ≈ 0.72，留一點）
-const belly = (s) => 0.115 * (s < 0.3 ? 0 : s < 0.5 ? smooth((s - 0.3) / 0.2) : s < 1.05 ? 1 : s < 1.22 ? 1 - smooth((s - 1.05) / 0.17) : 0); // 肚子（下半圈）多多少
+const LEG_K = 0.64; // 步子（腳站著的高度 0.175 ÷ 0.325 ≈ 0.54，留一點）
+const belly = (s) => 0.155 * (s < 0.3 ? 0 : s < 0.5 ? smooth((s - 0.3) / 0.2) : s < 1.05 ? 1 : s < 1.22 ? 1 - smooth((s - 1.05) / 0.17) : 0); // 肚子（下半圈）多多少
 let CL = null; // 中線：{ x, y, s }，s＝從鼻子量的長度（還沒放大）
 function chamLine() {
   if (CL) return CL;
@@ -29698,9 +30242,21 @@ const CHAM = {
     for (const sd of [-1, 1]) {
       const e = sd < 0 ? B.eyeL : B.eyeR, c = [0.555, 0.628 + CHAM_DY, sd * 0.112];
       ell(G, c, [0.06, 0.06, 0.058], null, WHITE, e, { w: 18, h: 12, fuzz: 0, rough: 0.35 });
-      const d = new THREE.Vector3(0.55, 0.12, sd * 0.83).normalize();
-      ell(G, [c[0] + d.x * 0.042, c[1] + d.y * 0.042, c[2] + d.z * 0.042], [0.03, 0.03, 0.03], null, PUPIL, e, { w: 12, h: 8, fuzz: 0, rough: 0.2 });
-      ell(G, [c[0] + d.x * 0.054 + 0.012, c[1] + d.y * 0.054 + 0.012, c[2] + d.z * 0.054], [0.007, 0.007, 0.007], null, WHITE, e, { w: 6, h: 4, fuzz: 0, rough: 0.3 });
+      // 第 97 批（可愛一點）：眼珠大一點、往前看，兩個亮點
+      cuteEye(G, onEll(c, [0.06, 0.06, 0.058], sd * 0.9, 0.12), 0.034, 0.036, e);
+    }
+    // 第 97 批（可愛一點）：嘴巴兩邊往上彎（笑）、眼睛下面粉紅腮紅
+    const MOUTH = col('#3b2350'), BLP = col('#ff86b8'), so = {}, ro = [0, 0];
+    const ringPt = (s, a, out) => { clAt(s, so); chamR(s, ro); const ca = Math.cos(a), sa = Math.sin(a), ry = Math.max(ro[0], 1e-4) + (ca < 0 ? belly(s) : 0), rz = Math.max(ro[1], 1e-4), nx = so.ty, ny = -so.tx;
+      const n = new THREE.Vector3(nx * ca / ry, ny * ca / ry, sa / rz).normalize(); return [so.x + nx * ry * ca + n.x * out, so.y + ny * ry * ca + n.y * out, rz * sa + n.z * out]; };
+    for (const sd of [-1, 1]) {
+      let prev = null;
+      for (let i = 0; i <= 5; i++) { const t = i / 5, sm = lerp(0.075, 0.2, t), a = sd * (PI / 2 + lerp(0.55, 0.3, t * t)), q = ringPt(sm, a, -0.002); if (prev) cap(G, prev, q, 0.0075, 0.0075, MOUTH, skinAt(sm), { seg: 6, k: 2, fuzz: 0, rough: 0.5 }); prev = q; }
+      const sb = 0.25, ab = sd * (PI / 2 + 0.5); clAt(sb, so); chamR(sb, ro);
+      const ca = Math.cos(ab), sa = Math.sin(ab), ry = ro[0], rz = ro[1], nx = so.ty, ny = -so.tx, n = new THREE.Vector3(nx * ca / ry, ny * ca / ry, sa / rz).normalize();
+      _fz.copy(n); _fx.crossVectors(_Y, _fz).normalize(); _fy.crossVectors(_fz, _fx).normalize();
+      const F = { p: [so.x + nx * ry * ca, so.y + ny * ry * ca, rz * sa], n: _fz.toArray(), t: _fx.toArray(), u: _fy.toArray() };
+      decal(G, F, [0.046, 0.03, 0.009], 0, BLP, skinAt(sb), { w: 14, h: 8, fuzz: 0.01 });
     }
     // 腳：兩節＋腳掌（兩根圓圓的腳趾）
     for (const k of ['LF', 'RF', 'LH', 'RH']) {
@@ -46701,7 +47257,7 @@ function lookCaps(R) {
 }
 
 function createLook(o) {
-  const R = o.renderer, scene = o.scene, V = o.world, getCar = o.getCar || (() => null), plainOf = o.plain || (() => null), indoor = o.indoor || (() => false), nightCb = o.night || (() => {}), carDims = o.carDims || (() => null);
+  const R = o.renderer, scene = o.scene, V = o.world, getCar = o.getCar || (() => null), plainOf = o.plain || (() => null), indoor = o.indoor || (() => false), nightCb = o.night || (() => {}), carDims = o.carDims || (() => null), headOn = o.headOn || (() => true); // 第 98 批：headOn()＝自己的車的大燈開著（熄火＝關）
   const gl = R.getContext();
   const st = { calls: 0, tris: 0, ms: 0, maxMs: 0, crowns: 0, cells: 0, grass: 0, mats: 0, smooth: 0, prepMs: 0, texMs: 0, sets: 0 };
   const { half, mobile, soft } = lookCaps(R); // 第 42 批：搬到外面（車庫頁還沒出門也要知道沒選過的畫質）
@@ -47175,7 +47731,7 @@ function createLook(o) {
     } else { for (const l of PL) l.intensity = 0; lampSnap = true; }
     const car = getCar();
     if (car !== headCar) { headCar = car; headDims = car ? carDims(car) : null; }
-    if (car && headDims && k > 0.001) { const D = headDims, xf = D.cx + D.hx - 0.15; car.updateMatrixWorld();
+    if (car && headDims && k > 0.001 && headOn()) { const D = headDims, xf = D.cx + D.hx - 0.15; car.updateMatrixWorld();
       for (let i = 0; i < HLT.length; i++) { const sz = HLT.length < 2 ? 0 : (i ? -1 : 1) * D.hz * 0.62, l = HLT[i]; HEAD[i].set(xf, 0.62, sz).applyMatrix4(car.matrixWorld); HTGT[i].set(xf + LAMP.headAim, -0.3, sz * 1.6).applyMatrix4(car.matrixWorld); // 漂亮：一盞在中間
         l.position.copy(HEAD[i]); l.target.position.copy(HTGT[i]); l.target.updateMatrixWorld(); l.intensity = LAMP.headI * k; }
       if (NS) { const bm = NS.beam; bm.position.set(xf, 0.06, 0).applyMatrix4(car.matrixWorld); car.getWorldQuaternion(bm.quaternion); bm.material.opacity = NSKY.beamI * k; if (!bm.visible) bm.visible = true; } } // 第 34 批：路上的長光斑跟著車頭
@@ -47769,7 +48325,7 @@ const PERF = {
     ['intake', '高流量進氣', '空濾換成香菇頭', 6, 1], ['exhaust', '不鏽鋼排氣', '叫得更清脆', 8, 2], ['header', '4-2-1 頭段', '高轉更順', 10, 3],
     ['ecu', 'ECU 調校', '重寫點火和噴油', 10, 3], ['itb', '四喉節氣門', '每一缸自己一個節氣門', 25, 8], ['cams', '高角度凸輪軸', '高轉更有力', 20, 10],
     ['bore', '加大缸徑', '排氣量加到 1.8 升', 30, 18], ['sc', '機械增壓', '加一顆機械增壓器', 70, 30]] },
-  aventador: { price: 1200, ng: 7, hp: 740, kg: 1575, awd: 1, red: 8500, vmax: 345, top: 350, cda: 0.68, eng: '6.5 V12 自然進氣', tyres: [10, 18], parts: [
+  aventador: { price: 1200, ng: 7, crank: 1, startBrk: 1, flare: 0.26, flareT: 1.4, flareLoad: 0.9, /* 第 98 批：踩著煞車才發動得了、起動馬達轉 1 秒、發動那一下大聲「轟」衝到約 3000 轉、1.4 秒回到怠速 */ hp: 740, kg: 1575, awd: 1, red: 8500, vmax: 345, top: 350, cda: 0.68, eng: '6.5 V12 自然進氣', tyres: [10, 18], parts: [
     ['filter', '賽車空濾', '吸氣更順', 8, 5], ['exhaust', '鈦合金排氣', 'V12 叫得更大聲', 25, 30], ['ecu', 'ECU 調校', '重寫點火和汽門正時', 20, 30],
     ['flywheel', '輕量化飛輪', '轉速拉得更快', 10, 25], ['intake', '碳纖維進氣', '進氣更順更冷', 15, 40], ['cams', '高角度凸輪軸', '高轉更有力', 30, 70],
     ['forged', '鍛造活塞', '撐得住雙渦輪', 20, 120], ['turbo', '雙渦輪套件', '自然進氣改成雙渦輪', 300, 450]] },
@@ -47839,7 +48395,7 @@ const PERF = {
 const TYRES = [[0, '原廠胎', '原本的輪胎'], [1, '半熱熔胎', '起步抓地 +8%'], [2, '直線加速胎', '起步抓地 +16%']];
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
 //   每台撞壞的樣子（dmg：damage.js 的 dmg.state；沒壞就沒有）、你自己的樣子（look：自訂角色，lookpanel.js；沒改過＝null＝PLAYER_LOOK；重新開始也留著）
-const GAME = { money: 0, owned: new Set(['gc8']), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, look: null, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, home: null, key: null, yuan: 0, trunk: {}, pets: [], pet: null }; // pets／pet：第 95 批寵物（買了哪幾隻、帶出門的那一隻） // key：借車的密碼（4 個數字；第 19 批，第一次進入世界自己給一組） // home：車庫街你那間（第 17 批）；best：最快的紀錄（hill＝爬山計時賽，每台車幾秒） // guns：第 3 批（b3-int）槍店買的槍、子彈、靶場紀錄（guns.js 的 gunSave）
+const GAME = { money: 0, owned: new Set(['gc8']), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, look: null, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, home: null, key: null, yuan: 0, trunk: {}, pets: [], petsOut: [] }; // pets／petsOut：第 95 批寵物（買了哪幾隻）、第 97 批帶出門的（好幾隻） // key：借車的密碼（4 個數字；第 19 批，第一次進入世界自己給一組） // home：車庫街你那間（第 17 批）；best：最快的紀錄（hill＝爬山計時賽，每台車幾秒） // guns：第 3 批（b3-int）槍店買的槍、子彈、靶場紀錄（guns.js 的 gunSave）
 // 試做頁（Nick 2026-10-07「那個試做頁所有都不用錢」）：發布前 make-free.mjs 把 false 換成 true → 錢用不完、什麼都買得起（花了也不會少）；App 一直是 false
 const TRIAL_FREE = false;
 if (TRIAL_FREE) Object.defineProperty(GAME, 'money', { get: () => 9999999, set: () => {}, enumerable: true });
@@ -47899,7 +48455,7 @@ function save(now) {
         key: GAME.key || undefined, cars: Object.fromEntries(Object.entries(CARS).map(([k, C]) => [k, C.state])) };
       if (GAME.yuan) d.yuan = GAME.yuan; // 第 81 批：超商找的零錢（元；不到 1 萬）
       if (GAME.trunk && Object.keys(GAME.trunk).length) d.trunk = GAME.trunk; // 第 81 批：每台車後車廂裡的東西 {車: [東西]}
-      if (GAME.pets && GAME.pets.length) { d.pets = GAME.pets.slice(); if (GAME.pet) d.pet = GAME.pet; } // 第 95 批：寵物（'pig' 'pinky' 'cham'）、帶出門的那一隻
+      if (GAME.pets && GAME.pets.length) { d.pets = GAME.pets.slice(); const o = (GAME.petsOut || []).filter((k) => GAME.pets.includes(k)); d.petsOut = o; if (o[0]) d.pet = o[0]; } // 第 95 批：寵物（'pig' 'pinky' 'cham'）；第 97 批：帶出門的 petsOut（好幾隻；pet＝第一隻，給舊版看）
       if (GAME.pop && Object.keys(GAME.pop).length) d.pop = GAME.pop; // 跳燈（86、R7）：哪幾台開著燈 {車: 1}（都關著就不存）
       if (saveFix) try { saveFix(d); } catch (e) { console.warn(e); } // 第 19 批：開借來的車的時候，存的還是你自己的車（net.src.js）
       localStorage.setItem(SAVE_KEY, JSON.stringify(d));
@@ -47941,7 +48497,7 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
   for (const [k, r] of Object.entries((d.best && d.best.dyno) || {})) if (CARS[k] && r && +r.hp > 0 && Array.isArray(r.c) && r.c.length === 48) GAME.best.dyno[k] = { hp: Math.round(+r.hp), rpm: Math.round(+r.rpm) || 0, kmh: Math.round(+r.kmh) || 0, c: r.c.map((v) => Math.max(0, Math.round(+v || 0))) }; // 第 77 批：馬力機上次的曲線（每台車一組 48 格）
   GAME.yuan = Math.max(0, Math.min(9999, Math.floor(+d.yuan || 0))); // 第 81 批：超商的零錢（以前的存檔沒有＝0）
   GAME.trunk = Object.fromEntries(Object.entries(d.trunk && typeof d.trunk === 'object' ? d.trunk : {}).filter(([k, v]) => CARS[k] && Array.isArray(v) && v.length).map(([k, v]) => [k, v.filter((x) => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)).slice(0, 40)])); // 第 81 批：後車廂
-  GAME.pets = [...new Set(Array.isArray(d.pets) ? d.pets.filter((k) => k === 'pig' || k === 'pinky' || k === 'cham') : [])]; GAME.pet = GAME.pets.includes(d.pet) ? d.pet : GAME.pets[0] || null; // 第 95 批：寵物（以前的存檔沒有＝沒有）
+  GAME.pets = [...new Set(Array.isArray(d.pets) ? d.pets.filter((k) => k === 'pig' || k === 'pinky' || k === 'cham') : [])]; GAME.petsOut = Array.isArray(d.petsOut) ? [...new Set(d.petsOut.filter((k) => GAME.pets.includes(k)))] : GAME.pets.includes(d.pet) ? [d.pet] : GAME.pets.slice(0, 1); // 第 95 批：寵物（以前的存檔沒有＝沒有）；第 97 批：帶出門的好幾隻（舊存檔＝pet 那一隻）
   GAME.key = typeof d.key === 'string' && /^[0-9]{4}$/.test(d.key) ? d.key : null; // 第 19 批：借車的密碼
   GAME.pop = Object.fromEntries(Object.entries(d.pop && typeof d.pop === 'object' ? d.pop : {}).filter(([k, v]) => CARS[k] && v === 1)); // 跳燈：開著燈的車（以前的存檔沒有＝都關著）
   GAME.home = Number.isInteger(d.home) && d.home >= 0 && d.home < 6 ? d.home : null; // 第 17 批：車庫街你那間（以前的存檔沒有：還沒進過世界＝1 號）
@@ -47979,6 +48535,7 @@ function dispose(key) {
   delete built[key];
 }
 function disposeCar(S) {
+  S._doorRig?.dispose(); // 第 98 批：車門（doors.js）切開的車身換回原本的
   S.dmg?.dispose(); S.dmg = null; // 撞壞的網格換回原本的（先換回來，下面才會釋放到對的網格）
   const seated = []; S.car.traverse((o) => { if (o.userData.seated) seated.push(o); }); for (const o of seated) { o.removeFromParent(); o.visible = false; } // 第 57 批：坐在車上的人（材質大家共用）先拿下來
   S.car.removeFromParent();
@@ -48353,7 +48910,7 @@ restartBtn.addEventListener('click', () => {
     clearTimeout(restartBtn.t); restartBtn.t = setTimeout(() => { restartBtn.classList.remove('armed'); restartBtn.textContent = '重新開始'; }, 3500); return;
   }
   clearTimeout(restartBtn.t); restartBtn.classList.remove('armed'); restartBtn.textContent = '重新開始';
-  Object.assign(GAME, { money: 0, owned: new Set(['gc8']), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, yuan: 0, trunk: {}, pets: [], pet: null }); room?.setTrophies(0); petsPage?.(); // 槍也歸零（第 3 批）
+  Object.assign(GAME, { money: 0, owned: new Set(['gc8']), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, yuan: 0, trunk: {}, pets: [], petsOut: [] }); room?.setTrophies(0); petsPage?.(); // 槍也歸零（第 3 批）
   if (typeof townReset === 'function') townReset(); // 第 3 批（b3-int）：星星清掉、槍收起來（town.src.js）
   for (const c of Object.values(built)) c.dmg?.repair(); // 撞壞的也歸零
   save(true); renderWallet(); refreshCarBtns();
@@ -49258,7 +49815,7 @@ function walkCars() {
     const p = tripPose[k]; if (!p || k === LENT_K || EL.keys.has(k)) continue; // 第 19 批：借給朋友了；第 21 批：坐電梯中
     if (poseF(p) !== GAR.floor) continue; // 第 21 批：別層的（樓上的格子；你在樓上的時候外面的）走不到
     const name = CARS[k].btn[0];
-    if (k === tripFull) { if (!drv && tripS && tripBox) list.push({ key: k, name, x: p.x, z: p.z, heading: p.heading, ...tripBox, h: carH(k), object: tripS.car }); continue; } // 出門停在電梯圓台上、停進格子（還沒開、沒在開）
+    if (k === tripFull) { if (!drv && tripS && tripBox) list.push({ key: k, name, x: p.x, z: p.z, heading: p.heading, ...tripBox, h: carH(k), dside: cdSide(k), object: tripS.car }); continue; } // 出門停在電梯圓台上、停進格子（還沒開、沒在開）
     if (PFULL[k]) { list.push({ key: k, name, x: p.x, z: p.z, heading: p.heading, ...PFULL[k].box, h: carH(k), object: PFULL[k].S.car }); continue; } // 第 4 批：大車換開別台（完整的車停著）
     const L = LODS[k]; if (!L?.lod) continue; // 還在載入：載好了會再排一次
     list.push({ key: k, name, x: p.x, z: p.z, heading: p.heading, hx: L.hx, hz: L.hz, cx: L.cx, cz: L.cz, h: carH(k), object: L.lod.car }); // h：大車（怪獸卡車）3 公尺高
@@ -49355,7 +49912,7 @@ async function enterDrive() {
     // 第 29 批（Nick 2026-10-23「就用5號的真實度」）：畫質；第一次「漂亮／最真實」要先找樹冠、畫材質貼圖、編 shader（在這裡做，開出去不會頓）
     try {
       LOOK = createLook({ renderer, scene: TR.scene, world: VIL, getCar: lookCar, plain: () => GAR?.group || null, indoor: (c) => (!!GAR && !!TWR && inTower(c.position.x, c.position.z) ? 1 : MRTS.lvl > 0 ? 0.5 : 0), // 第 82 批：捷運站裡、車上也補光（0.7；第 94 批 0.5：顏色才不會被沖淡）
-        night: lookNight, carDims: (car) => (tripS && car === tripS.car ? fullBox(tripS) : null), police: () => police?.npcCars || null, traffic: () => NPC?.traffic?.cars || null, trialRain: TRIAL_FREE }); // 第 30 批：晚上（車燈）、自己的車的大燈放哪裡；第 32 批：警車（紅藍燈）、路上的車（大燈照路）；第 47 批：試做頁出門 15 秒就下雨
+        night: lookNight, headOn: () => RACE.on || !!(drv && drv.engine) /* 第 98 批：熄火＝大燈關 */, carDims: (car) => (tripS && car === tripS.car ? fullBox(tripS) : null), police: () => police?.npcCars || null, traffic: () => NPC?.traffic?.cars || null, trialRain: TRIAL_FREE }); // 第 30 批：晚上（車燈）、自己的車的大燈放哪裡；第 32 批：警車（紅藍燈）、路上的車（大燈照路）；第 47 批：試做頁出門 15 秒就下雨
       const lv = lookPref(); lookBtns(lv);
       if (lv > 0) { msg.textContent = '畫面準備中⋯'; await new Promise((r) => setTimeout(r, 30)); await lookSet(lv, false); renderer.compile(TR.scene, dcam); }
     } catch (e) { console.error(e); }
@@ -49382,6 +49939,7 @@ function makeWalker() {
 }
 function startDrive() {
   tripS = S; tripNo++;
+  for (const k in ENG) delete ENG[k]; // 第 98 批：出門每台車的引擎都是關著的（上車按「發動」）
   dmgOf(tripS, cur); // 撞爛（damage.js）：出門就接上（分類網格＋暖身，一台 0.1–0.4 秒：卡在出門這一下，不要卡在上車那一下）
   DRIVE.on = true; controls.enabled = false;
   document.body.classList.add('driving'); driveBar.hidden = false;
@@ -49427,6 +49985,7 @@ function parkFull() {
   const gy = PW ? PW.heightAt(p.x, p.z) || 0 : 0; // 第 21 批：塔的一樓（山頂那間 ≈ 103）
   Sx.car.position.set(p.x, gy, p.z); Sx.car.rotation.set(0, p.heading, 0); Sx.car.updateMatrixWorld(true);
   Sx.cabin?.userData.setGauges(0, 0); Sx.cabin?.userData.setSteer?.(0);
+  carLamps(Sx.car, false); // 第 98 批：停著（引擎關著）車燈不亮
   tripFull = cur; tripBox = fullBox(Sx);
   if (!parkShadow) { parkShadow = sh.clone(); parkShadow.name = 'park-shadow'; }
   const c = Math.cos(p.heading), s = Math.sin(p.heading);
@@ -49458,6 +50017,7 @@ function keepRecent(k) {
 // 完整模型收回車庫頁（原點、不轉、輪子歸零、藏起來；還在 built 裡：車庫頁切回來不用再載）
 function stowFull(Sx) {
   if (!Sx) return;
+  if (CD.S === Sx) cdDrop(); // 第 98 批：車門關好（車身換回原本的網格）
   if (MIR.S === Sx) mirrorSet(false); // 第 25 批：照後鏡換回原本的
   if (RIDER.S === Sx) riderOff(); // 第 56 批：沙灘車騎的人拿下來
   seatDetach(Sx.body); // 第 57 批：坐在車上的人（你、朋友）拿下來
@@ -49478,14 +50038,13 @@ function makeDrv(pose) {
   dEye = eye;
   const dmg = dmgOf(Sx, cur); // 撞爛（damage.js）：換開別台、車店買的新車第一次開才接上
   drv = createDrive({ car: Sx, scene: TR.scene, camera: dcam, perf: { ...PERF[cur], hp: hpOf(cur), vmax: vmaxOf(cur) /* 第 46 批 */ }, world: PW, colliders: meCols(), hudParent: stage,
-    onZone: arrive, onShift: () => dvoice?.shift(), onBlip: () => dvoice?.shift() /* 第 74 批：降檔補油 */, onBump: bump, onLand: orLand, halfW: PERF[cur].halfW /* 第 4 批 */, onImpact: crashed, eye, keyboard: true, camButton: true, mapLayer: walker?.mapLayer, audio: engineAudio /* 第 3 批：輪胎叫 */,
-    onEngine: (on) => { IGN.st?.stop(); IGN.st = null; dvoice?.dispose(); dvoice = on ? engineAudio.voice(cur, { parts: partsOf(cur) }) : null; }, // 第 68 批：手排熄火＝引擎聲停、重新發動＝再來
-    onCrank: (sec) => { if (PERF[cur]?.bike) return; IGN.st?.stop(); IGN.st = engineAudio.starter?.({ key: cur, dur: sec + 0.05 }) || null; }, // 第 89 批：手排熄火以後重新發動：起動馬達
-    onIgnite: () => { IGN.st?.stop(); IGN.st = null; dvoice?.setGain(1); }, // 第 89 批：點火：引擎發動了（起動馬達停、引擎聲出來）
+    onZone: arrive, onShift: () => dvoice?.shift(), onBlip: () => (dvoice?.blip || dvoice?.shift)?.() /* 第 74 批：降檔補油；第 97 批：不斷油、轉速滑上去（sound.js blip） */, onBump: bump, onLand: orLand, halfW: PERF[cur].halfW /* 第 4 批 */, onImpact: crashed, eye, keyboard: true, camButton: true, mapLayer: walker?.mapLayer, audio: engineAudio /* 第 3 批：輪胎叫 */,
+    onEngine: (on) => { ENG[cur] = on; IGN.st?.stop(); IGN.st = null; dvoice?.dispose(); dvoice = on ? engineAudio.voice(cur, { parts: partsOf(cur) }) : null; engLamps(); }, // 第 68 批：手排熄火＝引擎聲停、重新發動＝再來；第 98 批：自排也是（按「發動」「熄火」），車燈跟著
+    onCrank: (sec) => { if (PERF[cur]?.bike) return; IGN.st?.stop(); IGN.st = engineAudio.starter?.({ key: cur, dur: sec + 0.05 }) || null; }, // 第 89 批：起動馬達；第 98 批：按「發動」
     crush: crushFx && crushK(cur) ? CRUSH_DRV : null }); // 第 7 批：只有怪獸卡車輾得過去（別的車完全照舊）；第 9 批：越野車（PERF.offroad） // 小地圖的底圖跟走路共用一張
   if (dmg) drv.setDamage(dmg.perf); // 撞壞的車開起來比較慢、方向盤偏
   if (tiltK === 'tilt') drv.setTilt(true, tiltFail); // 轉手機開車
-  $('gearTog').hidden = !mtOk(cur); if (gearK === 'mt' && mtOk(cur)) drv.setGearbox('mt', mtOpt(cur)); document.body.classList.toggle('mtgear', drv.gearbox === 'mt'); // 第 68 批：手排；第 69 批：自排車（PERF 沒有 mt）沒有 MT，那一格也不出來；第 96 批：自排車也有（不會熄火），只有腳踏車沒有
+  $('gearTog').hidden = !mtOk(cur); if (gearK === 'mt' && mtOk(cur)) drv.setGearbox('mt', mtOpt(cur)); document.body.classList.toggle('mtgear', drv.gearbox === 'mt'); gaugeApply(); // 第 68 批：手排；第 69 批：自排車（PERF 沒有 mt）沒有 MT，那一格也不出來；第 96 批：自排車也有（不會熄火），只有腳踏車沒有
   if (NPC) drv.addColliders(NPC.peds.props.colliders, 'npc-props'); // 板凳、椅子（路上的車 npcStep 每一格換）
   drv.addColliders(DEALER_DOOR, 'dealer-door'); // 車行的自動門開著：人走得進去，車子擋住
   drv.setCamCeil((x, z) => { if (OB?.inside(x, z, 0.6)) return OB.size.ceil - 0.75; if (TRAMP.on) return rampCeil(x, z); if (VIL.hills && !VIL.hills.high && VIL.hills.tunAt(x, z) >= 0) return VIL.hills.ceil; const c = GAR.ceilingAt(x, z, true); return c < 50 ? GAR.group.position.y + c - 0.75 : Infinity; }); // 第 27 批：隧道裡面＝拱頂底下 // 第 24 批：開在斜坡上＝上面那一圈的底下 // 第 21 批：圓塔現在這一層的天花板（一樓 4.2、樓上 2.9 公尺） // 修 5：越野車車庫裡面追車鏡頭壓在天花板下面（以前鏡頭穿出去、屋頂不畫＝看到天空）
@@ -49495,16 +50054,22 @@ function makeDrv(pose) {
   home.open = null; obDoor.drv = null; // 門的碰撞下一格放（照門現在開著還是關著；第 6 批：越野車車庫的門一樣）
   arrangeCars(); // 停著的車：放碰撞（開車的是新的）、走路的清單
   drv.setDestination(tripDest);
-  dvoice?.dispose(); dvoice = engineAudio.voice(cur, { parts: partsOf(cur) });
-  ignStart(); // 第 89 批：點火
+  const eOn = !!ENG[cur] || !!PERF[cur]?.bike; drv.setEngine(eOn); // 第 98 批：引擎照這一趟記的（沒發動過＝關著：油門那顆是「發動」）；改車廠開走、比完賽照舊發動著
+  dvoice?.dispose(); dvoice = eOn ? engineAudio.voice(cur, { parts: partsOf(cur) }) : null; engLamps();
   popDrv(); // 跳燈（86、R7）
 }
-// 第 89 批（Nick「車子發動要有點火」）：上車、出門＝點火：鑰匙「喀」、起動馬達轉 0.85 秒（轉速表抖、沒有引擎聲），引擎發動「轟」一下（轉速衝上去再回到怠速）；
-// 踩油門馬上發動（不用等）。腳踏車沒有。drive.js ignite()／onIgnite、sound.js starter()
-const IGN = { st: null, T: 0.85 };
-function ignStart() {
-  if (!drv || !dvoice || PERF[cur]?.bike) return;
-  IGN.st?.stop(); dvoice.setGain(0); drv.ignite(IGN.T); IGN.st = engineAudio.starter?.({ key: cur, dur: IGN.T + 0.1 }) || null;
+// 第 89 批（Nick「車子發動要有點火」）：起動馬達的聲音（sound.js starter()）；第 98 批（Nick 2026-11-17「要可自己發動熄火…下車時車一樣發動只能在車上發動熄火」）：
+//   不再上車就自己點火：油門那顆變「發動」，按了才轉起動馬達（drive.js engStep → onCrank → onEngine(true)）；換檔桿下面「熄火」→ onEngine(false)。
+//   ENG[車]＝這一趟那台的引擎發動著；下車照樣發動著（引擎聲照距離小聲、大燈亮著：engOut）；停進格子、換開別台、被抓、回車庫頁＝熄火
+const IGN = { st: null }, ENG = {};
+function engLamps() { if (tripS?.car) carLamps(tripS.car, !!(drv && drv.engine) && !PERF[cur]?.bike); }
+function engOff(k) { ENG[k] = false; if (k === cur) { IGN.st?.stop(); IGN.st = null; dvoice?.dispose(); dvoice = null; } }
+// 下車走開了：引擎聲照距離小聲（7 公尺一半、30 公尺幾乎聽不到）；房子裡聽不到
+function engOut(t) {
+  if (!dvoice) return;
+  let g = 1;
+  if (walker && walker.mode !== 'off') { const w = walker.telemetry(), d = Math.hypot(w.x - t.x, w.z - t.z); g = indoor || d > 80 ? 0 : Math.min(1, 1.1 / (1 + (d / 7) * (d / 7))); }
+  if (Math.abs(g - dvoice.gain) > 0.02 || (g === 0) !== (dvoice.gain === 0)) dvoice.setGain(g);
 }
 // 改車廠有沒有買得起的（還沒裝的引擎零件、還沒買的輪胎）
 function canShop() {
@@ -49527,7 +50092,7 @@ const FOLD = { destsopen: -1, moreopen: -1 };
 const hudMoving = () => { if (!DRIVE.on) return false; if (walker?.mode === 'walk') return walker.telemetry().speed > 0.6; const t = drv?.telemetry(); return !!t && Math.abs(t.v) > 4; };
 const foldStart = () => (hudMoving() ? 8 : -1);
 function destOpen(on) { if (bodyFlags.destsopen === on) return; bodyFlag('destsopen', on); $('destTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.destsopen = foldStart(); }
-function moreOpen(on) { if (!on) { sizeOpen(false); tiltOpen(false); lookOpen(false); musOpen(false); } if (bodyFlags.moreopen === on) return; bodyFlag('moreopen', on); const b = $('moreTog'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? '✕' : '⋯'; if (on) FOLD.moreopen = foldStart(); }
+function moreOpen(on) { if (!on) { sizeOpen(false); tiltOpen(false); lookOpen(false); musOpen(false); gaugeOpen(false); } if (bodyFlags.moreopen === on) return; bodyFlag('moreopen', on); const b = $('moreTog'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? '✕' : '⋯'; if (on) FOLD.moreopen = foldStart(); }
 // 按鈕大小（Nick 2026-10-10）：小 0.8、中 1（原本的）、大 1.15；每支手機自己記（carid.btnsize，不用搬家、不上雲端）
 const BTN_Z = { s: 0.8, m: 1, l: 1.15 }, BTN_KEY = 'carid.btnsize';
 // 「大」只放大到排得下：直拿看寬（390 寬剛好排滿＝1 倍）、橫拿看高（340 高＝1 倍）；小螢幕（或手機「顯示大小」調大）上「大」＝「中」
@@ -49541,7 +50106,7 @@ function btnSize(k, keep) {
   for (const b of document.querySelectorAll('#sizePop button')) b.setAttribute('aria-pressed', String(b.dataset.z === k));
   if (keep) try { localStorage.setItem(BTN_KEY, k); } catch {}
 }
-function sizeOpen(on) { if (on) { tiltOpen(false); lookOpen(false); musOpen(false); } if (bodyFlags.sizeopen === on) return; bodyFlag('sizeopen', on); $('sizeTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
+function sizeOpen(on) { if (on) { tiltOpen(false); lookOpen(false); musOpen(false); gaugeOpen(false); } if (bodyFlags.sizeopen === on) return; bodyFlag('sizeopen', on); $('sizeTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
 try { btnSize(localStorage.getItem(BTN_KEY)); } catch { btnSize('m'); }
 $('sizeTog').addEventListener('click', () => sizeOpen(true));
 for (const b of document.querySelectorAll('#sizePop button')) b.addEventListener('click', () => { btnSize(b.dataset.z, true); sizeOpen(false); });
@@ -49556,7 +50121,7 @@ function tiltMode(k, keep) {
   if (keep) try { localStorage.setItem(TILT_KEY, tiltK); } catch {}
   if (drv) drv.setTilt(tiltK === 'tilt', tiltFail);
 }
-function tiltOpen(on) { if (on) { sizeOpen(false); lookOpen(false); musOpen(false); } if (bodyFlags.tiltopen === on) return; bodyFlag('tiltopen', on); $('tiltTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
+function tiltOpen(on) { if (on) { sizeOpen(false); lookOpen(false); musOpen(false); gaugeOpen(false); } if (bodyFlags.tiltopen === on) return; bodyFlag('tiltopen', on); $('tiltTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
 try { tiltMode(localStorage.getItem(TILT_KEY)); } catch { tiltMode('btn'); }
 $('tiltTog').addEventListener('click', () => tiltOpen(true));
 for (const b of document.querySelectorAll('#tiltPop button')) b.addEventListener('click', () => {
@@ -49578,6 +50143,21 @@ function gearMode(k, keep) {
   document.body.classList.toggle('mtgear', !!drv && drv.gearbox === 'mt'); // 第 69 批：橫拿的「去哪裡」讓位給換檔桿（garage.css）
 }
 try { gearMode(localStorage.getItem(GEAR_KEY)); } catch { gearMode('at'); }
+// 第 98 批（Nick 2026-11-17「在做一個選項一樣放在選單裡可選要用現在這種儀表板還是那台車的」，草稿「儀表板」那一頁「照這樣做」）：
+//   「⋯」那一排多一顆儀表的按鈕 →「儀表板 遊戲的／原車的」；原車的＝下面中間換成那台車真的儀表（cabin.js cabinHud）；每支手機自己記（carid.gauge，不用搬家、不上雲端）
+const GAUGE_KEY = 'carid.gauge';
+let gaugeK = 'game';
+const gaugeApply = () => { if (drv) drv.setGauge(gaugeK === 'car' ? cabinHud(cur) : null); };
+function gaugeMode(k, keep) {
+  gaugeK = k === 'car' ? 'car' : 'game';
+  for (const b of document.querySelectorAll('#gaugePop button')) b.setAttribute('aria-pressed', String(b.dataset.g === gaugeK));
+  if (keep) try { localStorage.setItem(GAUGE_KEY, gaugeK); } catch {}
+  gaugeApply();
+}
+function gaugeOpen(on) { if (on) { sizeOpen(false); tiltOpen(false); lookOpen(false); musOpen(false); } if (bodyFlags.gaugeopen === on) return; bodyFlag('gaugeopen', on); $('gaugeTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
+try { gaugeMode(localStorage.getItem(GAUGE_KEY)); } catch { gaugeMode('game'); }
+$('gaugeTog').addEventListener('click', () => gaugeOpen(true));
+for (const b of document.querySelectorAll('#gaugePop button')) b.addEventListener('click', () => { gaugeMode(b.dataset.g, true); gaugeOpen(false); gtoast(gaugeK === 'car' ? '儀表板：原車的（這台車真的儀表）' : '儀表板：遊戲的', 1400); });
 $('gearTog').addEventListener('click', () => { gearMode(gearK === 'mt' ? 'at' : 'mt', true); gtoast(gearK === 'mt' ? 'MT 手排：左邊的換檔桿按著往上滑升檔、往下滑降檔' + (PERF[cur]?.mt ? '' : '（這台本來是自排：不會熄火）') : 'AT 自排：車子自己換檔', 2000); FOLD.moreopen = foldStart(); });
 // 畫質（第 29 批，Nick 2026-10-23「就用5號的真實度」）：「⋯」那一排多一顆「✨」（🎮 左邊）→「畫質 最真實／漂亮／順」（look.js）；
 //   每支手機自己記（carid.look，跟按鈕大小一樣不用搬家、不上雲端）；沒選過：電腦模擬的（測試）＝順，畫得了半精度＝最真實，不然＝漂亮
@@ -49600,7 +50180,7 @@ async function lookSet(lv, tell) {
 // 第 39 批：出門＋最真實＝畫 2 倍細再縮小（garage.src.html pxHigh）；第 41 批：手機的超高不畫兩倍（LOOK.max）
 function pxStep() { const lv = DRIVE.on && LOOK ? LOOK.level : 0, low = lv === 1, high = lv === 2 && LOOK.max; if (low !== pxLow || high !== pxHigh) { pxLow = low; pxHigh = high; resize(); } }
 function lookNight(k) { PAINT_NIGHT.value = k; buildLodCar.night(k); } // 第 31 批：路上的車的燈也跟著 0–1 慢慢亮
-function lookOpen(on) { if (on) { sizeOpen(false); tiltOpen(false); musOpen(false); } if (bodyFlags.lookopen === on) return; bodyFlag('lookopen', on); $('lookTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
+function lookOpen(on) { if (on) { sizeOpen(false); tiltOpen(false); musOpen(false); gaugeOpen(false); } if (bodyFlags.lookopen === on) return; bodyFlag('lookopen', on); $('lookTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
 lookBtns(lookPref());
 $('lookTog').addEventListener('click', () => lookOpen(true));
 for (const b of document.querySelectorAll('#lookPop button')) b.addEventListener('click', () => {
@@ -49738,10 +50318,10 @@ function leaveCar() {
   outAt(spot);
 }
 function outAt(spot, op = null) { // 第 57 批：op＝{ seat: { side, u }, paused }（從別的位子下車）；回傳 walk.js 的那台車（null＝沒下）
-  const car = walker.getOut(drv, tripS, { key: cur, name: CARS[cur].btn[0], h: carH(cur), ...(op || {}) }); // 開太快、四邊都沒地方站就不下（walk.js 會說）
+  const car = walker.getOut(drv, tripS, { key: cur, name: CARS[cur].btn[0], h: carH(cur), dside: cdSide(cur), ...(op || {}) }); // 開太快、四邊都沒地方站就不下（walk.js 會說）
   if (!car) return null;
   tripPose[cur] = { x: car.x, z: car.z, heading: car.heading, f: floorAt(car.x, car.z) };
-  dvoice?.dispose(); dvoice = null; // 熄火（上車再發動）
+  // 第 98 批：下車引擎照樣發動著（以前這裡熄火）
   tripS?.cabin?.userData.setGauges(0, 0); tripS?.cabin?.userData.setSteer?.(0);
   const TW = twrNow(); // 第 32 批：在朋友家＝他的格子（GV.want）
   if (spot?.tw != null && liftOK(cur) && !TW[spot.tw]) { // 停進格子：車子掛到格子上；開車的收掉（上車再做一個：車子要從格子拿下來）
@@ -49753,7 +50333,7 @@ function outAt(spot, op = null) { // 第 57 批：op＝{ seat: { side, u }, paus
   return car;
 }
 // 剛下來那台的開車（停著、還沒熄掉的 drv）收掉；walk.js 記的「剛下來那台」也忘掉：上車再做一個（停進格子、走路坐電梯的時候）
-function dropDrv() { drv.dispose(); drv = null; home.open = null; obDoor.drv = null; walker.setCars([], { keepParked: false }); }
+function dropDrv() { engOff(cur); drv.dispose(); drv = null; engLamps(); /* 第 98 批：停進格子、走去坐電梯＝熄火 */ home.open = null; obDoor.drv = null; walker.setCars([], { keepParked: false }); }
 // 開走停在格子裡的那台：從格子拿下來（完整模型交給 makeDrv 放回村子的場景；輕量車交給 arrangeCars 收掉），那格空出來
 function offTower(k) {
   const p = tripPose?.[k]; if (!p || p.tw == null) return null;
@@ -49774,7 +50354,7 @@ function onGetIn(car, seat = null) {
   const px = seat && seat.i > 0 ? seat.i : 0;
   if (car.drive) { // 剛下來那台：walk.js 已經 drv.resume() 了，引擎再發動
     if (px) { paxStart(cur, px); arrangeCars(); return; } // 別的位子：walk.js 沒有 resume
-    dvoice?.dispose(); dvoice = engineAudio.voice(cur, { parts: partsOf(cur) }); ignStart(); // 第 89 批：再上車也點火
+    dvoice?.setGain(1); // 第 98 批：下車的時候引擎照樣發動著（引擎聲照距離小聲）：上車回到原本的大聲；關著的＝按「發動」
     arrangeCars(); return;
   }
   if (car.key === tripFull && !drv) {
@@ -49790,6 +50370,7 @@ async function switchCar(k) {
   const want = PAX.want; PAX.want = null; // 第 57 批：選了別的位子：載好再坐
   const old = tripS;
   const keep = old && !liftOK(cur) && tripPose[cur] ? { p: old.car.position.clone(), r: old.car.rotation.clone() } : null; // 第 4 批：大車（怪獸卡車：有輕量車，可是輕量車只會平平放在 y 0，在越野車場的地形上會陷下去／浮起來）停在原地：擺的樣子（地形上的高度、斜度）先記下來
+  engOff(cur); carLamps(old?.car, false); // 第 98 批：停著的那台熄火
   if (drv) { drv.dispose(); drv = null; } // dispose 會把車子放回原點：車庫頁收起來，村子裡換輕量車停在 tripPose
   dvoice?.dispose(); dvoice = null;
   old?.dmg?.clearDebris(); // 舊車掉在村子裡的零件、煙收掉（停著的換成輕量車：照存檔也是凹的）
@@ -49799,7 +50380,7 @@ async function switchCar(k) {
   tripFull = null; arrangeCars();
   let car = built[k] || null;
   if (!car) {
-    gtoast(`${CARS[k].btn[0]} 發動中⋯`, 2600);
+    gtoast(`${CARS[k].btn[0]} 準備中⋯`, 2600); // 第 98 批：以前寫「發動中」（現在上車引擎是關著的，要自己按「發動」）
     try { car = await loadCar(k); } catch (e) { console.error(e); car = null; }
   }
   if (boarding !== tok || !trip || !DRIVE.on || !tripPose) { if (car && built[k] !== car) disposeCar(car); return; } // 等的時候回車庫頁了
@@ -50585,6 +51166,7 @@ function homeWalk() {
   const t = walker.telemetry(), q = garLocal(t.x, t.z), Z = GAR.zones, inT = GAR.isInside(q.x, q.z);
   let act = null;
   if (inT && !GAR.floor && !GV.on) { if (inBox(Z.bedSide, q.x, q.z)) act = SLEEP_ACT; else if (inBox(Z.dress, q.x, q.z)) act = DRESS_ACT; } // 第 23 批：朋友家的床、衣櫃不能用
+  if (!act) act = cdWalkAct(t); // 第 98 批：車門旁邊「開車門」／「上車」（cardoor.src.js）
   if (!act && inT) act = petLobbyAct(t); // 第 95 批：大廳裡沒帶出門的寵物「🐾 帶X出門」
   if (!act && !inT) act = martTrunkAct(t); // 第 81 批：車子後面「打開後車廂」「放進去」「關後車廂」（mart.src.js）
   if (!act && inT) act = elCallAct(t.x, t.z); // 第 21 批：電梯不在這層
@@ -51080,7 +51662,7 @@ dBuy.addEventListener('click', async () => {
 function swapTripCar(k, car) {
   const old = tripS, oldKey = cur, oldName = CARS[cur].btn[0];
   panelClose(); driveBar.hidden = false;
-  drv.dispose(); drv = null; dvoice?.dispose(); dvoice = null;
+  engOff(oldKey); drv.dispose(); drv = null; dvoice?.dispose(); dvoice = null; // 第 98 批：送回去的那台熄火
   old?.dmg?.clearDebris(); // 掉在村子裡的零件、煙收掉
   stowFull(old); tripFull = null; // 車庫頁那邊留著（還在 built 裡：車庫頁切回來不用再載）；送回去的是輕量車
   const where = deliver(oldKey, oldName);
@@ -51574,7 +52156,7 @@ function onArrest(i) { // 畫面全黑：車拖到警察局的停車場、人關
   aptDown(); mrtDown(); if (indoor) leaveHouse(null); martArrest(); // 第 81 批：偷的東西還給超商
   impounded = false;
   if (drv) { // 開的那台（或剛下車停著的那台）：開車的收掉，完整的車停到停車場
-    drv.setInput(null); drv.dispose(); drv = null; dvoice?.dispose(); dvoice = null; if (home) home.open = null; obDoor.drv = null;
+    engOff(cur); drv.setInput(null); drv.dispose(); drv = null; dvoice?.dispose(); dvoice = null; if (home) home.open = null; obDoor.drv = null; // 第 98 批：被抓＝熄火
     tripS?.dmg?.clearDebris();
     if (tripFull === cur && i.yard && tripS) { tripPose[cur] = { x: i.yard.x, z: i.yard.z, heading: i.yard.heading }; parkFull(); impounded = true; }
     walker.setCars([], { keepParked: false }); arrangeCars();
@@ -51756,13 +52338,13 @@ function driveStep(dt) {
     if (drv && DRIVE.on) ciTick(dt); // 賽車場的比賽（circuit.src.js）
     if (drv && DRIVE.on) {
       const t = drv.telemetry();
-      dvoice?.set({ rpm: t.rpm, throttle: t.load, speed: Math.abs(t.v) });
+      dvoice?.set({ rpm: t.rpm, throttle: t.load, speed: Math.abs(t.v) }); engOut(t); // 第 98 批：下車走開了照距離小聲
       tripS?.cabin?.userData.setGauges(t.rpm, t.kmh); tripS?.cabin?.userData.setSteer?.(t.steer); // 駕駛座視角看得到轉速表、速度表、方向盤跟著轉
       popStep(dt); // 跳燈：燈蓋在轉
       if (walker?.mode !== 'walk') foldStep(dt, Math.abs(t.v) > 4); // 修 11＋Nick：開走了「去哪裡」「⋯」收起來（走路的時候下面那行管，不要兩邊都扣秒數）
       if (jailed()) { drv.setAction(null); drv.setAction2(null); } // 第 3 批（b3-int）：被抓到了（手煞車停住）：沒有按鈕
       else if (!t.paused) {
-        drv.setAction(elCallAct(t.x, t.z) || homeAct(t) || orbayAct(t) || dynoAct(t) || bayAct(t)); // HUD 的大按鈕：叫電梯、開鐵捲門（車庫、越野車車庫）、上／下馬力機（第 77 批）、停在這裡改車／看車
+        drv.setAction(elCallAct(t.x, t.z) || homeAct(t) || orbayAct(t) || dynoAct(t) || bayAct(t) || cdDriveAct(t)); // 第 98 批：門開著＝「關車門」 // HUD 的大按鈕：叫電梯、開鐵捲門（車庫、越野車車庫）、上／下馬力機（第 77 批）、停在這裡改車／看車
         const t2 = drv.telemetry(); // 停進改車區（parkAt）、開正停上升降機的時候就不能下車
         drv.setAction2(!t2.paused && !t2.auto && Math.abs(t2.v) < 1 && !DYNO.on ? OUT_ACT : null); // 停住了：右邊多一顆「下車」（綁在馬力機上不能下車）
         if (!drv.telemetry().paused) trackStep(t);
@@ -51794,7 +52376,7 @@ function driveStep(dt) {
   if (DRIVE.on) nhTick(); // 內湖（neihu.src.js）：遠的格子收起來、地圖資料的出處、第一次到說一聲
   if (DRIVE.on && walker) polStep(dt); // 第 3 批（b3-int）：警察、槍（開車、走路都更新完以後；槍在 walker 後面）
   netStep(dt); // 一起開車（net.src.js）：朋友的車、人、名字、表情、一起比賽
-  seatsStep(dt); martStep(dt); petStep(dt); // 第 95 批：寵物跟著你（pet.src.js）； 第 81 批：超商的籃子、後車廂（seatsStep 後面：右邊第二顆按鈕） // 第 57 批：坐別的位子、坐朋友的車、朋友坐在車上（netStep 後面：朋友的車這一格的位置才是新的）
+  seatsStep(dt); martStep(dt); cdStep(dt); petStep(dt); // 第 98 批：車門（cardoor.src.js）； // 第 95 批：寵物跟著你（pet.src.js）； 第 81 批：超商的籃子、後車廂（seatsStep 後面：右邊第二顆按鈕） // 第 57 批：坐別的位子、坐朋友的車、朋友坐在車上（netStep 後面：朋友的車這一格的位置才是新的）
   pxStep(); clockStep(); ambStep(); // 第 31 批：角落的時間（小地圖上面）、環境聲（風、鳥、蟲、路上的車；下車走路也有）
   mapStep(); // 大地圖：小地圖點了做什麼（大地圖／比賽看整個賽道）、比賽的對手點
   bodyWalking(DRIVE.on && (walker?.mode === 'walk' || !!doorFade)); // 門口黑掉的那一下走路停住了：版面照走路的（去哪裡那一排不要跳）
@@ -51819,7 +52401,7 @@ let musV = 'm';
 // 第 36 批（Nick 2026-10-25「開車跟走路音樂換一下」）：開車放賽車感的那首（'drive'）、走路（房子裡也是）放輕鬆的那首（'walk'）；換了在下一小節生效（sound.js）
 function musLevel() { if (MUS) MUS.set({ level: MUS_LV[musV] * (indoor ? 0.35 : 1), style: walker && walker.mode !== 'off' ? 'walk' : 'drive' }); }
 function musSet(v, keep) { musV = MUS_LV[v] !== undefined ? v : v === 'off' ? 'off' : 'm'; $('musTog').setAttribute('aria-pressed', String(musV !== 'off')); for (const b of $('musPop').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === musV)); if (keep) try { localStorage.setItem(MUS_KEY, musV); } catch {} musLevel(); }
-function musOpen(on) { if (on) { sizeOpen(false); tiltOpen(false); lookOpen(false); } if (bodyFlags.musopen === on) return; bodyFlag('musopen', on); $('musTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
+function musOpen(on) { if (on) { sizeOpen(false); tiltOpen(false); lookOpen(false); gaugeOpen(false); } if (bodyFlags.musopen === on) return; bodyFlag('musopen', on); $('musTog').setAttribute('aria-expanded', String(on)); if (on) FOLD.moreopen = foldStart(); }
 try { musSet(localStorage.getItem(MUS_KEY)); } catch { musSet('m'); }
 $('musTog').addEventListener('click', () => { engineAudio.resume(); musOpen(!bodyFlags.musopen); });
 $('musPop').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; engineAudio.resume(); musSet(b.dataset.v, true); musOpen(false); FOLD.moreopen = foldStart(); });
@@ -53126,7 +53708,7 @@ function netSeat(pose) {
   if (drv) { drv.resume(); if (drv.cameraMode) drv.setCameraMode(drv.cameraMode); }
   else { offTower(cur); makeDrv(pose); } // 停在圓塔格子裡的那台：先從格子拿下來（第 21 批）
   drv.setInput(null); drv.teleport(pose); drv.setDestination(null);
-  if (!dvoice) dvoice = engineAudio.voice(cur, { parts: partsOf(cur) });
+  if (!dvoice && drv.engine) dvoice = engineAudio.voice(cur, { parts: partsOf(cur) }); dvoice?.setGain(1); // 第 98 批：引擎關著（還沒按發動）就沒有聲音
   arrangeCars();
   return true;
 }
@@ -53400,6 +53982,7 @@ function borWantOff() { // 走去車門走到一半取消了（推搖桿）、�
 // 你原本那台（剛下來的）：跟 switchCar 一樣停好（大車用完整的停在原地，別台換輕量車、走過去還能上）
 function borParkMine() {
   const old = tripS, keep = old && !liftOK(cur) && tripPose[cur] ? { p: old.car.position.clone(), r: old.car.rotation.clone() } : null;
+  engOff(cur); carLamps(old?.car, false); // 第 98 批：停著的那台熄火（跟 switchCar 一樣）
   if (drv) { drv.dispose(); drv = null; }
   dvoice?.dispose(); dvoice = null;
   old?.dmg?.clearDebris();
@@ -53416,7 +53999,7 @@ async function netBorrowBoard(e) {
   const k = W.k, look = netLook(k, W.l), pcur = cur, ppose = tripPose[k] || null;
   borParkMine();
   const myS = tripS;
-  gtoast(`${W.n}的 ${borCarName(k)} 發動中⋯`, 2600);
+  gtoast(`${W.n}的 ${borCarName(k)} 準備中⋯`, 2600);
   let car = null; try { car = await loadCar(k, look); } catch (er) { console.error(er); }
   BOR.loading = null;
   if (!car || !trip || !DRIVE.on || !tripPose || !NET.P.get(W.uid) || W.cancel) {
@@ -53502,7 +54085,7 @@ function borLendInfo() { // 網站問：可以借嗎（可以＝車子的樣子�
 function borLend(uid, n) { // 借出去了：開車的收掉、車子藏起來（不能上）
   const t = borParked(); if (!t) return false;
   const k = cur;
-  if (drv) { drv.dispose(); drv = null; dvoice?.dispose(); dvoice = null; stowFull(tripS); tripS = null; tripFull = null; tripBox = null; } // 剛下來那台：開車的收掉
+  engOff(k); if (drv) { drv.dispose(); drv = null; dvoice?.dispose(); dvoice = null; stowFull(tripS); tripS = null; tripFull = null; tripBox = null; } // 剛下來那台：開車的收掉
   if (parkShadow) parkShadow.visible = false;
   tripPose[k] = { x: t.x, z: t.z, heading: t.heading };
   BOR.lent = { uid, n: String(n || '朋友').slice(0, 12), k }; LENT_K = k;
@@ -54135,7 +54718,7 @@ function paxStart(k, i) {
   if (!drv || !tripS || !seatsOf(k)[i]) return;
   PAX.want = null;
   drv.pause(); const sh = TR.scene.getObjectByName('drive-shadow'); if (sh) sh.visible = true; // 影子留著（drive.pause 會藏起來）
-  dvoice?.dispose(); dvoice = null; // 熄火
+  // 第 98 批（Nick「下車時車一樣發動」）：坐別的位子也一樣：引擎發動著就照樣發動著（關著就關著）
   tripS.cabin?.userData.setGauges(0, 0); tripS.cabin?.userData.setSteer?.(0);
   PAX.on = true; PAX.k = k; PAX.i = i;
   const ci = drv.carInfo; seatCamStart(SCAM.pref, (ci.nose + ci.tail) / 2);
@@ -54149,8 +54732,8 @@ function paxTo(j) {
     const eye = SCAM.mode === 'eye';
     seatBlendFrom(0.45); paxEnd();
     drv.resume(); drv.setCameraMode(eye ? 'eye' : 'chase');
-    dvoice?.dispose(); dvoice = engineAudio.voice(cur, { parts: partsOf(cur) });
-    drv.toast('換到駕駛座了，可以開了', 1800);
+    if (drv.engine && !dvoice) dvoice = engineAudio.voice(cur, { parts: partsOf(cur) }); dvoice?.setGain(1); // 第 98 批：引擎照舊（關著的＝按「發動」）
+    drv.toast(drv.engine ? '換到駕駛座了，可以開了' : '換到駕駛座了，按「發動」就可以開', 1800);
     return;
   }
   seatBlendFrom(0.4); PAX.i = j; SCAM.yaw = SCAM.pitch = 0;
@@ -54198,7 +54781,8 @@ function seatWalk() {
   const ok = walker.mode === 'walk' && !indoor && !doorFade && !sleep && !jailed() && !BOR.pad && !(police && police.state === 'wanted') && !RACE.on;
   if (ok) {
     const car = walker.nearCar;
-    if (seatOwnCar(car)) SEATN.own = car; else SEATN.P = seatNearFriend(walker.telemetry());
+    if (seatOwnCar(car) && !(car.object === tripS?.car && cdOK(cur))) SEATN.own = car; // 第 98 批：有車門的（你開的那台）：走到那個位子的門「開車門」→「上車」（「選位子」換成「關車門」）
+    else if (!seatOwnCar(car)) SEATN.P = seatNearFriend(walker.telemetry());
   }
   walker.setAction2(SEATN.own || SEATN.P ? SEAT_ACT : null);
 }
@@ -54840,6 +55424,7 @@ function martTrunkAct(t) { // homeWalk（走路、在外面）：車子後面（
 }
 function trunkSet(on) {
   const V = tripS && trunkVis(tripS); if (!V) return;
+  if (on) cdShut(); // 第 98 批：車門先關好（兩個都會切車身）
   V.want = on ? 1 : 0;
   if (on) { const L = trunkItems(), nm = TRUNK_TXT[V.P.kind] || '後車廂'; walker.toast(L.length ? `${nm}：${martList(L)}` : `${nm}是空的`, 1800); }
 }
@@ -54884,7 +55469,7 @@ function martStep(dt) {
 //      你開車可以讓寵物騎沙灘車跟在你後面」；mock https://claude.ai/artifact/JiamLyxU1TobxZU6T6cgko ，2026-11-16 卡片選「照這樣做」、「做好就上線」）====
 // 1 🚓 抓／不抓：「⋯」那一排一顆（每支手機自己記 localStorage carid.cops；'off'＝不抓）：police-ai setLenient → 什麼都不算犯罪、有星星的話清掉、警察不追你
 // 2 大便龍寵物店（petshop.js：大停車場西邊、以前的稻田）：走進去（黑掉換場景，跟槍店一樣）站到圓台前面「買 · 小豬 200 萬」
-//   小豬 200、粉紅 200、變色龍 300（萬；第 96 批以前 2000、2000、3000）；存檔 GAME.pets（買了哪幾隻）、GAME.pet（帶出門的那一隻）
+//   小豬 200、粉紅 200、變色龍 300（萬；第 96 批以前 2000、2000、3000）；存檔 GAME.pets（買了哪幾隻）、GAME.petsOut（帶出門的，第 97 批；以前是 GAME.pet 一隻）
 // 3 跟著你：走路的時候踩著你走過的路（每 0.25 公尺一個點）走在你後面 1.3 公尺（跑步 1.8）；你跳牠也跳；進房子、坐捷運（walker.shift 一起搬）、回家都跟著；
 //   跳太遠（換場景、傳送、電梯、樓梯換層）＝直接站到你腳邊
 // 4 幫你打：你揍到人、開槍打到人（警察也算），牠衝過去撲倒對方；「揍」下面「🐾 上」：撲你前面最近的人或警察。小孩、路上的小動物永遠不撲；
@@ -54892,6 +55477,8 @@ function martStep(dt) {
 // 5 開車：牠戴安全帽騎一台沙灘車（Z2 的輕量車，顏色照那一隻）踩著你的車開過的路跟在後面（6 公尺＋速度 × 0.35）；前面有人就停；被甩掉 220 公尺＝從後面 70 公尺追上來；
 //   你下車：牠停好跳下來跑到你旁邊；你上車：牠坐回沙灘車
 // 6 圓塔一樓大廳：沒帶出門的寵物在地毯、獎盃櫃前面走來走去（車庫頁也看得到全部的）；走過去「🐾 帶小豬出門」換一隻
+// 7 第 97 批（Nick 2026-11-17「寵物可以多隻同時出門」）：買了的都可以一起出門（排隊跟著你、一隻一台沙灘車、「🐾上」每一隻撲一個）；
+//   大廳：沒帶的旁邊「🐾 帶X出門」＝多一隻；站在牠們玩的地毯、獎盃櫃前面「🐾 讓X在家玩」＝排最後那一隻留下來；買新的＝一起出門
 // 接在 mart.src.js 後面（同一個 module）；town.src.js：atDoor 的 'petshop'、driveStep 的 psStep／petStep、homeWalk 的 petLobbyAct、doPunch／槍的 onCrime 叫 petHit／petCrime、walkBtns 多 🐾 上
 const PET_NAME = { pig: '小豬', pinky: '粉紅', cham: '變色龍' };
 const PET_PRICE = { pig: 200, pinky: 200, cham: 300 }; // 跟 petshop.js PET_KINDS 一樣
@@ -54941,15 +55528,29 @@ function trShift(T, dx, dz, dth, px, pz) { // 腳下的地板動了（捷運）�
 const petAng = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a + Math.PI : a - Math.PI; };
 const petTurn = (a, b, r) => { const d = petAng(b - a); return a + (Math.abs(d) <= r ? d : Math.sign(d) * r); };
 
-// ---- 寵物的狀態 ----
-const PET = {
-  k: '', C: null, tag: null, scene: null, mode: 'hide', x: 0, y: 0, z: 0, th: 0, v: 0, s: 0, jy: 0, vy: 0, hop: -1, lj: 0, angry: 0, ready: false,
-  T: petTrail(200, 0.25), lpx: 0, lpz: 0, lgy: 0, atk: null, helm: {}, helmMat: null, onAtv: false, sig: '', btn: false, fb: 0,
-  A: { k: '', car: null, data: null, loading: false, x: 0, y: 0, z: 0, th: 0, v: 0, s: 0, vc: 0, pitch: 0, placed: false, pend: true, free: false, T: petTrail(640, 0.6), lcx: 0, lcy: 0, lcz: 0, chk: 0, look: null },
-};
+// ---- 寵物的狀態（第 97 批：好幾隻一起出門＝PETS 一隻一個；GAME.petsOut＝帶出門的、照順序排隊）----
+// 排隊：第一隻走在你後面 1.3 公尺（跑步 1.8），後面的一隻接一隻（前一隻的屁股＋後一隻的頭＋0.3 公尺）；每一隻自己記一條你走過的路
+// 開車：每一隻騎自己的沙灘車，一台接一台跟在車子後面（前一台太近就停）
+const PET_EXT = { pig: [0.26, 0.18], pinky: [0.22, 0.18], cham: [0.84, 1.1] }; // 身體從原點往前、往後多長（animals.js 的大小；變色龍的尾巴捲在後面）
+const ATV_LEN = 2.1; // 沙灘車多長（沒縮小）
+const PETG = { helm: {}, helmMat: null, btn: false, atvData: null, atvLoading: false }; // 大家共用：安全帽（每一種一頂）、沙灘車的資料
+const PETS = []; // 帶出門的（跟 GAME.petsOut 同樣的順序）
+function petNew(k) {
+  return { k, C: null, tag: null, scene: null, mode: 'hide', x: 0, y: 0, z: 0, th: 0, v: 0, s: 0, jy: 0, vy: 0, hop: -1, lj: 0, angry: 0, i: 0, extra: 0,
+    T: petTrail(200, 0.25), lpx: 0, lpz: 0, lgy: 0, atk: null, onAtv: false,
+    A: { car: null, look: null, x: 0, y: 0, z: 0, th: 0, v: 0, s: 0, vc: 0, pitch: 0, placed: false, pend: true, free: false, T: petTrail(640, 0.6), lcx: 0, lcy: 0, lcz: 0, chk: 0, extra: 0 } };
+}
+const PET0 = petNew(''); // 沒有寵物的時候給測試看的空的
 const PET_UP = { speed: 0, state: 'idle' };
 function petName(k) { return PET_NAME[k] || '寵物'; }
-function petWithMe() { return !!(GAME.pet && GAME.pets?.includes(GAME.pet)); }
+const PO = { src: null, pets: null, n: -1, out: [], lobby: [] }, PO_NONE = [];
+function petsOut() { // 帶出門的（買了的、不重複）；GAME.petsOut／GAME.pets 換了才重算（每一格不 new 陣列）
+  const o = GAME.petsOut || PO_NONE, p = GAME.pets || PO_NONE;
+  if (PO.src !== o || PO.pets !== p || PO.n !== p.length) { PO.src = o; PO.pets = p; PO.n = p.length; PO.out = o.filter((k, i) => p.includes(k) && o.indexOf(k) === i); PO.lobby = p.filter((k) => !PO.out.includes(k)); }
+  return PO.out;
+}
+function petWithMe() { return petsOut().length > 0; }
+const petOf = (k) => PETS.find((P) => P.k === k) || null;
 
 // 名牌（頭上「🐾 小豬」：路上也有一樣的小動物，看得出哪一隻是你的）
 function petTag(k) {
@@ -54962,9 +55563,9 @@ function petTag(k) {
   sp.scale.set(0.8, 0.2, 1); sp.name = 'pet-tag'; sp.renderOrder = 3;
   return sp;
 }
-// 安全帽：一個半球（白色、中間一條那一隻的顏色、前面下緣黑色的帽簷），掛在頭的骨頭上；每一種做一次
+// 安全帽：一個半球（那一隻的顏色、中間一條白的、下緣一圈深色），掛在頭的骨頭上；每一種做一次（每一種最多一隻）
 function petHelmet(k) {
-  if (PET.helm[k]) return PET.helm[k];
+  if (PETG.helm[k]) return PETG.helm[k];
   const H = PET_HELM[k], geo = new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
   const P = geo.attributes.position, cols = new Float32Array(P.count * 3), shell = new THREE.Color(PET_HELM_COL[k] || '#ff7a1a'), white = new THREE.Color('#f6f6f2'), dark = new THREE.Color('#25282e');
   for (let i = 0; i < P.count; i++) {
@@ -54972,64 +55573,82 @@ function petHelmet(k) {
     cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  if (!PET.helmMat) PET.helmMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, side: THREE.DoubleSide });
-  const m = new THREE.Mesh(geo, PET.helmMat); m.name = 'pet-helmet';
+  if (!PETG.helmMat) PETG.helmMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(geo, PETG.helmMat); m.name = 'pet-helmet';
   m.position.set(H.c[0], H.c[1], H.c[2]); m.scale.set(H.r[0], H.r[1], H.r[2]); m.rotation.z = H.tilt;
-  return (PET.helm[k] = m);
+  return (PETG.helm[k] = m);
 }
-// 這一隻（換了就重做）
-function petMake(k) {
-  if (PET.C && PET.k === k) return PET.C;
-  petDrop();
-  let C = null; try { C = buildAnimal({ animal: k }); } catch (e) { console.error(e); return null; }
-  C.group.name = 'pet-' + k;
-  PET.tag = petTag(k); PET.tag.position.set(k === 'cham' ? 0.3 : 0, (C.height || 0.8) + 0.32, 0); C.group.add(PET.tag);
-  PET.C = C; PET.k = k; PET.ready = false; PET.mode = 'hide';
-  atvEnsure(k); // 沙灘車先載（上車的時候才不會等）
+// 做一隻（第一次帶出門）
+function petMake(P) {
+  if (P.C) return P.C;
+  let C = null; try { C = buildAnimal({ animal: P.k }); } catch (e) { console.error(e); return null; }
+  C.group.name = 'pet-' + P.k;
+  P.tag = petTag(P.k); P.tag.position.set(P.k === 'cham' ? 0.3 : 0, (C.height || 0.8) + 0.32, 0); C.group.add(P.tag);
+  P.C = C; P.mode = 'hide';
+  atvEnsure(P); // 沙灘車先載（上車的時候才不會等）
   return C;
 }
-function petDrop() {
-  if (!PET.C) return;
-  const hm = PET.helm[PET.k]; if (hm) hm.removeFromParent();
-  if (PET.tag) { PET.tag.material.map?.dispose(); PET.tag.material.dispose(); PET.tag = null; }
-  PET.C.dispose(); PET.C = null; PET.k = ''; PET.onAtv = false; PET.atk = null;
+function petDrop(P) {
+  const hm = PETG.helm[P.k]; if (hm) hm.removeFromParent(); // 每一種只有一隻：安全帽就是牠的
+  if (P.tag) { P.tag.material.map?.dispose(); P.tag.material.dispose(); P.tag = null; }
+  if (P.C) P.C.dispose(); P.C = null; P.onAtv = false; P.atk = null;
+  if (P.A.car) { P.A.car.removeFromParent(); P.A.look?.dispose?.(); P.A.car = null; P.A.look = null; }
 }
 const petRoot = (o) => { while (o && o.parent) o = o.parent; return o; };
+// 排隊：第 i 隻比第一隻多離你幾公尺（走路）；沙灘車多幾公尺（不算速度那一段）
+function petLine() {
+  let e = 0, a = 0;
+  PETS.forEach((P, i) => {
+    if (i) { const Q = PETS[i - 1]; e += (PET_EXT[Q.k]?.[1] ?? 0.2) + (PET_EXT[P.k]?.[0] ?? 0.25) + 0.3; a += (ATV_LEN * (atvS(Q.k) + atvS(P.k))) / 2 + 1.4; }
+    P.i = i; P.extra = e; P.A.extra = a;
+  });
+}
+// GAME.petsOut 變了：PETS 跟著（多的做、少的收；照順序排）
+function petSync() {
+  const want = petsOut();
+  if (PETS.length === want.length && PETS.every((P, i) => P.k === want[i])) return false;
+  for (let i = PETS.length - 1; i >= 0; i--) if (!want.includes(PETS[i].k)) { petDrop(PETS[i]); PETS.splice(i, 1); }
+  for (const k of want) if (!petOf(k)) PETS.push(petNew(k));
+  PETS.sort((a, b) => want.indexOf(a.k) - want.indexOf(b.k));
+  petLine();
+  return true;
+}
 
-// ---- 沙灘車（Z2 的輕量車，顏色照那一隻；載一次留著）----
-function atvEnsure(k) {
-  const A = PET.A;
-  if (A.car && A.k === k) return true;
+// ---- 沙灘車（Z2 的輕量車，顏色照那一隻；每一隻一台，資料載一次大家用）----
+function atvEnsure(P) {
+  const A = P.A;
+  if (A.car) return true;
   if (!LOD_CARS.z2) return false;
-  if (A.data) {
-    if (A.car) { A.car.removeFromParent(); A.look?.dispose?.(); }
-    try { const L = buildLodCar('z2', A.data, { ...DEFAULT_LOOK.z2, paint: PET_PAINT[k] || DEFAULT_LOOK.z2.paint }); A.look = L; A.car = L.car; A.car.name = 'pet-atv'; A.car.visible = false; A.car.scale.setScalar(atvS(k)); A.k = k; } catch (e) { console.error(e); A.car = null; return false; }
+  if (PETG.atvData) {
+    try { const L = buildLodCar('z2', PETG.atvData, { ...DEFAULT_LOOK.z2, paint: PET_PAINT[P.k] || DEFAULT_LOOK.z2.paint }); A.look = L; A.car = L.car; A.car.name = 'pet-atv-' + P.k; A.car.visible = false; A.car.scale.setScalar(atvS(P.k)); } catch (e) { console.error(e); A.car = null; return false; }
     return true;
   }
-  if (!A.loading) { A.loading = true; LOD_CARS.z2.load().then((d) => { A.data = d; A.loading = false; }).catch((e) => { console.error(e); A.loading = false; }); }
+  if (!PETG.atvLoading) { PETG.atvLoading = true; LOD_CARS.z2.load().then((d) => { PETG.atvData = d; PETG.atvLoading = false; }).catch((e) => { console.error(e); PETG.atvLoading = false; }); }
   return false;
 }
 
 // ---- 出門、回家 ----
 function petTripStart() { // enterDrive 做好以後：沒有寵物就什麼都不做；沙灘車先載
   police?.setLenient(copsOff); copSync();
-  PET.mode = 'hide'; PET.atk = null; PET.A.placed = false; PET.A.pend = true;
-  if (petWithMe()) { petMake(GAME.pet); atvEnsure(GAME.pet); }
+  petSync();
+  for (const P of PETS) { P.mode = 'hide'; P.atk = null; P.A.placed = false; P.A.pend = true; petMake(P); }
   petBtns();
 }
-function petHide() {
-  if (PET.C) PET.C.group.visible = false;
-  if (PET.A.car) PET.A.car.visible = false;
-  PET.mode = 'hide'; PET.atk = null;
+function petHide(P) {
+  if (P.C) P.C.group.visible = false;
+  if (P.A.car) P.A.car.visible = false;
+  P.mode = 'hide'; P.atk = null;
 }
 function petTripEnd() { // leaveDrive、比賽：收起來（下次出門重新放）
-  petHide();
-  if (PET.C) PET.C.group.removeFromParent();
-  if (PET.A.car) PET.A.car.removeFromParent();
-  PET.A.placed = false; PET.A.pend = true;
+  for (const P of PETS) {
+    petHide(P);
+    if (P.C) P.C.group.removeFromParent();
+    if (P.A.car) P.A.car.removeFromParent();
+    P.A.placed = false; P.A.pend = true;
+  }
   for (const L of LOBBY) L.C.group.visible = false;
 }
-// 寵物現在在做什麼：hide（不在外面、比賽、被抓、坐電梯）／car（你在車上：牠騎沙灘車）／walk（你在走路：跟著）
+// 寵物現在在做什麼：hide（不在外面、比賽、被抓、坐電梯）／car（你在車上：騎沙灘車）／walk（你在走路：跟著）
 function petModeNow() {
   if (!trip || !DRIVE.on || !walker || !petWithMe() || polRace.on || jailed() || (typeof RACE !== 'undefined' && RACE.on)) return 'hide';
   if (EL.ride) return 'hide'; // 坐電梯：到了再出現（你腳邊／沙灘車從後面追上來）
@@ -55042,54 +55661,58 @@ function petCarObj() { if (HOP.on) return (HOP.car || HOP.lodS)?.car || null; re
 // 每一格（driveStep：seatsStep、martStep 後面）
 function petStep(dt) {
   lobbyStep(dt);
-  if (!PET.C) { if (petWithMe() && trip && DRIVE.on) petMake(GAME.pet); else return; }
-  if (PET.k !== GAME.pet && petWithMe()) petMake(GAME.pet);
+  if (!trip || !DRIVE.on) return;
+  if (petSync()) petBtns();
+  if (!PETS.length) return;
   const m = petModeNow();
-  if (m === 'hide') { if (PET.mode !== 'hide') petHide(); return; }
-  if (m === 'car') {
-    if (!atvEnsure(PET.k)) { PET.C.group.visible = false; PET.mode = 'wait'; return; } // 沙灘車還在載
-    if (PET.mode !== 'car') petMount();
-    petCarStep(dt);
-  } else {
-    if (PET.mode !== 'walk') petDismount(PET.mode);
-    petWalkStep(dt);
+  for (const P of PETS) {
+    if (!P.C && !petMake(P)) continue;
+    if (m === 'hide') { if (P.mode !== 'hide') petHide(P); continue; }
+    if (m === 'car') {
+      if (!atvEnsure(P)) { P.C.group.visible = false; P.mode = 'wait'; continue; } // 沙灘車還在載
+      if (P.mode !== 'car') petMount(P);
+      petCarStep(P, dt);
+    } else {
+      if (P.mode !== 'walk') petDismount(P, P.mode);
+      petWalkStep(P, dt);
+    }
   }
 }
 // 走路：踩著你走過的路跟在後面
-function petReset(px, gy, pz, th) { // 站到你腳邊（後面 0.35 公尺），路從這裡重新記
-  const P = PET; P.x = px - Math.cos(th) * 0.35; P.z = pz + Math.sin(th) * 0.35; P.y = gy; P.th = th; P.v = 0; P.jy = 0; P.vy = 0; P.atk = null;
+function petReset(P, px, gy, pz, th) { // 站到你腳邊（後面 0.35 公尺；排在後面的再往後），路從這裡重新記
+  const b = 0.35 + P.extra; P.x = px - Math.cos(th) * b; P.z = pz + Math.sin(th) * b; P.y = gy; P.th = th; P.v = 0; P.jy = 0; P.vy = 0; P.atk = null;
   trReset(P.T, P.x, gy, P.z); P.s = 0; trPush(P.T, px, gy, pz);
 }
-function petDismount(was) {
-  const P = PET, A = P.A, ch = walker.character.group, sc = petRoot(ch);
-  const hm = P.helm[P.k]; if (hm) hm.removeFromParent();
+function petDismount(P, was) {
+  const A = P.A, ch = walker.character.group, sc = petRoot(ch);
+  const hm = PETG.helm[P.k]; if (hm) hm.removeFromParent();
   P.C.group.scale.setScalar(1);
   P.onAtv = false; P.mode = 'walk'; P.atk = null; P.angry = 0;
   sc.add(P.C.group); P.scene = sc; P.C.group.visible = true;
   const t = walker.telemetry(), gy = ch.position.y - (t.jy || 0);
   P.lpx = ch.position.x; P.lpz = ch.position.z; P.lgy = gy; P.lj = t.jumps || 0;
-  if (was === 'car' && A.car && A.car.visible && Math.hypot(A.x - ch.position.x, A.z - ch.position.z) < 15) { // 從沙灘車上跳下來（停好的沙灘車留著）
+  if (was === 'car' && A.car && A.car.visible && Math.hypot(A.x - ch.position.x, A.z - ch.position.z) < 15 + A.extra) { // 從沙灘車上跳下來（停好的沙灘車留著）
     const s = PET_RIDE[P.k], c = Math.cos(A.th), n = Math.sin(A.th);
     P.x = A.x + c * s[0] * atvS(P.k) + 0.55 * n; P.z = A.z - n * s[0] * atvS(P.k) + 0.55 * c; P.y = A.y; P.th = A.th; P.jy = s[1] * atvS(P.k); P.vy = 1.6; P.v = 0;
     trReset(P.T, P.x, A.y, P.z); P.s = 0; trPush(P.T, ch.position.x, gy, ch.position.z);
-  } else petReset(ch.position.x, gy, ch.position.z, t.heading);
+  } else petReset(P, ch.position.x, gy, ch.position.z, t.heading);
   A.v = 0;
 }
-function petWalkStep(dt) {
-  const P = PET, C = P.C, T = P.T, ch = walker.character.group, sc = petRoot(ch), t = walker.telemetry();
+function petWalkStep(P, dt) {
+  const C = P.C, T = P.T, ch = walker.character.group, sc = petRoot(ch), t = walker.telemetry();
   const px = ch.position.x, pz = ch.position.z, gy = ch.position.y - (t.jy || 0);
-  if (sc !== P.scene) { sc.add(C.group); P.scene = sc; petReset(px, gy, pz, t.heading); }
-  else if (Math.hypot(px - P.lpx, pz - P.lpz) > 4 || Math.abs(gy - P.lgy) > 1.5 || Math.hypot(px - P.x, pz - P.z) > 10) petReset(px, gy, pz, t.heading); // 傳送、樓梯換層、被甩太遠
+  if (sc !== P.scene) { sc.add(C.group); P.scene = sc; petReset(P, px, gy, pz, t.heading); }
+  else if (Math.hypot(px - P.lpx, pz - P.lpz) > 4 || Math.abs(gy - P.lgy) > 1.5 || Math.hypot(px - P.x, pz - P.z) > 10 + P.extra) petReset(P, px, gy, pz, t.heading); // 傳送、樓梯換層、被甩太遠
   else if (Math.abs(gy - P.lgy) > 0.002 && Math.hypot(px - P.lpx, pz - P.lpz) < 0.004 && !(t.jy > 0)) { for (let k = 0; k < T.n; k++) T.Y[trI(T, k)] += gy - P.lgy; } // 站著不動、地板在動（電扶梯、升降）：路一起升降
   P.lpx = px; P.lpz = pz; P.lgy = gy;
   C.group.visible = true;
   trPush(T, px, gy, pz);
-  if ((t.jumps || 0) > P.lj) { P.lj = t.jumps; if (P.hop < 0 && P.jy <= 0) P.hop = 0.12; } // 你跳牠也跳（晚一點點）
+  if ((t.jumps || 0) > P.lj) { P.lj = t.jumps; if (P.hop < 0 && P.jy <= 0) P.hop = 0.12 + P.i * 0.1; } // 你跳牠也跳（晚一點點；排在後面的再晚一點）
   if (P.hop >= 0) { P.hop -= dt; if (P.hop < 0) { P.hop = -1; if (P.jy <= 0) P.vy = 3.2; } }
   let state = 'idle', spd = 0;
-  if (P.atk) { const r = petAtkStep(dt, px, gy, pz); state = r; spd = P.v; }
+  if (P.atk) { const r = petAtkStep(P, dt, px, gy, pz); state = r; spd = P.v; }
   else {
-    const gap = t.running ? 1.8 : 1.3, d = Math.hypot(px - P.x, pz - P.z);
+    const gap = (t.running ? 1.8 : 1.3) + P.extra * (t.running ? 1.15 : 1), d = Math.hypot(px - P.x, pz - P.z);
     if (d < gap * 0.9 && T.ls - P.s > gap * 2.2) { trReset(T, P.x, P.y, P.z); P.s = 0; trPush(T, px, gy, pz); } // 你繞回來了：不用走完那一圈
     const rem = T.ls - P.s - gap;
     const want = d > gap * 0.92 && rem > 0 ? Math.min(6.2, rem * 2.4 + Math.min(t.speed || 0, 4.6) * 0.6) : 0;
@@ -55107,54 +55730,64 @@ function petWalkStep(dt) {
   PET_UP.speed = spd; PET_UP.state = state; C.update(dt, PET_UP);
 }
 
-// ---- 幫你打 ----
+// ---- 幫你打（每一隻都會去）----
 const petPedOK = (p) => p && p.active && !p.gone && p.age !== 'kid' && !p.animal && p.mode !== 'sit' && p.mode !== 'enter' && p.mode !== 'dive'; // 小孩、路上的小動物永遠不撲
 const petPedDown = (p) => p.down || p.mode === 'fall' || p.mode === 'lie' || p.mode === 'getup';
 const petOutside = () => !indoor && !APTU.on && !LDR.on && !MRTS.lvl;
-function petCanFight() { return PET.mode === 'walk' && PET.C && !PET.atk && walker?.mode === 'walk' && petOutside() && !sleep && !doorFade; }
-function petAttack(o, cop) {
-  if (!petCanFight() || !o) return false;
-  if (Math.hypot(o.x - PET.x, o.z - PET.z) > 18) return false;
-  PET.atk = { o, cop: !!cop, t: 0, hit: false, end: 0 };
+function petCanFight(P) { return P.mode === 'walk' && P.C && !P.atk && walker?.mode === 'walk' && petOutside() && !sleep && !doorFade; }
+function petAttack(P, o, cop) {
+  if (!petCanFight(P) || !o) return false;
+  if (Math.hypot(o.x - P.x, o.z - P.z) > 18 + P.extra) return false;
+  P.atk = { o, cop: !!cop, t: 0, hit: false, end: 0 };
   return true;
 }
-function petHit(o) { // doPunch 揍到的（警察有 st、人有 age）
+function petHit(o) { // doPunch 揍到的（警察有 st、人有 age）：大家一起撲
   if (!o) return;
-  if (o.st !== undefined && o.age === undefined) petAttack(o, true);
-  else if (petPedOK(o)) petAttack(o, false);
+  const cop = o.st !== undefined && o.age === undefined;
+  if (!cop && !petPedOK(o)) return;
+  for (const P of PETS) petAttack(P, o, cop);
 }
-function petNear(x, z, r, cops, peds, standing, fx, fz) { // 最近的（前面的算近一點：後面的距離 × 2.2）
+function petNear(x, z, r, cops, peds, standing, fx, fz, skip) { // 最近的（前面的算近一點：後面的距離 × 2.2）；skip＝已經有寵物去撲的
   let best = null, bd = Infinity, cop = false;
   if (cops && police) for (const f of police.offs || []) {
-    if (!police.copUp(f)) continue;
+    if (!police.copUp(f) || skip?.includes(f)) continue;
     const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d > r) continue;
     const sc = fx == null || dx * fx + dz * fz >= 0 ? d : d * 2.2; if (sc < bd) { bd = sc; best = f; cop = true; }
   }
   if (peds && NPC) for (const p of NPC.peds.people) {
-    if (!petPedOK(p) || (standing && petPedDown(p))) continue;
+    if (!petPedOK(p) || (standing && petPedDown(p)) || skip?.includes(p)) continue;
     const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > r) continue;
     const sc = fx == null || dx * fx + dz * fz >= 0 ? d : d * 2.2; if (sc < bd) { bd = sc; best = p; cop = false; }
   }
   return best ? { o: best, cop } : null;
 }
 function petCrime(kind, info) { // 槍：打到人／警察＝撲打到的那一個；附近有警察開槍＝撲最近的警察
-  if (!petCanFight() || !info) return;
+  if (!info || !PETS.some(petCanFight)) return;
   const r = kind === 'gunfire' ? petNear(walker.character.group.position.x, walker.character.group.position.z, 30, true, false, true) : kind === 'shoot' || kind === 'shootCop' ? petNear(info.x, info.z, 4, true, true, false) : null;
-  if (r) petAttack(r.o, r.cop);
+  if (r) for (const P of PETS) petAttack(P, r.o, r.cop);
 }
-function petGo() { // 「🐾 上」
-  if (!PET.C || PET.mode !== 'walk') return;
-  if (!petOutside()) { walker.toast(`${petName(PET.k)}：這裡沒有人可以撲`, 1400); return; }
-  if (PET.atk) return;
-  const t = walker.telemetry(), r = petNear(t.x, t.z, 14, true, true, true, Math.cos(t.heading), -Math.sin(t.heading));
-  if (!r) { walker.toast('附近沒有人可以撲', 1400); return; }
-  if (!petAttack(r.o, r.cop)) walker.toast(`${petName(PET.k)}跟不上了`, 1400);
+function petGo() { // 「🐾 上」：每一隻撲一個（附近的人不夠就一起撲同一個）
+  const ready = PETS.filter((P) => P.C && P.mode === 'walk');
+  if (!ready.length) return;
+  if (!petOutside()) { walker.toast(`${ready.map((P) => petName(P.k)).join('、')}：這裡沒有人可以撲`, 1400); return; }
+  const go = ready.filter((P) => !P.atk);
+  if (!go.length) return;
+  const t = walker.telemetry(), fx = Math.cos(t.heading), fz = -Math.sin(t.heading), taken = [];
+  let first = null, n = 0;
+  for (const P of go) {
+    const r = petNear(t.x, t.z, 14, true, true, true, fx, fz, taken) || first;
+    if (!r) break;
+    if (!first) first = r;
+    if (petAttack(P, r.o, r.cop)) { n++; taken.push(r.o); }
+  }
+  if (!first) walker.toast('附近沒有人可以撲', 1400);
+  else if (!n) walker.toast(`${petName(go[0].k)}跟不上了`, 1400);
 }
-function petAtkStep(dt, px, gy, pz) {
-  const P = PET, g = P.atk, o = g.o; g.t += dt;
+function petAtkStep(P, dt, px, gy, pz) {
+  const g = P.atk, o = g.o; g.t += dt;
   const alive = g.cop ? o.on : o.active && !o.gone;
-  if (g.hit) { if ((g.end -= dt) <= 0 || !alive) petAtkEnd(px, gy, pz); return 'wave'; }
-  if (!alive || g.t > 6 || !petOutside()) { petAtkEnd(px, gy, pz); return 'idle'; }
+  if (g.hit) { if ((g.end -= dt) <= 0 || !alive) petAtkEnd(P, px, gy, pz); return 'wave'; }
+  if (!alive || g.t > 6 || !petOutside()) { petAtkEnd(P, px, gy, pz); return 'idle'; }
   const dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz);
   if (d < 0.85) { // 撲上去
     g.hit = true; g.end = 1.3; P.vy = 3.0; P.v = 0; P.angry = 1.3;
@@ -55168,11 +55801,11 @@ function petAtkStep(dt, px, gy, pz) {
   P.th = petTurn(P.th, Math.atan2(-dz, dx), 12 * dt);
   return 'run';
 }
-function petAtkEnd(px, gy, pz) { const P = PET; P.atk = null; trReset(P.T, P.x, P.y, P.z); P.s = 0; trPush(P.T, px, gy, pz); }
+function petAtkEnd(P, px, gy, pz) { P.atk = null; trReset(P.T, P.x, P.y, P.z); P.s = 0; trPush(P.T, px, gy, pz); }
 
-// ---- 開車：騎沙灘車跟著 ----
-function petMount() {
-  const P = PET, A = P.A, C = P.C, car = petCarObj();
+// ---- 開車：每一隻騎自己的沙灘車，一台接一台跟著 ----
+function petMount(P) {
+  const A = P.A, C = P.C, car = petCarObj();
   P.atk = null; P.angry = 0; P.mode = 'car'; P.onAtv = true;
   const sc = car ? petRoot(car) : TR.scene;
   if (A.car.parent !== sc) sc.add(A.car);
@@ -55187,8 +55820,8 @@ function petMount() {
   A.car.visible = A.placed;
 }
 const ATV_MAXV = 31, ATV_PUSH = 3.4;
-function petCarStep(dt) {
-  const P = PET, A = P.A, T = A.T, car = petCarObj();
+function petCarStep(P, dt) {
+  const A = P.A, T = A.T, car = petCarObj();
   if (!car) { A.car.visible = false; return; }
   const cx = car.position.x, cy = car.position.y, cz = car.position.z;
   if (Math.hypot(cx - A.lcx, cz - A.lcz) > 25 || Math.abs(cy - A.lcy) > 1.5) { trReset(T, cx, cy, cz); A.pend = true; A.placed = false; } // 車子傳送（去這裡、回家、電梯）：沙灘車等一下從後面追上來
@@ -55196,20 +55829,22 @@ function petCarStep(dt) {
   A.lcx = cx; A.lcy = cy; A.lcz = cz;
   const sc = petRoot(car); if (A.car.parent !== sc) sc.add(A.car);
   trPush(T, cx, cy, cz);
-  const gap = 6 + 0.35 * A.vc, sT = T.ls - gap;
+  const gap = 6 + 0.35 * A.vc + A.extra + P.i * 0.22 * A.vc, sT = T.ls - gap; // 排在後面的：前面那幾台的長度＋間隔（越快離越遠）
   if (A.pend) { // 還沒出現：車子開了 gap＋1 公尺，沙灘車在後面那一點出現
     A.car.visible = false;
     if (T.ls - trS0(T) < gap + 1) return;
     A.pend = false; A.free = false; A.placed = true; A.s = sT; A.v = A.vc; trAt(T, A.s, PT); A.x = PT.x; A.y = PT.y; A.z = PT.z; A.th = Math.atan2(-PT.hz, PT.hx);
   }
-  if (T.ls - A.s > 220 && !A.free) { A.s = T.ls - 70; A.v = Math.min(A.vc, ATV_MAXV); } // 甩掉了：從後面 70 公尺追上來
-  // 前面有人（警察也算）：停
+  if (T.ls - A.s > 220 + A.extra && !A.free) { A.s = T.ls - 70 - A.extra; A.v = Math.min(A.vc, ATV_MAXV); } // 甩掉了：從後面 70 公尺追上來
+  // 前面有人（警察也算）、前面那一台沙灘車太近：停
   let block = false;
+  const fx = Math.cos(A.th), fz = -Math.sin(A.th);
   if (A.v > 0.5) {
-    const fx = Math.cos(A.th), fz = -Math.sin(A.th);
     if (NPC) for (const p of NPC.peds.people) { if (!p.active || p.gone) continue; const dx = p.x - A.x, dz = p.z - A.z, f = dx * fx + dz * fz; if (f < 0.6 || f > 3.4) continue; if (Math.abs(dx * fz - dz * fx) < 1.2) { block = true; if (!p.dive) NPC.peds.scare(A.x, A.z, 4); break; } }
     if (!block && police?.nearCop(A.x + fx * 2, A.z + fz * 2, 1.6)) block = true;
   }
+  const Q = P.i ? PETS[P.i - 1].A : null, qGap = Q && Q.placed && Q.car?.visible ? (ATV_LEN * (atvS(PETS[P.i - 1].k) + atvS(P.k))) / 2 + 0.6 : 0;
+  if (qGap) { const dx = Q.x - A.x, dz = Q.z - A.z; if (dx * fx + dz * fz > 0 && Math.hypot(dx, dz) < qGap + 0.4 * A.v) block = true; }
   let want;
   if (A.free) { trAt(T, Math.max(trS0(T), sT), PT2); const dx = PT2.x - A.x, dz = PT2.z - A.z, d = Math.hypot(dx, dz); want = d < 0.4 ? 0 : Math.min(ATV_MAXV, d * 1.6 + A.vc * 0.5); }
   else want = Math.max(0, Math.min(ATV_MAXV, A.vc + (sT - A.s) * 1.5));
@@ -55234,16 +55869,17 @@ function petCarStep(dt) {
   }
   const dcx = A.x - cx, dcz = A.z - cz, dc = Math.hypot(dcx, dcz); // 車子倒過來：讓開
   if (dc < ATV_PUSH && dc > 1e-3) { A.x = cx + (dcx / dc) * ATV_PUSH; A.z = cz + (dcz / dc) * ATV_PUSH; A.v = 0; A.free = true; }
+  if (qGap) { const dx = A.x - Q.x, dz = A.z - Q.z, d = Math.hypot(dx, dz), m = qGap * 0.8; if (d < m && d > 1e-3) { A.x = Q.x + (dx / d) * m; A.z = Q.z + (dz / d) * m; A.v = Math.min(A.v, Q.v); } } // 兩台不疊在一起
   A.car.visible = true; A.car.position.set(A.x, A.y, A.z); A.car.rotation.set(0, A.th, A.pitch);
   PET_UP.speed = 0; PET_UP.state = 'sit'; P.C.update(dt, PET_UP);
 }
 
 // ---- 走路右下角的「🐾 上」（「揍」下面；拿槍、被關的時候整排收起來）----
 const PET_B = { id: 'pet', label: '🐾上', cls: 'pet', key: 'KeyP', onClick: () => petGo() };
-function petBtns() { // 帶的寵物換了：右下角那一排重做
+function petBtns() { // 有沒有帶寵物變了：右下角那一排重做
   const on = petWithMe();
-  if (on === PET.btn || !walker) return;
-  PET.btn = on;
+  if (on === PETG.btn || !walker) return;
+  PETG.btn = on;
   walker.setButtons(walkBtns(!(jailed() || gunner?.arms.cur)));
 }
 
@@ -55269,7 +55905,7 @@ function psAct(i) {
   const K = PET_KINDS[i]; if (!K) return null;
   const has = GAME.pets.includes(K.k), key = K.k + (has ? ':has' : '');
   return PS_ACT[key] || (PS_ACT[key] = has
-    ? { label: `已經有${K.name}了`, icon: 'hand', onClick: () => walker.toast(GAME.pet === K.k ? `${K.name}跟著你` : `${K.name}在圓塔一樓大廳玩（走過去「🐾 帶${K.name}出門」）`, 2200) }
+    ? { label: `已經有${K.name}了`, icon: 'hand', onClick: () => walker.toast(petsOut().includes(K.k) ? `${K.name}跟著你` : `${K.name}在圓塔一樓大廳玩（走過去「🐾 帶${K.name}出門」）`, 2200) }
     : { label: `買 · ${K.name} ${K.price} 萬`, icon: 'hand', onClick: () => petBuy(K.k) });
 }
 function psStep(dt) {
@@ -55283,10 +55919,10 @@ function petBuy(k) {
   const price = PET_PRICE[k];
   if (GAME.money < price) { walker.toast(`錢不夠：${petName(k)}要 ${price} 萬`, 2000); return; }
   GAME.money -= price; GAME.pets.push(k);
-  const had = GAME.pet; GAME.pet = k;
+  const had = petsOut().length; GAME.petsOut = [...petsOut(), k]; // 第 97 批：買了就一起出門（以前換掉原本那一隻）
   save(true); renderWallet();
-  PET.sig = ''; petBtns();
-  walker.toast(had ? `買了${petName(k)}！牠跟著你，${petName(had)}回家在圓塔大廳等你` : `買了${petName(k)}！牠會一直跟著你`, 2600);
+  petSync(); petBtns();
+  walker.toast(had ? `買了${petName(k)}！牠也跟著你（${GAME.petsOut.length} 隻一起）` : `買了${petName(k)}！牠會一直跟著你`, 2600);
 }
 
 // ---- 圓塔一樓大廳的寵物（沒帶出門的；車庫頁是全部）：地毯、獎盃櫃前面走來走去（塔的本地座標：門在 +x、電梯圓台在中間）----
@@ -55297,20 +55933,23 @@ function lobbyPick(L) {
   L.tx = R.x0 + Math.random() * (R.x1 - R.x0); L.tz = R.z0 + Math.random() * (R.z1 - R.z0);
   L.via = ri !== L.ri; L.ri = ri; L.wait = 0;
 }
-function lobbyMake(list, k, parent, i) {
+function lobbyMake(list, k, parent, i, at) {
   let C = null; try { C = buildAnimal({ animal: k }); } catch (e) { console.error(e); return; }
   C.group.name = 'lobby-pet-' + k;
-  const ri = i % 2, R = LOBBY_R[ri], L = { k, C, ri, x: (R.x0 + R.x1) / 2 + (i - 1) * 1.4, z: (R.z0 + R.z1) / 2, th: Math.random() * 6.28, tx: 0, tz: 0, via: false, wait: 1 + Math.random() * 3, sit: false, v: 0 };
+  const ri = at ? at.ri : i % 2, R = LOBBY_R[ri], L = { k, C, ri, x: at ? at.x : (R.x0 + R.x1) / 2 + (i - 1) * 1.4, z: at ? at.z : (R.z0 + R.z1) / 2, th: at ? at.th : Math.random() * 6.28, tx: 0, tz: 0, via: false, wait: 1 + Math.random() * 3, sit: false, v: 0 };
   L.tx = L.x; L.tz = L.z;
   parent.add(C.group); list.push(L);
 }
-function lobbySync(list, keys, parent) { // 照名單重做（買了、換了才會變）
+function lobbySync(list, keys, parent) { // 照名單重做（買了、帶出門、留在家才會變）；本來就在的留在原地
+  if (list.keys === keys && list.kn === keys.length && list.par === parent) return; // 每一格：名單沒換就不算
+  list.keys = keys; list.kn = keys.length; list.par = parent;
   const sig = keys.join(',') + '|' + (parent?.uuid || '');
   if (list.sig === sig) return; list.sig = sig;
-  for (const L of list) L.C.dispose();
+  const was = {}; for (const L of list) { was[L.k] = { x: L.x, z: L.z, th: L.th, ri: L.ri }; L.C.dispose(); }
+  if (list.at) { Object.assign(was, list.at); list.at = null; }
   list.length = 0;
   if (!parent) return;
-  keys.forEach((k, i) => lobbyMake(list, k, parent, i));
+  keys.forEach((k, i) => lobbyMake(list, k, parent, i, was[k]));
 }
 function lobbyWalk(list, dt) {
   for (const L of list) {
@@ -55327,29 +55966,46 @@ function lobbyWalk(list, dt) {
 }
 function lobbyStep(dt) { // 村子裡你家的塔（GAR）：一樓大廳、離塔 45 公尺以內才動；在朋友家不畫
   if (!GAR) return;
-  const keys = (GAME.pets || []).filter((k) => k !== GAME.pet);
-  lobbySync(LOBBY, keys, GAR.group);
+  petsOut(); lobbySync(LOBBY, PO.lobby, GAR.group);
   if (!LOBBY.length) return;
   const me = walker && walker.mode !== 'off' ? walker.character.group.position : petCarObj()?.position, q = me ? garLocal(me.x, me.z) : null;
   const on = !!q && !GV.on && Math.hypot(q.x, q.z) < 45 && DRIVE.on && trip;
   for (const L of LOBBY) L.C.group.visible = on;
   if (on) lobbyWalk(LOBBY, dt);
 }
-function petLobbyAct(t) { // homeWalk（一樓大廳）：走到沒帶出門的那一隻旁邊「🐾 帶小豬出門」
-  if (!LOBBY.length || GV.on || GAR.floor) return null;
+const inLobbyArea = (q, m = 0) => LOBBY_R.some((R) => q.x > R.x0 - m && q.x < R.x1 + m && q.z > R.z0 - m && q.z < R.z1 + m);
+const PL_ACT = {};
+function petLobbyAct(t) { // homeWalk（一樓大廳）：沒帶出門的那一隻旁邊「🐾 帶X出門」；地毯、獎盃櫃前面（牠們玩的地方）「🐾 讓X在家玩」（排最後面那一隻）
+  if (GV.on || GAR.floor) return null;
   const q = garLocal(t.x, t.z);
-  for (const L of LOBBY) if (Math.hypot(L.x - q.x, L.z - q.z) < 1.5) return L.act || (L.act = { label: `🐾 帶${petName(L.k)}出門`, icon: 'hand', onClick: () => petSwap(L.k) });
+  for (const L of LOBBY) if (Math.hypot(L.x - q.x, L.z - q.z) < 1.5) return L.act || (L.act = { label: `🐾 帶${petName(L.k)}出門`, icon: 'hand', onClick: () => petTake(L.k) });
+  const out = petsOut();
+  if (out.length && inLobbyArea(q)) { const k = out[out.length - 1]; return PL_ACT[k] || (PL_ACT[k] = { label: `🐾 讓${petName(k)}在家玩`, icon: 'hand', onClick: () => petStay(k) }); }
   return null;
 }
-function petSwap(k) {
-  if (!GAME.pets.includes(k) || GAME.pet === k) return;
-  const L = LOBBY.find((x) => x.k === k), old = GAME.pet, at = L ? { x: L.x, z: L.z, th: L.th } : null;
-  GAME.pet = k; save(true);
-  petMake(k); PET.mode = 'hide'; // 下一格放到牠站的地方（大廳裡你旁邊）
-  if (at && walker) { const w = GAR.group.localToWorld(new THREE.Vector3(at.x, 0, at.z)); const ch = walker.character.group, sc = petRoot(ch); sc.add(PET.C.group); PET.scene = sc; PET.mode = 'walk'; PET.x = w.x; PET.z = w.z; PET.y = ch.position.y; PET.th = petAng(at.th + GAR.group.rotation.y); PET.v = 0; PET.jy = 0; trReset(PET.T, w.x, PET.y, w.z); PET.s = 0; PET.lpx = ch.position.x; PET.lpz = ch.position.z; PET.lgy = ch.position.y; PET.C.group.visible = true; }
-  LOBBY.sig = ''; lobbyStep(0);
-  if (old && L) { const n = LOBBY.find((x) => x.k === old); if (n) { n.x = L.x; n.z = L.z; n.th = L.th; } }
-  walker?.toast(`${petName(k)}跟你出門了${old ? `，${petName(old)}在大廳等你` : ''}`, 2200);
+function petTake(k) { // 第 97 批：帶出門＝多一隻跟著你（以前是換一隻）
+  if (!GAME.pets.includes(k) || petsOut().includes(k)) return;
+  const L = LOBBY.find((x) => x.k === k), at = L ? { x: L.x, z: L.z, th: L.th } : null;
+  GAME.petsOut = [...petsOut(), k]; save(true);
+  petSync(); petBtns();
+  const P = petOf(k);
+  if (P && petMake(P) && at && walker) { // 從牠站的地方開始跟（大廳裡你旁邊）
+    const w = GAR.group.localToWorld(new THREE.Vector3(at.x, 0, at.z)), ch = walker.character.group, sc = petRoot(ch);
+    sc.add(P.C.group); P.scene = sc; P.mode = 'walk'; P.x = w.x; P.z = w.z; P.y = ch.position.y; P.th = petAng(at.th + GAR.group.rotation.y); P.v = 0; P.jy = 0;
+    trReset(P.T, w.x, P.y, w.z); P.s = 0; P.lpx = ch.position.x; P.lpz = ch.position.z; P.lgy = ch.position.y; P.C.group.visible = true;
+  }
+  lobbyStep(0);
+  const n = petsOut().length;
+  walker?.toast(n > 1 ? `${petName(k)}也跟你出門了（${n} 隻一起）` : `${petName(k)}跟你出門了`, 2200);
+}
+function petStay(k) { // 第 97 批：讓牠留在大廳玩（站在牠現在的地方）
+  if (!petsOut().includes(k)) return;
+  const P = petOf(k);
+  if (P && P.C && P.mode === 'walk' && GAR) { const q = garLocal(P.x, P.z); LOBBY.at = { ...(LOBBY.at || {}), [k]: { x: q.x, z: q.z, th: petAng(P.th - GAR.group.rotation.y), ri: q.z > 4 ? 0 : 1 } }; }
+  GAME.petsOut = petsOut().filter((x) => x !== k); save(true);
+  petSync(); petBtns();
+  lobbyStep(0);
+  walker?.toast(`${petName(k)}在大廳玩（要帶牠：走過去「🐾 帶${petName(k)}出門」）`, 2400);
 }
 // 車庫頁（tower.js 的 room，quality 高）：買了的全部在大廳走來走去；garage.src.html 的 loop 叫
 function petsPage(dt = 0) {
@@ -55380,12 +56036,117 @@ function petWrapShift(w) {
   w.shift = (dx, dz, dth) => {
     const ch = w.character?.group, px = ch ? ch.position.x : 0, pz = ch ? ch.position.z : 0;
     f(dx, dz, dth);
-    if (PET.mode !== 'walk' || !PET.C || !ch) return;
-    trShift(PET.T, dx || 0, dz || 0, dth || 0, px, pz);
-    const c = Math.cos(dth || 0), s = Math.sin(dth || 0), x = PET.x - px, z = PET.z - pz;
-    PET.x = px + (dx || 0) + x * c + z * s; PET.z = pz + (dz || 0) - x * s + z * c; PET.th = petAng(PET.th + (dth || 0));
-    PET.lpx += dx || 0; PET.lpz += dz || 0;
+    if (!ch) return;
+    const c = Math.cos(dth || 0), s = Math.sin(dth || 0);
+    for (const P of PETS) {
+      if (P.mode !== 'walk' || !P.C) continue;
+      trShift(P.T, dx || 0, dz || 0, dth || 0, px, pz);
+      const x = P.x - px, z = P.z - pz;
+      P.x = px + (dx || 0) + x * c + z * s; P.z = pz + (dz || 0) - x * s + z * c; P.th = petAng(P.th + (dth || 0));
+      P.lpx += dx || 0; P.lpz += dz || 0;
+    }
   };
+}
+
+// ---- cardoor.src.js ----
+// 第 98 批：車門（doors.js；Nick 2026-11-17「車門做成是可自己打開關起來的…像AV12是剪刀門上開的」，草稿「車門」那一頁）
+//   走到你的車（完整的那台：tripS）的車門旁邊：門關著＝大按鈕「開車門 · X」→ 門照那台真的車的樣子打開（0.6 秒）
+//   門開著＝「上車 · X」（坐那個門的位子：駕駛座那邊＝開車、另一邊＝副駕駛座、後門＝後座）＋第二顆「關車門」（以前的「選位子」）
+//   別的地方按「上車」（車頭、車尾、測試直接叫 walker.getIn）：走到門口門自己打開；下車：門先打開、人走出來，門開著
+//   開車的時候門開著：停住了左上「關車門」；開快了（時速 9 公里）門自己甩上；坐別的位子：坐好 1 秒門自己關
+//   換車、停進格子、回車庫頁、比賽＝門關好（車身換回原本的網格）；開後車廂的時候門先關（兩個都會切車身）
+//   沒有門：腳踏車、街車、沙灘車（騎的）、怪獸卡車
+const CD_ON = true; // 試做頁 v111 打開（v110 先放發動／熄火的時候是 false）
+const CD = { S: null, rig: null, near: -1, act2: null, lastMode: '', paxT: 0, acts: {} };
+const CD_V = new THREE.Vector3(), CD_V2 = new THREE.Vector3();
+function cdOK(k) { return !!(CD_ON && k && CARS[k] && !RIDES[k] && !PERF[k]?.bike && !PERF[k]?.big && seatsOf(k).length > 0); }
+function cdSide(k) { return cdOK(k) ? seatsOf(k)[0]?.side || 0 : 0; } // 駕駛座那一邊（walk.js 的 dside：「上車」走過去、下車走出來都是這一邊；右駕 1、左駕 −1）
+function cdDrop() { if (CD.rig) CD.rig.dispose(); CD.rig = null; CD.S = null; CD.near = -1; }
+function cdShut() { const R = CD.rig; if (!R) return; for (let i = 0; i < R.doors.length; i++) if (R.doors[i].want || R.doors[i].t) R.snap(i, 0); } // 後車廂要開：門馬上關好
+// 你的車（完整的、看得到的）的門；沒有門的車、不是這一趟的車 null
+function cdRig() {
+  if (!DRIVE.on || !trip || !tripS || !cdOK(cur) || RACE.on || BORROW_K || !tripS.car.visible) return null;
+  if (CD.S !== tripS) { cdDrop(); }
+  if (!CD.rig) { MART.vis && trunkShutNow(); CD.rig = doorRig(tripS, cur); CD.S = tripS; }
+  return CD.rig;
+}
+function trunkShutNow() { const V = MART.vis; if (!V || (!V.want && !V.t)) return; V.want = 0; V.t = 0; trunkSplit(V, false); if (V.hinge) V.hinge.rotation.set(0, 0, 0); if (V.cav) V.cav.visible = false; }
+// 世界的 (x, z) 離哪一個門最近（車身外面 maxD 公尺內；裡面 0.6 公尺內也算：坐下、走出來的位置）
+function cdNear(x, z, maxD) {
+  const R = CD.rig; if (!R) return -1;
+  const B = tripS.body; B.updateMatrixWorld(true); B.getWorldPosition(CD_V2);
+  const p = B.worldToLocal(CD_V.set(x, CD_V2.y + 0.6, z));
+  let best = -1, bd = maxD;
+  for (let i = 0; i < R.doors.length; i++) {
+    const D = R.doors[i].D, s = D.side; if (p.z * s <= 0) continue;
+    const w = s * p.z - D.zOut, xm = (D.m.xf + D.m.xr) / 2, hx = (D.m.xf - D.m.xr) / 2, dx = Math.max(0, Math.abs(p.x - xm) - hx), d = Math.hypot(dx, Math.max(0, w));
+    if (w > -0.75 && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+// 這個門是哪個位子：那一邊的座位，前門＝最前面那個、後門＝最後面那個（中間的位子沒有門）
+function cdSeatOf(k, D) {
+  const S = seatsOf(k); let best = -1, bx = 0;
+  for (let i = 0; i < S.length; i++) { const s = S[i]; if (s.side !== D.side) continue; const x = s.hip[0]; if (best < 0 || (D.row === 0 ? x > bx : x < bx)) { best = i; bx = x; } }
+  return best < 0 ? 0 : best;
+}
+function cdOpen(i, t0 = 0) { const R = CD.rig; if (!R || i < 0) return; if (MART.vis) trunkShutNow(); if (t0) R.nudge(i, t0); else R.set(i, 1); }
+function cdAct(what) {
+  const nm = CARS[cur]?.btn[0] || '', key = what + nm; if (CD.acts[key]) return CD.acts[key];
+  const a = what === 'open' ? { label: `開車門 · ${nm}`, icon: 'door', onClick: () => cdOpen(CD.near) }
+    : what === 'in' ? { label: `上車 · ${nm}`, icon: 'car', onClick: () => cdIn(CD.near) }
+    : what === 'close' ? { label: '關車門', icon: 'door', onClick: () => CD.rig && CD.near >= 0 && CD.rig.set(CD.near, 0) }
+    : { label: '關車門', icon: 'door', onClick: () => { const R = CD.rig; if (R) for (let i = 0; i < R.doors.length; i++) R.set(i, 0); } }; // 'shut'：開車的時候（全部的門）
+  return (CD.acts[key] = a);
+}
+function cdIn(i) {
+  const R = CD.rig; if (!R || i < 0 || !walker || walker.mode !== 'walk') return;
+  const rec = walker.cars.find((c) => c.object === tripS.car); if (!rec) return;
+  const si = cdSeatOf(cur, R.doors[i].D), who = seatTaken(NET.me, cur)[si];
+  if (who) { walker.toast(`${who}坐在這個位子`, 1600); return; } // 朋友坐在你的車上（大家的世界）
+  if (si > 0) walker.getIn(rec, { seat: seatGo(cur, si, rec.cx) }); else walker.getIn(rec);
+}
+// 走路（homeWalk）：站在車門旁邊的大按鈕
+function cdWalkAct(t) {
+  CD.act2 = null;
+  if (!walker || walker.mode !== 'walk' || indoor || doorFade || sleep || jailed() || !tripS) return null;
+  if (Math.hypot(t.x - tripS.car.position.x, t.z - tripS.car.position.z) > 7) return null;
+  if (!walker.cars.some((c) => c.object === tripS.car)) return null; // 走路那邊沒有這台（還在載入、別層）
+  const R = cdRig(); if (!R) return null;
+  const i = cdNear(t.x, t.z, 1.25); if (i < 0) return null;
+  CD.near = i;
+  if (R.doors[i].want < 1) return cdAct('open');
+  CD.act2 = cdAct('close');
+  return cdAct('in');
+}
+// 開車（HUD 左上的大按鈕）：門開著、停住了
+function cdDriveAct(t) { const R = CD.rig; return R && CD.S === tripS && Math.abs(t.v) < 1 && R.doors.some((d) => d.want > 0) ? cdAct('shut') : null; }
+// 每一格（martStep 後面）：門慢慢開關、走過去坐進去／走出來門自己開、開快了甩上、第二顆「關車門」
+function cdStep(dt) {
+  const ok = DRIVE.on && trip && tripS && CD.S === tripS && !RACE.on && tripS.car.visible;
+  if (CD.rig && !ok) cdDrop();
+  const mode = walker ? walker.mode : '';
+  if (walker && (mode === 'in' || mode === 'seat' || mode === 'out') && tripS) { // 走過去坐進去、走出來：那個門自己打開
+    const tg = walker.inTarget;
+    if (tg && tg.car && tg.car.object === tripS.car) {
+      const R = cdRig();
+      if (R) {
+        const w = walker.telemetry(), i = cdNear(tg.x, tg.z, 2.2);
+        if (i >= 0 && R.doors[i].want < 1) { if (tg.out) cdOpen(i, 0.45); else if (mode === 'seat' || Math.hypot(w.x - tg.x, w.z - tg.z) < 1.8) cdOpen(i, mode === 'seat' ? 0.6 : 0); }
+      }
+    }
+  }
+  const R = CD.rig;
+  if (R) {
+    if (mode === 'off' && drv && !walker?.inTarget) { // 坐在車上
+      const t = drv.telemetry();
+      if (!t.paused && Math.abs(t.v) > 2.5) for (let i = 0; i < R.doors.length; i++) R.slam(i); // 開快了：甩上
+      if (PAX.on) { CD.paxT += dt; if (CD.paxT > 1) for (let i = 0; i < R.doors.length; i++) R.set(i, 0); } else CD.paxT = 0; // 坐別的位子：坐好 1 秒門自己關
+    } else CD.paxT = 0;
+    R.step(dt);
+  }
+  if (CD.act2 && mode === 'walk') walker.setAction2(CD.act2);
+  CD.act2 = null; CD.lastMode = mode;
 }
 
 
@@ -55476,7 +56237,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 49; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 50; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = false; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

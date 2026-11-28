@@ -264,14 +264,21 @@ await p.addInitScript(() => {
     w.setInput(null); return { s: +(n / 60).toFixed(2), fade: !!window.__IN().doorFade, live, opened, out: live && !window.__IN().indoor, fadeFrames: ff };
   };
   // 村子裡的門（walker.doors 的一個）：站到門外 2 公尺朝門推，推到開始黑掉為止
+  H.doorBusy = (d, side = 3) => { // 內容 50：門口前面（往外 4 公尺、左右 side 公尺）有幾個路上的人、小動物
+    const N = window.__N && window.__N(); if (!N) return 0;
+    const nx = -Math.sin(d.ry), nz = -Math.cos(d.ry); let k = 0;
+    for (const q of N.peds.people) { if (!q.active || q.gone) continue; const dx = q.x - d.ax, dz = q.z - d.az, u = dx * nx + dz * nz, l = dz * nx - dx * nz; if (u > -4 && u < 0.8 && Math.abs(l) < side + (q.r || 0.3)) k++; }
+    return k;
+  };
   H.toDoor = (d) => { // 第 65 批：村子的房子、店、公寓（interiorFor 有的）門自己開：「開門」就按、走過門口就在裡面（不黑掉）；警察局、槍店照舊推到黑掉
     const w = W(), nx = -Math.sin(d.ry), nz = -Math.cos(d.ry), dir = Math.atan2(-nz, nx), live = !!(d.ref && window.__IN().interiorFor(d.ref));
+    let wt = 0; for (; wt < 600 && H.doorBusy(d); wt++) step(1); // 內容 50：門口前面 1 公尺站著一隻路過的變色龍（r 0.45），機器人直直走過去，兩個一起往旁邊讓、被擠到牆邊進不去（遊戲沒壞，人會繞過去）：先等門口前面沒有人、小動物（最多 10 秒）
     w.teleport({ x: d.ax - nx * 2, z: d.az - nz * 2, heading: dir }); step(20);
     let n = 0, ff = 0, opened = false; for (; n < 360 && (live ? !window.__IN().indoor : !window.__IN().doorFade); n++) {
       if (live && !opened && H.actText && H.actText() === '開門') { H.press(); opened = true; }
       const t = w.telemetry(), a = dir - t.camYaw; w.setInput({ x: -Math.sin(a) * 0.7, y: Math.cos(a) * 0.7 }); step(1); if (window.__IN().doorFade) ff++;
     }
-    w.setInput(null); return { s: +(n / 60).toFixed(2), fade: !!window.__IN().doorFade, live, opened, in: !!window.__IN().indoor?.live, fadeFrames: ff };
+    w.setInput(null); return { s: +(n / 60).toFixed(2), wait: +(wt / 60).toFixed(2), fade: !!window.__IN().doorFade, live, opened, in: !!window.__IN().indoor?.live, fadeFrames: ff };
   };
   // 在房子裡面的樣子（這一層）
   H.inInfo = () => {
@@ -752,11 +759,11 @@ const hdoor = await p.evaluate(() => {
   const D = window.__D(), H = window.__H, W = D.walker, X = window.__IN(), t0 = W.telemetry(), cols = H.cols(), R = W.character.radius;
   const out = (d) => { const nx = -Math.sin(d.ry), nz = -Math.cos(d.ry); return { x: d.ax - nx * 2, z: d.az - nz * 2 }; };
   const all = W.doors.map((d) => d.ref).filter(Boolean), open = all.filter((b) => X.interiorFor(b)).length, shut = all.filter((b) => !X.interiorFor(b)).map((b) => b.kind).sort().join(',');
-  const ds = W.doors.filter((d) => d.ref?.kind === 'house' && d.ref.floors >= 1 && /* 第 10 批：房子最多 2 層；第 18 批：1 層 */  X.interiorFor(d.ref) && !H.inside(cols, out(d).x, 1, out(d).z, R + 0.1)).sort((a, b) => Math.hypot(a.ax - t0.x, a.az - t0.z) - Math.hypot(b.ax - t0.x, b.az - t0.z));
+  const ds0 = W.doors.filter((d) => d.ref?.kind === 'house' && d.ref.floors >= 1 && /* 第 10 批：房子最多 2 層；第 18 批：1 層 */  X.interiorFor(d.ref) && !H.inside(cols, out(d).x, 1, out(d).z, R + 0.1)), ds = ds0.filter((d) => !H.doorBusy(d)).sort((a, b) => Math.hypot(a.ax - t0.x, a.az - t0.z) - Math.hypot(b.ax - t0.x, b.az - t0.z));
   const d = ds[0]; if (!d) return { n: 0 };
   window.__hb = d.ref; window.__hback = { x: t0.x, z: t0.z, heading: t0.heading };
   const dist0 = W.cameraDist, r = H.toDoor(d), info = X.interiorFor(d.ref);
-  return { n: ds.length, doors: all.length, open, shut, dealer: all.some((b) => b.kind === 'dealer'), ...r, name: info.name, floors: info.floors + (d.ref.roof ? 1 : 0), warm: X.HOUSE_WARM, dist0 };
+  return { n: ds.length, busy: ds0.length - ds.length, doors: all.length, open, shut, dealer: all.some((b) => b.kind === 'dealer'), ...r, name: info.name, floors: info.floors + (d.ref.roof ? 1 : 0), warm: X.HOUSE_WARM, dist0 };
 });
 const hw0 = await doorDone();
 const hin = await p.evaluate(() => { const H = window.__H, X = window.__IN(), I = X.indoor?.I, q = H.inInfo(); return { ...q, at: I ? +Math.hypot(q.x - I.spawn.x, q.z - I.spawn.z).toFixed(3) : null, kids: X.indoor?.scene.children.length }; });

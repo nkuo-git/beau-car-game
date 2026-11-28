@@ -471,7 +471,7 @@ check(pw1.fs && pw1.d.length === 8 && new Set(pw1.d.map((q) => q.x)).size === 1 
 let clash = await hudClash() || await sizeSweep();
 check(!clash, `on foot with eight destinations: nothing overlapping or off-screen on any screen size (${clash || 'ok'})`);
 await p.evaluate(() => { document.getElementById('destTog').click(); }); // 量完收起來
-const w2 = await p.evaluate(() => { const D = window.__D(), H = window.__H, W = D.walker; W.teleport(H.gw(-4.6, -7.7, -1.05)); H.step(20); const r = H.walkLocal([[-2.6, -2.6], [-0.6, -2.3]]); return { ok: r.ok, act: H.actText() }; });
+const w2 = await p.evaluate(() => { const D = window.__D(), H = window.__H, W = D.walker; W.teleport(H.gw(-4.6, -7.7, -1.05)); H.step(20); const r = H.walkLocal([[-2.6, -2.6], [-0.6, -2.3]]); return { ok: r.ok, act: H.actText() }; }); // 第 98 批：離車身 1.5 公尺＝「上車」（走去右邊駕駛座的門，門自己打開；GC8 右駕）
 const bd2 = await p.evaluate(() => { const H = window.__H, pressed = H.press(), r = H.board(); H.step(40); const D = window.__D(); return { pressed, modes: r.modes, drv: !!D.drv, cur: D.cur, act: H.actText(), act2: H.act2() }; });
 console.log('  上車 GC8:', JSON.stringify(w2), JSON.stringify(bd2));
 check(w2.ok && w2.act === '上車 · GC8' && bd2.pressed === '上車 · GC8' && bd2.modes.join('>') === 'in>seat>off' && bd2.drv && bd2.cur === 'gc8' && bd2.act === '開鐵捲門' && bd2.act2 === '下車', 'walked to GC8 in the middle of the garage and got in (開鐵捲門 + 下車)');
@@ -546,7 +546,7 @@ for (const [i, k, name, len] of [[1, 'z2', 'Z2 ATV', [1.9, 2.5]], [2, 'k2', 'K2 
 const bk = await p.evaluate(() => { const D = window.__D(), H = window.__H, W = D.walker, d = window.__drvG, t = d.telemetry(), ci = d.carInfo, c0 = (ci.nose + ci.tail) / 2, f = [Math.cos(t.heading), -Math.sin(t.heading)], rt = [Math.sin(t.heading), Math.cos(t.heading)], cx = t.x + f[0] * c0, cz = t.z + f[1] * c0;
   const at = (u, w) => [cx + f[0] * u + rt[0] * w, cz + f[1] * u + rt[1] * w];
   W.teleport({ x: at(-ci.len / 2 - 2, 0)[0], z: at(-ci.len / 2 - 2, 0)[1], heading: t.heading }); H.step(10);
-  const r = H.walkPath([at(-ci.len / 2 - 1.2, -(ci.halfW + 1)), at(0, -(ci.halfW + 0.6))]); const act = H.actText(), pressed = H.press(), b = H.board(); H.step(20);
+  const r = H.walkPath([at(-ci.len / 2 - 1.2, ci.halfW + 1), at(0, ci.halfW + 0.6)]); const act = H.actText(), pressed = H.press(), b = H.board(); H.step(20); // 第 98 批：GC8 右駕，走到右邊駕駛座的門（下車的時候打開、還開著）；左邊是副駕駛座的門（「開車門」→ 坐副駕駛座）
   const D2 = window.__D(); return { ok: r.ok, act, pressed, modes: b.modes, same: D2.drv === d, paused: D2.drv?.telemetry().paused }; });
 console.log('  back in GC8:', JSON.stringify(bk));
 check(bk.ok && bk.act === '上車 · GC8' && bk.modes.join('>') === 'in>seat>off' && bk.same && !bk.paused, 'walked back to GC8 on the dirt and got in: the same car carries on');
@@ -594,7 +594,9 @@ di = await driveInfo();
 const sw = await p.evaluate(() => { const D = window.__D(), ex = D.VIL.places.odealer.exit, t = D.drv.telemetry(); return { money: window.__G().money, owned: [...window.__G().owned], atExit: Math.hypot(t.x - ex.x, t.z - ex.z) < 0.05, tripIsS: D.tripS === window.__S(), oDisp: window.__O().oDisp.map((o) => o && o.k), halfW: D.drv.carInfo.halfW,
   tw: D.TWR.indexOf('gc8'), twr: D.TWR.join(), park: window.__G().park, gc8Pose: D.tripPose.gc8?.tw ?? null, gc8On: D.LODS.gc8?.lod?.car.parent?.name, dmg: !!D.tripS.dmg, dmgH: D.tripS.dmg?.health }; });
 console.log('4', el(), 'bought:', JSON.stringify(sw), JSON.stringify(di), '| lods', JSON.stringify(await lodAt()), '| plates', JSON.stringify(await plates('town')));
-check(sw.money === m0 - 100 && sw.owned.includes('monster') && sw.atExit && sw.tripIsS && di.cur === 'monster' && !di.paused && di.voice, 'bought the monster truck (−100 萬): it waits at the 越野車行 exit, engine running');
+// 第 98 批：買來的車停在門口、引擎關著（油門那顆是「發動」）；踩一下＝發動
+const st4 = await p.evaluate(() => { const d = window.__D().drv, gas = document.querySelector('#stage .dv-gas')?.textContent; const e0 = d.engine; d.setInput({ throttle: 1 }); window.__dstep(3); d.setInput(null); window.__dstep(80); return { e0, gas, e1: d.engine, voice: !!window.__D().dvoice?.alive }; });
+check(sw.money === m0 - 100 && sw.owned.includes('monster') && sw.atExit && sw.tripIsS && di.cur === 'monster' && !di.paused && !di.voice && !st4.e0 && /發動/.test(st4.gas) && st4.e1 && st4.voice, `bought the monster truck (−100 萬): it waits at the 越野車行 exit with the engine off (「${st4.gas}」); tapped: engine running`);
 check(di.dest === 'orace' && /起跑區/.test(di.toast), `next stop: the off-road race start (dest ${di.dest}, toast "${di.toast}")`);
 check(sw.oDisp[0] === null && sw.oDisp[1] === 'z2' && sw.oDisp[2] === 'k2' && sw.oDisp[3] === 'jp4' && sw.oDisp[4] === 'p8' && (await lodAt()).gc8 === 'town-garage' && sw.tw === 1 && sw.gc8Pose === 1 && sw.gc8On === 'towerBay2', `podium cleared (the Z2, the K2, the J4 and the P8 are still for sale in the shed: ${sw.oDisp}); old GC8 was delivered into the first free spot of the tower at home (2 樓 ${sw.tw + 1} 號, next to YARIS)`);
 check(!sw.twr.includes('monster') && !sw.park.tower.includes('monster') && !(await plates('town')).length, 'the monster truck (too big for the lift) is never put into a tower spot, and no spot shows just a name without a car');
@@ -611,8 +613,8 @@ const o5 = await p.evaluate(() => {
   return { act2, pressed, s: +(n / 60).toFixed(2), mode: t.mode, side: +side.toFixed(2), along: +along.toFixed(2), halfW: ci.halfW, R: +W.character.radius.toFixed(3), gy: +D2.VIL.heightAt(t.x, t.z).toFixed(3), cy: +W.character.group.position.y.toFixed(3), paused: ct.paused, voice: !!D2.dvoice, cars: W.cars.map((c) => c.key) };
 });
 console.log('5', el(), '下車 (monster):', JSON.stringify(o5));
-check(o5.act2 === '下車' && o5.pressed === '下車' && o5.mode === 'walk' && o5.paused && !o5.voice && o5.side <= -(o5.halfW + o5.R - 0.05) && Math.abs(o5.along) < 1.5,
-  `下車 from the monster truck: you step out on the driver side outside the big tyres (${Math.abs(o5.side)} m from the middle, tyres ${o5.halfW} m), engine off`);
+check(o5.act2 === '下車' && o5.pressed === '下車' && o5.mode === 'walk' && o5.paused && o5.voice && o5.side <= -(o5.halfW + o5.R - 0.05) && Math.abs(o5.along) < 1.5,
+  `下車 from the monster truck: you step out on the driver side outside the big tyres (${Math.abs(o5.side)} m from the middle, tyres ${o5.halfW} m), engine still running (第 98 批)`);
 check(Math.abs(o5.cy - o5.gy) < 0.01, `standing on the dirt next to it (feet ${o5.cy}, ground ${o5.gy})`);
 await drawAndShot('5a-monster-out');
 const i5 = await p.evaluate(() => { // 從車頭繞到另一邊（每一步腳都踩在地面上）、按上車
@@ -798,6 +800,7 @@ await drawAndShot('10-gc8-monster-parked');
 // GC8 倒車回到電梯上 → 1F → 開到後面一點下車，走回怪獸卡車上車：換回怪獸卡車（GC8 換成輕量車停著）
 const dn9 = await p.evaluate(() => {
   const D = window.__D(), H = window.__H, d = D.drv; let n = 0;
+  if (!d.engine) { d.setInput({ throttle: 1 }); window.__dstep(3); d.setInput(null); window.__dstep(80); } // 第 98 批：換開 GC8＝引擎關著，先發動（不然按煞車不會倒車）
   for (; n < 900; n++) { const t = d.telemetry(), q = H.gl(t.x, t.z), r = Math.hypot(q.x, q.z); d.setInput(n < 30 ? { brake: 1 } : r > 1.0 ? { brake: 0.5 } : { throttle: 1 }); window.__dstep(1); if (n > 40 && r <= 1.0 && Math.abs(t.v) < 0.05) break; }
   d.setInput(null); window.__dstep(20); const pressed = H.elClick('1F'), w = H.elWait(), D2 = window.__D();
   return { n, pressed, s: w.s, floor: D2.GAR.floor, cars: D2.walker.cars.map((c) => c.key), monster: D2.walker.cars.some((c) => c.key === 'monster') };
@@ -811,8 +814,8 @@ await p.waitForFunction(() => window.__D().cur === 'monster' && window.__D().drv
 await p.evaluate(() => window.__H.step(40));
 const bm3 = await p.evaluate(() => { const D = window.__D(), O = window.__O(); return { pf: Object.keys(O.PFULL), cur: D.cur, S: window.__S() === D.tripS, voice: !!D.dvoice?.alive, gc8: D.tripPose.gc8 && D.tripPose.gc8.tw == null && D.poseF(D.tripPose.gc8) === 0, lod: !!D.LODS.gc8?.lod?.car.parent, cars: D.walker.cars.map((x) => x.key), part: (window.__G().parts.monster || []).length }; });
 console.log('  back in the monster truck:', JSON.stringify(bm), JSON.stringify(bm2), JSON.stringify(bm3), JSON.stringify(await lodAt()));
-check(bm.pressed === '下車' && bm.ok && bm.act === '上車 · 怪獸卡車' && bm2.modes.join('>') === 'in>seat>off' && bm3.cur === 'monster' && bm3.S && !bm3.pf.length && bm3.voice && bm3.gc8 && bm3.lod && bm3.cars.includes('gc8'),
-  'walked back to the parked monster truck and drove it again (GC8 stays where you left it in the lobby, as the light-weight car)');
+check(bm.pressed === '下車' && bm.ok && bm.act === '上車 · 怪獸卡車' && bm2.modes.join('>') === 'in>seat>off' && bm3.cur === 'monster' && bm3.S && !bm3.pf.length && !bm3.voice && bm3.gc8 && bm3.lod && bm3.cars.includes('gc8'),
+  'walked back to the parked monster truck and drove it again (GC8 stays where you left it in the lobby, as the light-weight car); engine off: switching to the GC8 turned it off (第 98 批)');
 await drawAndShot('11-monster-again');
 await p.evaluate(() => document.getElementById('driveHome').click());
 await p.evaluate(() => { window.__hold = false; window.__noDraw = false; }); await p.waitForTimeout(2500);

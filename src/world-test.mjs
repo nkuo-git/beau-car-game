@@ -793,7 +793,9 @@ const seatI = (p) => p.evaluate(() => window.beauGame.net.info.seat);
 const seatToast = (p) => p.evaluate(() => [...document.querySelectorAll('#stage .ps-toast.show, #stage .wk-toast.show, #stage .dv-toast.show')].map((e) => e.textContent).join(' | '));
 const parkA = await A.evaluate(() => { const D = window.__D(), P = D.VIL.parking, T = window.__TOWN(); D.drv.teleport({ x: P.x - 8.5, z: P.z, heading: -Math.PI / 2 }); /* 停車格中間那條直的車道、車頭朝北（朝東 6 公尺就是走道中間的路燈） */ D.drv.setInput({ throttle: 0, brake: 1, steer: 0, handbrake: 1 }); for (let i = 0; i < 200 && Math.abs(D.drv.telemetry().v) > 0.3; i++) window.__dstep(1); window.__dstep(30); D.drv.setInput({ throttle: 0, brake: 0, steer: 0, handbrake: 1 }); const t = D.drv.telemetry(); return { x: t.x, z: t.z, h: t.heading, v: +t.v.toFixed(2), ramp: T.TRAMP.on, st: window.beauGame.net.state().st }; });
 await B.evaluate((a) => { const D = window.__D(), w = D.walker; if (D.drv && w.mode === 'off') { D.drv.teleport({ x: a.x + 14, z: a.z + 8, heading: Math.PI }); D.drv.setInput({ throttle: 0, brake: 1, steer: 0, handbrake: 1 }); for (let i = 0; i < 120 && Math.abs(D.drv.telemetry().v) > 0.3; i++) window.__dstep(1); window.__TOWN().leaveCar(); for (let i = 0; i < 150 && w.mode !== 'walk'; i++) window.__dstep(1); } w.teleport({ x: a.x - Math.sin(a.h) * 2.2, z: a.z - Math.cos(a.h) * 2.2, heading: a.h }); window.__dstep(3); }, parkA); // B 走到 A 的車左邊（GC8 的副駕駛座那一邊）
-const near9e = await waitFor(B, () => window.beauGame.net.info.seat.act2 === 'u1' && document.querySelector('#stage .wk-act2')?.textContent === '選位子', null, 30000);
+// 內容 50：「選位子」是下一格才看得到（walker.update 在 seatsStep 前面），按鈕的字是上次留下來的（藏著也在）：只看字和 seat.act2 會早一格，馬上按＝「Element is not visible」→ 等按鈕真的出來
+const act2On = (p, lab, ms = 30000) => waitFor(p, (l) => { const e = document.querySelector('#stage .wk-act2'); return window.beauGame.net.info.seat.act2 === 'u1' && !!e && !e.hidden && e.textContent === l && window.__D().walker.action2 === l; }, lab, ms);
+const near9e = await act2On(B, '選位子');
 const b9e = await B.evaluate(() => ({ mode: window.__D().walker.mode, act: window.__D().walker.action, act2: window.__D().walker.action2, key: !!document.querySelector('.nt-key') && !document.querySelector('.nt-key').hidden && getComputedStyle(document.querySelector('.nt-key')).display !== 'none' }));
 console.log('9e', el(), JSON.stringify(parkA), near9e, JSON.stringify(b9e));
 check(parkA.v === 0 && !parkA.ramp && parkA.st === 0 && near9e && b9e.mode === 'walk' && b9e.act2 === '選位子' && !b9e.act, `A sits in the GC8 stopped in the car park; B walks up: the dark 「選位子」 button (no 「上車」, no 借車: A is in the car)`);
@@ -812,6 +814,7 @@ const no9e = await waitFor(B, () => /說「不要」/.test([...document.querySel
 check(no9e && !(await seatI(B)).ask && !(await seatI(B)).hop && getAt('matches') == null && getAt('world/ch/u1') == null, 'A taps 不要: B 「大便龍車神說「不要」。」, nothing left in the database');
 // 再問一次 → 好
 await B.waitForTimeout(600);
+await act2On(B, '選位子', 15000);
 await click(B, '#stage .wk-act2'); await B.waitForTimeout(300); await click(B, '#stage .sp-seat[data-i="1"]');
 await waitFor(A, () => { const c = document.querySelector('.nt-inv'); return c && !c.hidden; }, null, 15000);
 await click(A, '.nt-inv .a'); // 好
@@ -864,7 +867,7 @@ check(out9e && o9e.d < 4 && o9e.lodVis && !o9e.hud && o9e.o === 2 && gone9e, `B 
 // 再坐上去 → A 回車庫頁：B 自己在車旁邊下車
 await B.waitForTimeout(600);
 await B.evaluate((t) => { const w = window.__D().walker; w.teleport({ x: t.x - 2.2, z: t.z, heading: 0 }); }, tA);
-await waitFor(B, () => window.beauGame.net.info.seat.act2 === 'u1', null, 15000);
+await act2On(B, '選位子', 15000);
 await click(B, '#stage .wk-act2'); await B.waitForTimeout(300); await click(B, '#stage .sp-seat[data-i="1"]');
 await waitFor(A, () => { const c = document.querySelector('.nt-inv'); return c && !c.hidden; }, null, 15000);
 await click(A, '.nt-inv .a');
