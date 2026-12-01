@@ -122,3 +122,24 @@ service cloud.firestore {
 
 ## Numbers
 - Ghost car: about 4 draw calls + 1 sprite, 20–25k triangles. Hill-climb view with the ghost: 168 calls / 1.15M tris (summit view without: 171 / 1.12M).
+
+## Batch 99 (2026-12-01): friends on the ghost leaderboard
+Nick wrote 「做幽靈排行榜」. The leaderboard already existed (content 6). Mock https://claude.ai/artifact/CjJeyMyuXNaDsSTGGnmMEZ; Nick picked boards 1–5 (「照草稿做（1～5）」) and 「做完就上線」 → content 51 (trial v113). Board 6 (live gap, 3 ghosts at once, new boards) was not chosen.
+- **Friends** = a one-sided ⭐ you press yourself (no consent, no notification, private), plus everyone you start a 🏁 race with (world.js `matchStart`). Blocking someone removes them.
+  - Stored in the game save: `GAME.friends = { uid: name }` (garage.src.html `save()`/`restore()`, max 200, ids `[A-Za-z0-9_-]{1,128}`, names ≤ 12 chars). The cloud save carries it, so no Firebase rule change.
+  - Game API (ghost.src.js): `beauGame.friends()`, `isFriend(uid)`, `setFriend(uid, name|null)` → saves and fires `beau-friends`.
+- **Leaderboard** (online.js, index.src.html `#nwFilt`):
+  - Filters 大家／朋友（「新」 badge until first opened, `beau.frSeen`）／同一台車.
+  - 朋友 = `lbGet(<board>, uid)` for each friend (≤ 60) plus you, sorted. A friend who renamed is saved under the new name.
+  - Tap a row to pick it (👻 before the time; the first row is picked to start with). Tapping someone else adds ⭐ 加朋友／★ 朋友 and 🚗 看他的車庫 inside that row. The big button reads 「👻 跟X的鬼影車跑」 (or 自己).
+  - `setGhost` gets `self` and `peers` (friends' best times on that board, cached 60 s) for 「朋友裡第 N 名」.
+  - `beauNetUI.board(board, 'friends'|'all'|'car')` opens it from the game.
+- **線上的人** (world.js): two lines per person: name + ☆ 加朋友／★ 朋友, then labelled 去找他／🏁 比賽／🚗 車庫／🚫 封鎖 (aria-labels unchanged).
+- **After a run** (ghost.src.js):
+  - Hill: a small card under the timer (`ghCard`) with the time, 「👻 比X快／慢 N 秒」 (green／orange), 「🏆 你在朋友裡是第 N 名」, 👻 再跑一次 and 🏆 看排行榜 (only on the website).
+    - 再跑一次 (`ghRetry`) puts the car 24 m before the start gate, facing up. It is refused while wanted by the police.
+    - The card goes away after you stop and drive off, after 10 s without stopping, when you get out, or when a new run starts.
+  - Lap: a toast each lap.
+  - 400 m: the result note says 比他／自己 and the friends rank.
+- Fix found by online-test: in the scroll boxes (`.nw-scroll`, a flex column with a max-height) the rows had `min-height: 38px／40px`, which replaces the flex items' automatic minimum, so they shrank to fit: the picked row's two buttons sat under the next row, and two-line 線上的人 rows would overlap with 4+ people. `.nw-list li`, `.nw-who li` now have `flex-shrink: 0` (the box scrolls instead).
+- Tests: online-test 6b (friends; 44 ok), mountain-test (card, retry, self ghost + peers, drive away; 50 ok), world-test (☆／★, race → friends, block → unfriend, six two-line rows don't squash; 142 ok), test-b1 (drag wording).

@@ -475,8 +475,8 @@ function finishRace() {
   }
   if (race.foul) { resultEl.hidden = false; lights(0, false, true); showResult(); return; }
   if (me.fin != null) { // 跑完了：交給網站的排行榜（ghost.src.js）；有鬼影車就說比它快還是慢
-    const vs = ghVs('drag', et(me)); ghDragEnd(race, et(me));
-    if (vs) { const gp = document.createElement('p'); gp.className = 'res-note'; gp.textContent = `👻 ${GH.arm.name} ${GH.arm.t.toFixed(2)} 秒：你${vs.trim()}`; resultEl.append(gp); }
+    const D = ghDiff('drag', et(me)), n = ghRank('drag', et(me)), A = GH.arm; ghDragEnd(race, et(me));
+    if (D) { const gp = document.createElement('p'), him = A.self ? '自己' : '他'; gp.className = 'res-note'; gp.textContent = `👻 ${A.self ? '自己' : A.name} ${A.t.toFixed(2)} 秒：你${D.tie ? `跟${him}一樣快！` : `比${him}${D.txt}${D.win ? '！' : ''}`}${n ? `　朋友裡第 ${n} 名` : ''}`; resultEl.append(gp); } // 第 99 批：寫名字、朋友裡第幾名
   }
   const tb = document.createElement('table');
   const rows = [['', `你 · ${CARS[me.key].btn[0]}`, `${o.name} · ${CARS[op.key].btn[0]}`],

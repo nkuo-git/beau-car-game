@@ -250,6 +250,17 @@ check(bb.title === '線上的人（2/6）' && /大便龍車神 GC8 · 在車庫/
 check(await B.evaluate(() => { const li = document.querySelector('#nwPpl li'); return ['找', '看', '封鎖'].every((l) => li.querySelector(`button[aria-label^="${l}"]`)) && !li.querySelector('button[aria-label^="去找"]'); }), 'other people have 🏁 / 🚗 / 🚫 (no 去找他 while in the garage)');
 check(getAt('world/s/1') === 'u2', 'B took slot 1');
 await shot(B, `${prefix}-2-list.png`);
+// 第 99 批（草稿第 3 張）：兩行：名字＋「☆ 加朋友」，下面一排有字的按鈕；按了「★ 朋友」（只存在自己的存檔，他不會知道），再按一次拿掉
+const frRow = (p) => p.evaluate(() => { const li = document.querySelector('#nwPpl li'), f = li.querySelector('.pp1 .fr'); return { two: !!li.querySelector('.pp1 .nm') && !!li.querySelector('.pp2'), fr: f ? `${f.textContent}|${f.getAttribute('aria-pressed')}` : null, btns: [...li.querySelectorAll('.pp2 button')].map((b) => b.textContent).join(), isFr: window.beauGame.isFriend('u1'), msg: document.getElementById('nwWorldMsg').hidden ? '' : document.getElementById('nwWorldMsg').textContent, saved: JSON.parse(localStorage.getItem('carid.tune') || '{}').friends || null }; });
+const fr0 = await frRow(B);
+check(fr0.two && fr0.fr === '☆ 加朋友|false' && fr0.btns === '🏁 比賽,🚗 車庫,🚫 封鎖' && !fr0.isFr, `B’s list: two lines, 「☆ 加朋友」, then 🏁 比賽 / 🚗 車庫 / 🚫 封鎖 (${JSON.stringify(fr0)})`);
+await click(B, '#nwPpl li:nth-child(1) .pp1 .fr'); await B.waitForTimeout(500);
+const fr1 = await frRow(B);
+check(fr1.fr === '★ 朋友|true' && fr1.isFr && fr1.saved?.u1 === '大便龍車神' && /^大便龍車神變成朋友了！/.test(fr1.msg) && !(await A.evaluate(() => window.beauGame.isFriend('u2'))), `☆ 加朋友 → 「★ 朋友」, kept in B’s save only (A doesn’t get anything) → 「${fr1.msg}」`);
+await shot(B, `${prefix}-2-friend.png`);
+await click(B, '#nwPpl li:nth-child(1) .pp1 .fr'); await B.waitForTimeout(300);
+const fr2 = await frRow(B);
+check(fr2.fr === '☆ 加朋友|false' && !fr2.isFr && fr2.msg === '大便龍車神不是朋友了。', `★ 朋友 again → back to ☆ (${fr2.msg})`);
 
 // ---- 3 出門：一直看得到對方 ----
 for (const p of [A, B]) { await closeDlg(p); await click(p, '#driveOut'); }
@@ -332,6 +343,8 @@ await click(B, '.nt-inv .a');
 const prep = await Promise.all([A, B].map((p) => waitFor(p, () => { const r = window.beauGame.net.info.race; return r && r.kind === 'hill' && (r.phase === 'wait' || r.phase === 'run'); }, null, 120000)));
 check(prep[0] && prep[1] && await A.evaluate(() => document.getElementById('netDlg').hidden), 'B said 好: both seated at the hill start, A’s dialog closed');
 check(getAt(`matches/${id5}/ok`) === 1 && getAt('world/ch/u2/u1') == null && getAt(`matches/${id5}/seq`) > 0, 'database: ok 1, invite gone, seq set');
+const fr5 = await Promise.all([A.evaluate(() => window.beauGame.friends()), B.evaluate(() => window.beauGame.friends())]);
+check(fr5[0].u2 === '阿明快車手' && fr5[1].u1 === '大便龍車神', `第 99 批: racing together makes you friends on both phones (${JSON.stringify(fr5)})`);
 const pos5 = await Promise.all([A, B].map((p) => p.evaluate(() => { const t = window.__D().drv.telemetry(); return { x: t.x, z: t.z }; })));
 check(Math.hypot(pos5[0].x - pos5[1].x, pos5[0].z - pos5[1].z) > 2.5, `different start spots (${Math.hypot(pos5[0].x - pos5[1].x, pos5[0].z - pos5[1].z).toFixed(1)} m apart)`);
 await waitFor(A, () => window.beauGame.net.info.race?.go > 0, null, 40000);
@@ -522,6 +535,7 @@ a = await dlg(A);
 const bList = await B.evaluate(() => window.__beauWorld.w.mem.map((m) => m.n));
 console.log('8', el(), JSON.stringify(a), JSON.stringify(bList));
 check(blk[0] && blk[1] && a.ppl.length === 1 && bList.length === 1 && getAt('world/bl/u1/u2') === '阿明快車手', `🚫 block: neither sees the other (A list ${a.ppl.length}, B list ${bList.length})`);
+check(!(await A.evaluate(() => window.beauGame.isFriend('u2'))), '第 99 批: blocking someone takes him off your friends');
 check(/封鎖了阿明快車手/.test(a.msg) && /封鎖的人（1）/.test(await A.textContent('#nwBlkSum')), `A: 「${a.msg}」 + 封鎖的人（1）`);
 let denied = null; try { write('u2', [['world/ch/u1/u2', { kind: 'drag', t: Date.now(), id: 'x-1' }]]); } catch (e) { denied = e.message; }
 check(/PERMISSION/.test(denied || ''), 'a blocked person can’t send an invite (rules)');
@@ -920,6 +934,11 @@ await openNet(B); await click(B, '#nwWorldBtn');
 await waitFor(B, () => /世界滿了/.test(document.getElementById('nwMenuNote').textContent), null, 10000);
 check(/世界滿了（最多 6 個人）/.test(await B.textContent('#nwMenuNote')) && !(await B.evaluate(() => window.__beauWorld.w)), '7th person: 「世界滿了（最多 6 個人），等一下再來。」');
 check((await dlg(A)).title === '線上的人（6/6）' || await A.evaluate(() => window.__beauWorld.w.mem.length === 6), 'A sees 6/6');
+await toWorld(A); await waitFor(A, () => document.querySelectorAll('#nwPpl li').length === 6, null, 10000); await A.waitForTimeout(300);
+const six = await A.evaluate(() => { const ls = [...document.querySelectorAll('#nwPpl li')], r = ls.map((li) => li.getBoundingClientRect()), U = document.getElementById('nwPpl');
+  return { n: ls.length, two: ls.filter((li) => li.querySelector('.pp2')).length, overlap: r.some((q, i) => i > 0 && q.top < r[i - 1].bottom - 0.5), squashed: ls.filter((li) => li.scrollHeight > li.clientHeight + 1).length, scroll: U.scrollHeight > U.clientHeight + 1 }; });
+check(six.n === 6 && six.two === 5 && !six.overlap && !six.squashed && six.scroll, `6 people: the five two-line rows keep their height (no squashing, no overlap) and the list scrolls (${JSON.stringify(six)})`); // 第 99 批：兩行的名單在捲動的框裡不能被擠扁
+await shot(A, `${prefix}-11-six.png`); await closeDlg(A);
 for (let n = 1; n < 6; n++) putAt(DB, `world/p/x${n}/t`, Date.now() - 200000);
 notify();
 const cleaned = await waitFor(A, () => window.__beauWorld.w.mem.length === 1, null, 45000);

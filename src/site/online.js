@@ -10,8 +10,14 @@
 //   players/{uid} ＝ { name, t }；lb/{板}/runs/{uid} ＝ { name, car, t, at }；lb/{板}/ghosts/{uid} ＝ { name, car, t, hz, c, n, s, d }
 //   板 ＝ drag|lap|hill（大家：每個人最好的一趟，不管哪台車）或 drag-gc8…（同一台車）
 // 測試：cloud.js 的 window.__beauCloudBackend（假的雲端）也要有 nameGet／namePut／lbTop／lbRank／lbGet／lbPut／lbName／ghostGet；window.__beauNet 看狀態
+// 第 99 批（Nick 2026-12-01「做幽靈排行榜」，草稿 https://claude.ai/artifact/CjJeyMyuXNaDsSTGGnmMEZ 1～5，「做完就上線」）：
+//   大家／朋友／同一台車：朋友＝自己按 ⭐ 加的、一起比過賽的（world.js）；存在遊戲的存檔（window.beauGame.friends()，雲端存檔一起帶）；對方不用答應、不會收到通知
+//   朋友那一頁＝每個朋友（和你）在 lb/<板> 的那一筆（lbGet，最多 60 個），照秒數排；規則不用改（排行榜本來就是登入的人都看得到）
+//   點一個人＝選他（👻 在他的秒數前面）：下面「👻 跟X的鬼影車跑」（點自己＝跟自己的）；點別人多一排「⭐ 加朋友／★ 朋友」「🚗 看他的車庫」
+//   setGhost 多給 self、peers（朋友最好的秒數：跑完說朋友裡第幾名）；window.beauNetUI.board(板, 'friends'|'all'|'car')＝遊戲裡「🏆 看排行榜」
 {
-  const BOARDS = ['drag', 'lap', 'hill'], QK = 'beau.lbq', TOP = 20;
+  const BOARDS = ['drag', 'lap', 'hill'], QK = 'beau.lbq', TOP = 20, FR_MAX = 60, FR_SEEN = 'beau.frSeen';
+  const TAB_NAME = { drag: '400 公尺', lap: '賽車場一圈', hill: '爬山' };
   const $n = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* 不給存就算了 */ } };
@@ -20,6 +26,10 @@
   const carName = (k) => { try { return (window.beauGame && window.beauGame.cars()[k]) || String(k).toUpperCase(); } catch { return String(k).toUpperCase(); } };
   const curCar = () => { try { return (window.beauGame && window.beauGame.cur) || 'gc8'; } catch { return 'gc8'; } };
   const C = () => window.beauCloud;
+  const G = () => window.beauGame;
+  const friends = () => { try { return (G() && G().friends && G().friends()) || {}; } catch { return {}; } };
+  const isFr = (u) => { try { return !!(G() && G().isFriend && G().isFriend(u)); } catch { return false; } };
+  const okRow = (r) => !!r && typeof r.name === 'string' && typeof r.t === 'number';
   const uid = () => (C() && C().user ? C().user.uid : null);
 
   // ---- 名字：2–10 個字；不能有髒話、email、網址、電話 ----
@@ -39,8 +49,9 @@
 
   // ---- 狀態 ----
   let view = null, name = null, nameFor = null, busy = false, tab = 'drag', filt = 'all', rows = [], mine = null, boardKey = '', boardErr = '', boardBusy = false, ghostMsg = '', flushing = false;
+  let sel = null, selTap = false, frCache = {}; // 第 99 批：點的那一個人（null＝第一行）、點過了（多一排按鈕）；朋友的成績（板 → { at, rows }）
   const best = {}; // 這次打開以後知道的：雲端上自己的秒數（板 → 秒，null＝沒有）
-  const S = (window.__beauNet = { get view() { return view; }, get name() { return name; }, get rows() { return rows; }, get mine() { return mine; }, get queue() { return lsJson(QK); }, uploads: 0, fetches: 0 });
+  const S = (window.__beauNet = { get view() { return view; }, get name() { return name; }, get rows() { return rows; }, get mine() { return mine; }, get queue() { return lsJson(QK); }, get sel() { return selRow()?.uid || null; }, get filt() { return filt; }, uploads: 0, fetches: 0 });
 
   // ---- 畫面 ----
   const chip = $n('netChip'), dlg = $n('netDlg'), titleEl = $n('netTitle');
@@ -57,32 +68,61 @@
     if (view === 'board') paintBoard();
     for (const [k, x] of Object.entries(EXTRA)) if (k === view || k === 'menu') x.paint?.();
   }
+  const selRow = () => (sel && (rows.find((r) => r.uid === sel) || (mine && mine.uid === sel ? mine : null))) || rows[0] || null;
   function paintBoard() {
     for (const b of $n('nwTabs').children) b.setAttribute('aria-selected', String(b.dataset.b === tab));
     for (const b of $n('nwFilt').children) b.setAttribute('aria-selected', String(b.dataset.f === filt));
-    $n('nwFiltCar').textContent = `同一台車（${carName(curCar())}）`;
-    const list = $n('nwList'), mineEl = $n('nwMine'), me = uid();
+    $n('nwFiltCar').replaceChildren('同一台車', Object.assign(document.createElement('small'), { textContent: `（${carName(curCar())}）` }));
+    const nb = $n('nwFrNew'); if (nb) nb.hidden = lsGet(FR_SEEN) === '1';
+    const list = $n('nwList'), mineEl = $n('nwMine'), me = uid(), cur = selRow();
     list.replaceChildren(); mineEl.replaceChildren();
     const row = (n, r, to = list) => {
       const li = document.createElement('li'), a = document.createElement('span'), w = document.createElement('span'), t = document.createElement('span');
       a.className = 'n'; w.className = 'w'; t.className = 't';
-      a.textContent = String(n); w.textContent = `${r.name} · ${carName(r.car)}`; t.textContent = fmt(tab, r.t);
-      if (r.uid === me) li.className = 'me';
-      else if (window.beauRoom) { li.classList.add('tap'); li.title = '看他的車庫'; li.addEventListener('click', () => window.beauRoom.visit(r.uid, r.name)); } // 點名字：參觀他的車庫
+      a.textContent = String(n);
+      if (r.uid !== me && isFr(r.uid)) w.append(Object.assign(document.createElement('i'), { className: 'star', textContent: '★ ' }));
+      w.append(`${r.name}${r.uid === me ? '（你）' : ''} · ${carName(r.car)}`);
+      t.textContent = (cur && cur.uid === r.uid ? '👻 ' : '') + fmt(tab, r.t);
+      if (r.uid === me) li.classList.add('me');
+      if (cur && cur.uid === r.uid) li.classList.add('sel');
+      li.classList.add('tap'); li.title = r.uid === me ? '跟自己的鬼影車跑' : `選${r.name}`;
+      li.addEventListener('click', () => { if (sel === r.uid && selTap) return; sel = r.uid; selTap = true; ghostMsg = ''; paintBoard(); }); // 點一個人：下面的按鈕換成他
       li.append(a, w, t); to.append(li);
+      if (selTap && cur && cur.uid === r.uid && r.uid !== me) li.append(actsRow(r)); // 草稿第 2 張：那一行下面多一排按鈕（同一個框）
     };
     rows.forEach((r, i) => row(i + 1, r));
     const below = !!mine && !rows.some((r) => r.uid === me); // 不在前 20 名：你那一行放在捲的那一塊下面（一直看得到）
     mineEl.hidden = !below;
     if (below) { const g = document.createElement('li'); g.className = 'gap'; g.textContent = '⋮'; mineEl.append(g); row(mine.rank, mine, mineEl); }
-    const empty = $n('nwEmpty');
-    empty.hidden = !(boardErr || (!boardBusy && !rows.length));
-    empty.textContent = boardErr || (filt === 'car' ? `還沒有人開 ${carName(curCar())} 跑過。你跑一趟就是第 1 名！` : '還沒有人跑過。你跑一趟就是第 1 名！');
+    const empty = $n('nwEmpty'), nFr = Object.keys(friends()).length, onlyMe = filt === 'friends' && rows.length === 1 && rows[0].uid === me;
+    empty.hidden = !(boardErr || (!boardBusy && (!rows.length || onlyMe)));
+    empty.textContent = boardErr || (filt === 'friends' ? (nFr ? `你的朋友還沒有人跑過${TAB_NAME[tab]}。` : '還沒有朋友。在「大家」點一個人按「⭐ 加朋友」，或在「線上的人」按「☆ 加朋友」。')
+      : filt === 'car' ? `還沒有人開 ${carName(curCar())} 跑過。你跑一趟就是第 1 名！` : '還沒有人跑過。你跑一趟就是第 1 名！');
     if (boardBusy && !rows.length) { empty.hidden = false; empty.textContent = '讀取中⋯'; }
-    const gb = $n('nwGhost'), top = rows[0];
-    gb.disabled = !top || busy || !window.beauGame;
-    gb.textContent = top && top.uid === me ? '👻 跟自己的鬼影車跑' : '👻 跟第 1 名的鬼影車跑';
+    const gb = $n('nwGhost');
+    gb.disabled = !cur || busy || !G();
+    gb.textContent = !cur ? '👻 跟鬼影車跑' : cur.uid === me ? '👻 跟自己的鬼影車跑' : `👻 跟${cur.name}的鬼影車跑`;
     const gm = $n('nwGhostMsg'); gm.hidden = !ghostMsg; gm.textContent = ghostMsg;
+    $n('nwPickNote').hidden = !(filt === 'friends' && rows.length > 1); // 草稿第 1 張：朋友那一頁（點一個人，下面的按鈕就換成他）
+    $n('nwBoardNote').textContent = filt === 'friends' ? '朋友＝你按 ⭐ 加的人，還有跟你一起比過賽的人。朋友名單只有你看得到，他也不會收到通知。'
+      : '點誰都可以跟他的鬼影車跑，也可以點自己，跟自己最快的那一趟比。點別人還可以 ⭐ 加朋友、🚗 看他的車庫。';
+  }
+  function actsRow(r) { // 點了別人：⭐ 加朋友（★ 朋友＝再按一次拿掉）、🚗 看他的車庫
+    const li = document.createElement('div'), on = isFr(r.uid), fb = document.createElement('button');
+    li.className = 'acts';
+    fb.type = 'button'; fb.className = on ? 'fr on' : 'fr'; fb.textContent = on ? '★ 朋友' : '⭐ 加朋友'; fb.setAttribute('aria-pressed', String(on));
+    fb.title = on ? `${r.name}是朋友（再按一次拿掉）` : `加${r.name}當朋友`;
+    fb.addEventListener('click', (e) => { e.stopPropagation(); toggleFriend(r); });
+    li.append(fb);
+    if (window.beauRoom) { const vb = document.createElement('button'); vb.type = 'button'; vb.textContent = '🚗 看他的車庫'; vb.title = `看${r.name}的車庫`; vb.addEventListener('click', (e) => { e.stopPropagation(); window.beauRoom.visit(r.uid, r.name); }); li.append(vb); }
+    return li;
+  }
+  function toggleFriend(r) {
+    const on = isFr(r.uid), ok = !!(G() && G().setFriend && G().setFriend(r.uid, on ? null : r.name));
+    if (!ok) { ghostMsg = '朋友太多了（最多 200 個），先拿掉一些。'; paint(); return; }
+    ghostMsg = on ? `${r.name}不是朋友了。` : `${r.name}變成朋友了！在「朋友」那一頁看得到他。`;
+    if (on && filt === 'friends') { rows = rows.filter((x) => x.uid !== r.uid); sel = null; selTap = false; }
+    paint();
   }
   const close = () => { view = null; paint(); };
   async function open() {
@@ -119,35 +159,69 @@
   }
 
   // ---- 排行榜 ----
+  async function frFetch(be, key, withMe) { // 第 99 批：朋友（withMe＝和你）在這個板最好的那一筆，照秒數排
+    const u = uid(), fr = friends(), ids = Object.keys(fr).filter((x) => x !== u).slice(0, FR_MAX);
+    if (withMe && u) ids.unshift(u);
+    const got = await Promise.all(ids.map((id) => be.lbGet(key, id).then((d) => (okRow(d) ? { ...d, uid: id } : null), () => undefined)));
+    if (got.length && got.every((x) => x === undefined)) throw new Error('朋友的成績讀不到'); // 全部都錯＝雲端壞了
+    if (withMe && u && got[0] !== undefined) best[key] = got[0] ? got[0].t : null;
+    const rs = got.filter(Boolean).sort((a, b) => a.t - b.t);
+    for (const r of rs) if (r.uid !== u && fr[r.uid] && fr[r.uid] !== r.name) G()?.setFriend?.(r.uid, r.name); // 朋友改名字了：記新的
+    frCache[key] = { at: Date.now(), rows: rs.filter((r) => r.uid !== u) };
+    return rs;
+  }
+  async function friendTimes(be, b) { // 跑完說「朋友裡第幾名」：朋友（不算你）在這一種（不管哪台車）最好的秒數
+    if (!Object.keys(friends()).length) return [];
+    const c = frCache[b];
+    const rs = c && Date.now() - c.at < 60000 ? c.rows : await frFetch(be, b, false).catch(() => []);
+    return rs.filter((r) => r.uid !== uid() && isFr(r.uid)).map((r) => ({ name: r.name, t: r.t }));
+  }
   async function loadBoard() {
     const u = uid(); if (!u) return;
-    const key = filt === 'all' ? tab : `${tab}-${curCar()}`;
-    boardKey = key; boardBusy = true; boardErr = ''; rows = []; mine = null; paint();
+    const key = filt === 'car' ? `${tab}-${curCar()}` : tab, bk = `${filt}:${key}`;
+    boardKey = bk; boardBusy = true; boardErr = ''; rows = []; mine = null; paint();
     try {
       const be = await C().backend();
-      const top = await be.lbTop(key, TOP); S.fetches++;
-      if (boardKey !== key) return;
-      rows = top.filter((r) => r && typeof r.name === 'string' && typeof r.t === 'number');
-      if (!rows.some((r) => r.uid === u)) {
-        const d = await be.lbGet(key, u);
-        best[key] = d ? d.t : null;
-        if (d && boardKey === key) mine = { ...d, uid: u, rank: await be.lbRank(key, d.t) };
-      } else best[key] = rows.find((r) => r.uid === u).t;
-    } catch (e) { if (boardKey === key) boardErr = '排行榜現在打不開，等一下再試。'; console.warn('排行榜', e); }
-    if (boardKey === key) { boardBusy = false; paint(); }
+      if (filt === 'friends') {
+        const rs = await frFetch(be, key, true); S.fetches++;
+        if (boardKey !== bk) return;
+        rows = rs;
+      } else {
+        const top = await be.lbTop(key, TOP); S.fetches++;
+        if (boardKey !== bk) return;
+        rows = top.filter(okRow);
+        if (!rows.some((r) => r.uid === u)) {
+          const d = await be.lbGet(key, u);
+          best[key] = d ? d.t : null;
+          if (d && boardKey === bk) mine = { ...d, uid: u, rank: await be.lbRank(key, d.t) };
+        } else best[key] = rows.find((r) => r.uid === u).t;
+      }
+    } catch (e) { if (boardKey === bk) boardErr = '排行榜現在打不開，等一下再試。'; console.warn('排行榜', e); }
+    if (boardKey === bk) {
+      boardBusy = false;
+      if (sel && !rows.some((r) => r.uid === sel) && !(mine && mine.uid === sel)) { sel = null; selTap = false; }
+      paint();
+    }
   }
   async function raceGhost() {
-    const top = rows[0], key = boardKey, b = tab; if (!top || busy) return;
+    const r = selRow(), key = filt === 'car' ? `${tab}-${curCar()}` : tab, b = tab; if (!r || busy) return;
     busy = true; ghostMsg = '鬼影車下載中⋯'; paint();
     try {
       const be = await C().backend();
-      const g = await be.ghostGet(key, top.uid);
-      const ok = g && window.beauGame && window.beauGame.setGhost(b, { name: top.name, car: top.car, t: top.t, g });
-      ghostMsg = ok ? (b === 'hill' ? '鬼影車準備好了！開到山腳的起點門，往上開過去就一起出發。'
-        : b === 'lap' ? '鬼影車準備好了！去賽車場比賽，每一圈鬼影車都會跟你一起跑。'
-        : '鬼影車準備好了！去 400 公尺直線加速，綠燈一亮就一起出發。') : '這一趟的鬼影車壞掉了，換一個試試看。';
+      const [g, peers] = await Promise.all([be.ghostGet(key, r.uid), friendTimes(be, b)]);
+      const self = r.uid === uid(), who = self ? '你自己' : r.name;
+      const ok = g && G() && G().setGhost(b, { name: r.name, car: r.car, t: r.t, g, self, peers });
+      ghostMsg = ok ? (b === 'hill' ? `${who}的鬼影車準備好了！開到山腳的起點門，往上開過去就一起出發。`
+        : b === 'lap' ? `${who}的鬼影車準備好了！去賽車場比賽，每一圈鬼影車都會跟你一起跑。`
+        : `${who}的鬼影車準備好了！去 400 公尺直線加速，綠燈一亮就一起出發。`) : '這一趟的鬼影車壞掉了，換一個試試看。';
     } catch { ghostMsg = '下載不了，有網路再試一次。'; }
     busy = false; paint();
+  }
+  function showBoard(b, f) { // 打開排行榜（連線選單的「🏆 排行榜」、遊戲裡的「🏆 看排行榜」）
+    if (BOARDS.includes(b)) tab = b;
+    if (['all', 'friends', 'car'].includes(f)) filt = f;
+    if (filt === 'friends') lsSet(FR_SEEN, '1');
+    view = 'board'; ghostMsg = ''; sel = null; selTap = false; paint(); loadBoard();
   }
 
   // ---- 上傳：每一種每台車最好的一趟先記在這支手機，登入、有名字才傳 ----
@@ -195,6 +269,7 @@
     get name() { return name; },
     ensureName,
     askName() { view = 'name'; $n('nwNameIn').value = ''; $n('nwNameErr').hidden = true; paint(); },
+    board(b, f) { if (!C() || !chip || !dlg) return false; if (!uid()) { open(); return true; } showBoard(b, f); return true; }, // 第 99 批：遊戲裡「🏆 看排行榜」
   };
   if (chip && dlg) {
     chip.addEventListener('click', open);
@@ -207,10 +282,11 @@
     });
     $n('nwNameOk').addEventListener('click', saveName);
     $n('nwNameIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
-    $n('nwBoardBtn').addEventListener('click', () => { view = 'board'; ghostMsg = ''; paint(); loadBoard(); });
+    $n('nwBoardBtn').addEventListener('click', () => showBoard());
     $n('nwRename').addEventListener('click', () => { view = 'name'; $n('nwNameIn').value = name || ''; $n('nwNameErr').hidden = true; paint(); });
-    for (const b of $n('nwTabs').children) b.addEventListener('click', () => { if (tab === b.dataset.b) return; tab = b.dataset.b; ghostMsg = ''; loadBoard(); });
-    for (const b of $n('nwFilt').children) b.addEventListener('click', () => { if (filt === b.dataset.f) return; filt = b.dataset.f; ghostMsg = ''; loadBoard(); });
+    for (const b of $n('nwTabs').children) b.addEventListener('click', () => { if (tab === b.dataset.b) return; tab = b.dataset.b; ghostMsg = ''; sel = null; selTap = false; loadBoard(); });
+    for (const b of $n('nwFilt').children) b.addEventListener('click', () => { if (filt === b.dataset.f) return; filt = b.dataset.f; ghostMsg = ''; sel = null; selTap = false; if (filt === 'friends') lsSet(FR_SEEN, '1'); loadBoard(); });
+    window.addEventListener('beau-friends', () => { frCache = {}; if (view === 'board') paint(); }); // 加了、拿掉朋友（這裡或線上的人）：★ 跟著換
     $n('nwGhost').addEventListener('click', raceGhost);
     window.addEventListener('beau-run', onRun);
     window.addEventListener('beau-user', () => { if (!uid()) { name = null; nameFor = null; if (view && view !== 'in') close(); } else { if (view === 'in') open(); flush(); } });

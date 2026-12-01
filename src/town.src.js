@@ -732,7 +732,7 @@ function hillStep(t, dt) {
     if (s >= 0 && HILL.prev >= 0 && HILL.prev < tr.s0 && s >= tr.s0 && p.d < 6 && t.v > 0.5) { // 往上開過起點
       HILL.on = true; HILL.t = 0; HILL.shown = ''; hillHud(true);
       const b = GAME.best.hill[cur]; HILL.bs.textContent = b ? `最快 ${hillFmt(b)}` : '開到山頂！';
-      drv.toast(GH.arm?.board === 'hill' ? `爬山計時賽開始！追 👻 ${GH.arm.name}` : '爬山計時賽開始！開到山頂', 1800);
+      drv.toast(GH.arm?.board === 'hill' ? `爬山計時賽開始！追 👻 ${GH.arm.self ? '自己最快的那一趟' : GH.arm.name}` : '爬山計時賽開始！開到山頂', 1800);
       ghHillStart(t); // 錄這一趟、鬼影車出發
     }
   } else {
@@ -741,9 +741,10 @@ function hillStep(t, dt) {
     if (fin) {
       const tt = Math.round(HILL.t * 100) / 100, old = GAME.best.hill[cur], rec = !old || tt < old;
       if (rec) { GAME.best.hill[cur] = tt; save(); }
-      const vs = ghVs('hill', tt); ghHillEnd(t, tt); netHill(tt); // 交給網站的排行榜；一起比賽（net.src.js）
+      const vs = ghVs('hill', tt), card = !!vs; ghHillEnd(t, tt); netHill(tt); // 交給網站的排行榜；一起比賽（net.src.js）
       HILL.on = false; HILL.tm.textContent = hillFmt(tt); HILL.bs.textContent = rec ? '新紀錄！' : `最快 ${hillFmt(old)}`;
-      drv.toast((rec ? `到山頂了！${hillFmt(tt)}　新紀錄！` : `到山頂了！${hillFmt(tt)}（最快 ${hillFmt(old)}）`) + vs, 3200);
+      if (card) { drv.toast('', 0); ghCard({ t: tt, rec }); } // 第 99 批：跟鬼影車跑的：小卡片（比他快還是慢、朋友裡第幾名、再跑一次）
+      else drv.toast((rec ? `到山頂了！${hillFmt(tt)}　新紀錄！` : `到山頂了！${hillFmt(tt)}（最快 ${hillFmt(old)}）`) + vs, 3200);
       HILL.doneT = 4; // 結果留 4 秒
     } else if (HILL.t > 600 || !onM || (s >= 0 && s < tr.s0 - 40)) { HILL.prev = s; hillStop('爬山計時賽取消了'); return; }
     else { const txt = hillFmt(HILL.t); if (txt !== HILL.shown) { HILL.shown = txt; HILL.tm.textContent = txt; } }
@@ -2811,11 +2812,12 @@ function driveStep(dt) {
         if (drv && !drv.telemetry().paused) orStep(t); // 第 4 批：越野車場（展示台的車、起跑區）
         if (drv && !drv.telemetry().paused) ciStep(t); // 賽車場：報名處、比賽中沒有「下車」
       }
-      if (drv && DRIVE.on) { hillStep(drv.telemetry(), dt); ghHillTick(dt); } // 爬山計時賽（mountain.js）、鬼影車（ghost.src.js）
+      if (drv && DRIVE.on) { const th = drv.telemetry(); hillStep(th, dt); ghHillTick(dt); ghCardStep(dt, th); } // 爬山計時賽（mountain.js）、鬼影車（ghost.src.js）、跑完的小卡片（第 99 批）
       if (snooze.track && Math.hypot(t.x - VIL.places.track.zone.x, t.z - VIL.places.track.zone.z) > 30) snooze.track = false;
     }
   }
   if (DRIVE.on) dynoStep(dt); // 第 77 批：馬力機：螢幕、滾筒（走路也要有螢幕）
+  if (GHC.on && (!DRIVE.on || !drv || (walker && walker.mode === 'walk'))) ghCardHide(); // 第 99 批：爬山跑完的小卡片：下車、回車庫就收
   if (DRIVE.on) tripS?.dmg?.update(dt); // 撞壞的：冒煙、掉下來的零件、碎玻璃（下車走路的時候也冒煙）
   if (sleep) sleepStep(dt); // 睡覺：躺著的時候走路的停住了（mode off）；醒來（慢慢亮的時候）就可以走了
   if (doorFade) fadeStep(dt); // 走進門口：黑掉 → 換成房子裡面（樓上、外面）→ 亮起來

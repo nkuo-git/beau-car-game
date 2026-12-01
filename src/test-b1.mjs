@@ -1080,7 +1080,7 @@ const dg = await p.evaluate(() => ({ chk: window.__ghChk, res: document.getEleme
 console.log('  drag ghost:', JSON.stringify(dg));
 check(dg.chk.opp.vis && dg.chk.opp.dx < 0.05, `again (再比一次): the opponent's car is on its lane where it really is, not left behind at the finish (${dg.chk.opp.dx} m off at ${dg.chk.opp.x} m)`);
 check(dg.chk.play === 'drag' && dg.chk.vis && dg.chk.dx < 0.01 && Math.abs(dg.chk.z - dg.chk.lane) < 0.01 && dg.chk.see, `again with the ghost: the see-through ghost runs in your lane exactly as recorded (${dg.chk.dx} m off)`);
-check(/👻 剛才的你 [0-9.]+ 秒：你(比鬼影(快|慢) [0-9.]+ 秒|跟鬼影一樣快！)/.test(dg.res) && dg.runs === 2, `the result says how you did against the ghost (${(dg.res.match(/👻[^。]*秒/) || [''])[0]})`);
+check(/👻 剛才的你 [0-9.]+ 秒：你(比他(快|慢) [0-9.]+ 秒！?|跟他一樣快！)/.test(dg.res) && dg.runs === 2, /* 第 99 批：寫「他」（自己的鬼影車寫「自己」） */ `the result says how you did against the ghost (${(dg.res.match(/👻[^。]*秒/) || [''])[0]})`);
 await p.evaluate(() => window.beauGame.clearGhost());
 await p.evaluate(() => document.getElementById('raceBack').click());
 di = await driveInfo();

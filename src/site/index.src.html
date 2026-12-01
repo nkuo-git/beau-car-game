@@ -154,7 +154,7 @@
       </div>
       <div class="nw-me"><span>別人找我比賽</span><button type="button" class="nw-tog" id="nwInvTog" aria-pressed="true">開</button></div>
       <details class="nw-blk" id="nwBlk" hidden><summary id="nwBlkSum">封鎖的人</summary><ul class="nw-who" id="nwBlkList"></ul></details>
-      <p class="cl-note">🏁 找他比賽　🚗 看他的車庫　🚫 封鎖（他看不到你，你也看不到他）</p>
+      <p class="cl-note">按「☆ 加朋友」就變成「★ 朋友」，再按一次就拿掉。他不用按好，也不會收到通知。跟他比過賽，也會自己變成朋友。🚫 封鎖＝他看不到你，你也看不到他。</p>
       <button type="button" class="nw-link" id="nwLeaveW">離開世界（別人看不到我）</button>
     </div>
     <div class="cl-sec" id="nwRace" hidden>
@@ -179,12 +179,14 @@
     </div>
     <div class="cl-sec" id="nwBoard" hidden>
       <div class="nw-tabs" id="nwTabs" role="tablist"><button type="button" data-b="drag" role="tab">400 公尺</button><button type="button" data-b="lap" role="tab">賽車場一圈</button><button type="button" data-b="hill" role="tab">爬山</button></div>
-      <div class="nw-tabs nw-two" id="nwFilt" role="tablist"><button type="button" data-f="all" role="tab">大家</button><button type="button" data-f="car" role="tab" id="nwFiltCar">同一台車</button></div>
+      <div class="nw-tabs" id="nwFilt" role="tablist"><button type="button" data-f="all" role="tab">大家</button><button type="button" data-f="friends" role="tab" id="nwFiltFr">朋友<span class="nw-new" id="nwFrNew">新</span></button><button type="button" data-f="car" role="tab" id="nwFiltCar">同一台車</button></div>
       <ol class="nw-list nw-scroll" id="nwList"></ol>
       <ol class="nw-list" id="nwMine" hidden></ol>
       <p class="cl-note nw-empty" id="nwEmpty" hidden></p>
-      <button type="button" class="imp-yes cl-btn" id="nwGhost">👻 跟第 1 名的鬼影車跑</button>
+      <p class="cl-note" id="nwPickNote" hidden>點一個人，下面的按鈕就換成他。</p>
+      <button type="button" class="imp-yes cl-btn" id="nwGhost">👻 跟鬼影車跑</button>
       <p class="cl-note" id="nwGhostMsg" hidden></p>
+      <p class="cl-note" id="nwBoardNote"></p>
       <p class="cl-note">不用同時上線。你的最好成績會自己上傳。</p>
     </div>
   </div>

@@ -896,16 +896,25 @@ body.racing .updatebar, body.driving .updatebar, body.fs .updatebar { display: n
 .nw-list { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .nw-scroll { max-height: min(42dvh, 340px); overflow-y: auto; overscroll-behavior: contain; }
 .nw-list[hidden] { display: none; }
-.nw-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 38px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+.nw-list li { flex-shrink: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 38px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
 .nw-list li.me { outline: 1.5px solid var(--accent); }
 .nw-list li.gap { min-height: 0; padding: 0; background: none; text-align: center; color: var(--ink-soft); display: block; line-height: 1; }
 .nw-list .n { text-align: center; font: 700 17px "Barlow Condensed", "Noto Sans TC", sans-serif; color: var(--ink-soft); }
 .nw-list .w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nw-list .t { font: 700 17px "Barlow Condensed", "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
 .nw-empty[hidden] { display: none; }
+/* 第 99 批：排行榜的朋友、點一個人（草稿 https://claude.ai/artifact/CjJeyMyuXNaDsSTGGnmMEZ 第 1、2、3 張） */
+.nw-tabs button small { display: block; font-size: 10px; font-weight: 500; }
+.nw-new { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 5px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 800; line-height: 15px; vertical-align: 1px; }
+.nw-new[hidden] { display: none; }
+.nw-list li.sel { background: #3a2416; background: color-mix(in srgb, var(--accent) 20%, var(--surface-2)); outline: 2px solid var(--accent); }
+.nw-list .star { color: #ffcc33; font-style: normal; }
+.nw-list li .acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 2px 0 2px; }
+.nw-list li .acts button { min-width: 0; min-height: 40px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font: 700 14px "Noto Sans TC", system-ui, sans-serif; cursor: pointer; }
+.nw-list li .acts .fr.on, .nw-ppl .fr.on { border-color: #ffcc33; color: #ffcc33; }
 /* 大家的世界（site/world.js；草稿 https://claude.ai/artifact/QDwK28dEsEkumkvR2AiP9Y） */
 .nw-who { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.nw-who li { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 8px; border-radius: 11px; background: var(--surface-2); font-size: 14px; }
+.nw-who li { flex-shrink: 0; display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 8px; border-radius: 11px; background: var(--surface-2); font-size: 14px; }
 .nw-who .ava { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #1a0d05; font-weight: 800; font-size: 14px; }
 .nw-who .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nw-who .nm small { color: var(--ink-soft); font-size: 12px; }
@@ -916,6 +925,11 @@ body.racing .updatebar, body.driving .updatebar, body.fs .updatebar { display: n
 .nw-ppl .nm b, .nw-ppl .nm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nw-ppl button { min-width: 34px; padding: 0 7px; }
 .nw-ppl button.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.nw-ppl li.pp { flex-direction: column; align-items: stretch; gap: 7px; padding: 8px; }
+.nw-ppl .pp1 { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 30px; }
+.nw-ppl .pp2 { display: flex; gap: 6px; }
+.nw-ppl .pp2 button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 4px; white-space: nowrap; }
+.nw-ppl .fr { min-height: 36px; padding: 0 10px; }
 .nw-key { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 2px solid #ffcc33; border-radius: 12px; background: var(--surface-2); }
 .nw-key-top { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-soft); }
 .nw-key-top span { flex: 1; min-width: 0; }

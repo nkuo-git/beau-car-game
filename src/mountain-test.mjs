@@ -2,6 +2,7 @@
 //   1 開局：「去山頂」的按鈕、山的大小（高度、山路多長）、路線、路面、警察的路網接上山路
 //   2 GC8 從山腳開上山：爬山計時賽開始、到山頂停、記最快的（存檔）；車子貼著路面（高度）；看效能（山腳、半山、山頂）
 //     這一趟錄下來（鬼影車排行榜：'beau-run'）→ 當鬼影車再跑一次（比較慢）：鬼影車照錄的跑、半透明、在前面、到了說比鬼影慢
+//     第 99 批：到了是一張小卡片（比我自己慢幾秒、👻 再跑一次、沒有網站＝沒有 🏆 看排行榜）；跟自己的鬼影車＋兩個朋友的秒數：再跑一次搬到起點前面、比自己快、朋友裡第 2 名、停下來再開走卡片收起來
 //   3 山頂下車走路：腳下的高度、走到涼亭、觀景台的欄杆擋人
 //   4 開下山：一路貼著路面、不會飛出去
 //   5 換怪獸卡車：從泥土捷徑直接爬上山頂；輾扁山上的樹、護欄（扁在地上、不報警）；涼亭不輾
@@ -243,16 +244,69 @@ check(mid.r && mid.vis && Math.abs(mid.gt - mid.hillT) < 0.05 && mid.off < 0.05 
 check(mid.sg > mid.sm + 20, `the ghost (faster run) is ahead of you (road ${mid.sg} m vs ${mid.sm} m)`);
 check(mid.see && mid.tag && mid.parent && !mid.inVillage, 'the ghost is see-through, has a name tag, and is not part of the village (no crushing, no colliders)');
 perf.ghost = await drawAndShot('1b-ghost');
+// 第 99 批：跟鬼影車跑的，到了是一張小卡片（草稿第 5 張）：時間、比他快／慢幾秒、朋友裡第幾名、👻 再跑一次、🏆 看排行榜（試做頁沒有網站＝不出現）
+const cardNow = () => p.evaluate(() => {
+  const e = document.querySelector('#stage .gh-res'); if (!e) return null;
+  const L = e.querySelectorAll('.gh-ln'), B = e.querySelectorAll('.gh-bt button'), r = e.getBoundingClientRect(), hu = window.__HILL().el?.getBoundingClientRect();
+  return { on: !e.hidden && getComputedStyle(e).display !== 'none', t1: e.querySelector('.gh-r1').textContent, vs: L[0].hidden ? '' : L[0].textContent, win: !!L[0].querySelector('em.w'), rk: L[1].hidden ? '' : L[1].textContent,
+    again: B[0] && !B[0].hidden ? B[0].textContent : '', board: !!B[1] && !B[1].hidden, box: [r.left, r.top, r.right, r.bottom].map(Math.round), hud: hu && !window.__HILL().el.hidden ? [hu.left, hu.top, hu.right, hu.bottom].map(Math.round) : null, w: innerWidth };
+});
+const hillF = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 const again = await p.evaluate(() => {
   const D = window.__D(), V = D.VIL, M = V.mountain, H = window.__H, t1 = D.drv.telemetry(), pts = V.route(t1.x, t1.z, 'mountain').pts;
-  let said = '';
-  const r = H.follow(pts, 300, { vmax: 12, until: () => { const Hl = window.__HILL(); if (!Hl.on && !said) said = [...document.querySelectorAll('#stage *')].map((e) => (e.children.length ? '' : e.textContent)).find((x) => /鬼影/.test(x)) || '-'; return !Hl.on; } });
+  const r = H.follow(pts, 300, { vmax: 12, until: () => !window.__HILL().on });
   H.stop(); const Hl = window.__HILL();
-  return { r, t: +Hl.t.toFixed(2), best: window.__G().best.hill.gc8, el: Hl.el.textContent, said, runs: window.__runs.length };
+  return { r, t: Math.round(Hl.t * 100) / 100, best: window.__G().best.hill.gc8, el: Hl.el.textContent, runs: window.__runs.length };
 });
-console.log('  again (slow):', JSON.stringify(again));
+const c1 = await cardNow();
+console.log('  again (slow):', JSON.stringify(again), JSON.stringify(c1));
 check(again.r.until && again.t > up.best && again.best === up.best && /最快/.test(again.el), `a slower climb (${again.t} s) keeps the best time (${again.best} s)`);
-check(/比鬼影慢 [0-9.]+ 秒/.test(again.said) && again.runs === 2, `at the top: 「${again.said}」; that run is sent too (the website keeps only the best)`);
+const slow = /^👻 比我自己慢 ([0-9.]+) 秒$/.exec(c1?.vs || '');
+check(again.runs === 2 && !!c1 && c1.on && c1.t1 === `🏁 到山頂了！${hillF(again.t)}` && !!slow && Math.abs(+slow[1] - (again.t - up.best)) < 0.011 && !c1.win, `at the top a small card: 「${c1?.t1}」「${c1?.vs}」 (orange); that run is sent too (the website keeps only the best)`);
+check(!!c1 && c1.again === '👻 再跑一次' && !c1.board && !c1.rk, `the card has 👻 再跑一次; no 🏆 看排行榜 on the trial page (no website) and no friends rank without friends (${c1?.again} / ${c1?.board} / ${c1?.rk})`);
+check(!!c1 && c1.box[0] >= 0 && c1.box[2] <= c1.w && (!c1.hud || c1.hud[3] <= c1.box[1] || c1.hud[2] <= c1.box[0]), `the card is on screen and does not cover the timer (${JSON.stringify(c1 && { card: c1.box, timer: c1.hud })})`);
+perf.card = await drawAndShot('1c-card');
+// 跟自己的鬼影車（剛才慢的那一趟）＋兩個朋友的秒數：👻 再跑一次 → 起點前面 → 再開上去：比自己快、朋友裡第 2 名
+const armed2 = await p.evaluate(async () => {
+  const r = window.__runs[1], ok = window.beauGame.setGhost('hill', { name: '大便龍車神', car: r.car, t: r.t, g: r.g, self: true, peers: [{ name: '快的', t: 1.5 }, { name: '慢的', t: 3000 }, { name: '壞的', t: 'x' }, null] });
+  for (let i = 0; i < 400 && !window.beauGame.ghost?.ready; i++) await new Promise((res) => setTimeout(res, 50));
+  return { ok, g: window.beauGame.ghost };
+});
+check(armed2.ok && armed2.g.self === true && armed2.g.peers === 2 && armed2.g.t === again.t, `your own (slow) run as the ghost, with two friends' times (bad ones dropped) (${JSON.stringify(armed2.g)})`);
+const retry = await p.evaluate(() => {
+  const D = window.__D(), M = D.VIL.mountain, H = window.__H;
+  window.__D().drv.toast('', 0);
+  document.querySelector('#stage .gh-res .gh-bt button.go').click();
+  const toast = document.querySelector('#stage .dv-toast')?.textContent || '';
+  H.step(30);
+  const t = D.drv.telemetry(), pr = M.road.project(t.x, t.z, 20), o = M.road.at(pr.s), Hl = window.__HILL();
+  const dh = Math.atan2(Math.sin(t.heading - Math.atan2(-o.tz, o.tx)), Math.cos(t.heading - Math.atan2(-o.tz, o.tx)));
+  return { s: +pr.s.toFixed(1), s0: +M.trial.s0.toFixed(1), d: +pr.d.toFixed(2), dh: +Math.abs(dh).toFixed(2), v: +t.v.toFixed(2), on: Hl.on, hud: !Hl.el.hidden, card: !document.querySelector('#stage .gh-res').hidden, toast };
+});
+console.log('  retry:', JSON.stringify(retry));
+check(Math.abs(retry.s - (retry.s0 - 24)) < 2.5 && retry.d < 1.5 && retry.dh < 0.15 && Math.abs(retry.v) < 0.5 && !retry.on && !retry.hud && !retry.card, `👻 再跑一次 → the car is put on the road 24 m before the start gate, facing up, the card and the timer go away (s ${retry.s} vs gate ${retry.s0}, ${retry.d} m off the middle)`);
+check(/^回到起點前面了！往上開過起點門，👻 自己一起出發$/.test(retry.toast), `it says 「${retry.toast}」`);
+const fast = await p.evaluate(() => {
+  const D = window.__D(), V = D.VIL, H = window.__H, t1 = D.drv.telemetry(), pts = V.route(t1.x, t1.z, 'mountain').pts;
+  let start = '';
+  const r = H.follow(pts, 300, { vmax: 24, until: () => { const Hl = window.__HILL(); if (Hl.on && !start) start = document.querySelector('#stage .dv-toast')?.textContent || '-'; return !!start && !Hl.on; } });
+  const Hl = window.__HILL();
+  return { r: r.until, start, t: Math.round(Hl.t * 100) / 100 };
+});
+const c2 = await cardNow();
+console.log('  fast (vs your own ghost):', JSON.stringify(fast), JSON.stringify(c2));
+const quick = /^👻 比自己快 ([0-9.]+) 秒！$/.exec(c2?.vs || '');
+check(fast.r && /追 👻 自己最快的那一趟/.test(fast.start), `drove up again: 「${fast.start}」`);
+check(!!c2 && c2.on && !!quick && Math.abs(+quick[1] - (again.t - fast.t)) < 0.011 && c2.win && c2.rk === '🏆 你在朋友裡是第 2 名', `faster than your own ghost: 「${c2?.vs}」 (green), 「${c2?.rk}」 (one friend 0:01.50 is faster, one 50:00.00 slower)`);
+const away = await p.evaluate(() => {
+  const D = window.__D(), V = D.VIL, H = window.__H, el = document.querySelector('#stage .gh-res');
+  H.stop(); const still = !el.hidden;
+  const t1 = D.drv.telemetry(), pts = V.route(t1.x, t1.z, 'mountain').pts;
+  const r = H.follow(pts, 6, { vmax: 8, until: (t) => Math.abs(t.v) > 5 });
+  const gone = el.hidden; H.stop();
+  return { still, gone, r: r.until };
+});
+check(away.still && away.r && away.gone, `the card stays while you stop and goes away when you drive off (${JSON.stringify(away)})`);
 
 // ================= 3 山頂下車走路 =================
 const walk = await p.evaluate(() => {

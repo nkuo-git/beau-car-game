@@ -5,7 +5,9 @@
 //   3 跑完一趟（遊戲發 'beau-run'）→ 傳到 lb/hill-gc8 和 lb/hill（名字、車、秒數＋鬼影車）；慢的不傳；快的蓋過去
 //   4 登出時跑的先記在這支手機 → 登入以後自己傳上去
 //   5 排行榜：400 公尺（前 20 名、順序、名字 · 車、秒數）；不在前 20 名也列出自己第幾名；同一台車只有那台；爬山有你（框起來）
-//   6 「👻 跟第 1 名的鬼影車跑」→ 下載 → 遊戲的 beauGame.ghost 有了、鬼影車載好；說要去哪裡
+//   6 一開始選第 1 名：「👻 跟車手1號的鬼影車跑」→ 下載 → 遊戲的 beauGame.ghost 有了、鬼影車載好；說要去哪裡
+//   6b 第 99 批（朋友）：點別人（👻 搬到他那一行、⭐ 加朋友、🚗 看他的車庫）→ 加朋友（★、存檔、雲端存檔）→「朋友」那一頁（新、只有朋友和你、照秒數、朋友改名字記新的）
+//      跟朋友的鬼影車跑（peers＝朋友的秒數）、點自己＝跟自己的、拿掉朋友、遊戲裡「🏆 看排行榜」＝beauNetUI.board、沒有朋友的說明
 //   7 排行榜打不開（雲端錯誤）→ 說「等一下再試」
 import http from 'node:http';
 import fs from 'node:fs';
@@ -53,6 +55,7 @@ for (const [i, car, t] of [[0, 'gtr', 62.4], [1, 'gc8', 71.8], [2, 'jesko', 80.1
 const pack1 = (xs) => { const s = [Math.round(xs[0] * 10)], buf = Buffer.alloc((xs.length - 1) * 2); let prev = s[0]; xs.slice(1).forEach((x, i) => { const v = Math.round(x * 10); buf.writeInt16LE(v - prev, i * 2); prev = v; }); return { hz: 10, c: 1, n: xs.length, s, d: buf.toString('base64') }; };
 const dragXs = []; for (let i = 0; i <= 95; i++) { const tt = i / 10, go = Math.max(0, tt - 0.2); dragXs.push(Math.min(410, 4.94 * go * go)); }
 seed('lb/drag/ghosts/p0', { name: '車手1號', car: 'jesko', t: 8.9, ...pack1(dragXs) });
+seed('lb/drag/ghosts/p2', { name: '車手3號', car: 'p918', t: 9.16, ...pack1(dragXs.map((x) => x * 0.97)) }); // 第 99 批：朋友的鬼影車
 // 爬山：你跑的那一趟（c＝3：x、z、方向）
 const pack3 = (pts) => { const q = (p) => [Math.round(p[0] * 10), Math.round(p[1] * 10), Math.round(p[2] * 100)], s = q(pts[0]), buf = Buffer.alloc((pts.length - 1) * 6); let prev = s.slice(); pts.slice(1).forEach((p, i) => { const v = q(p); for (let j = 0; j < 3; j++) { buf.writeInt16LE(v[j] - prev[j], (i * 3 + j) * 2); prev[j] = v[j]; } }); return { hz: 10, c: 3, n: pts.length, s, d: buf.toString('base64') }; };
 const hillPts = (t) => { const pts = []; for (let i = 0; i <= t * 10; i++) pts.push([-252 + i * 0.1, -70 - i * 1.2, 1.57]); return pts; };
@@ -192,14 +195,16 @@ await p.waitForFunction(() => document.getElementById('status')?.hidden && windo
   await run({ board: 'drag', car: 'gc8', t: 13.82, g: pack1(dragXs.map((x) => x * 0.6)) });
   await waitFor(() => [...document.querySelectorAll('#nwList li, #nwMine li')].some((li) => li.classList.contains('me')));
   const r = await rowsNow();
-  const tabs = await p.evaluate(() => [...document.querySelectorAll('#nwTabs button, #nwFilt button')].map((b) => `${b.textContent}${b.getAttribute('aria-selected') === 'true' ? '*' : ''}`));
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('#nwTabs button, #nwFilt button')].map((b) => `${[...b.childNodes].filter((n) => !n.classList?.contains('nw-new')).map((n) => n.textContent).join('')}${b.getAttribute('aria-selected') === 'true' ? '*' : ''}`));
+  const badge = await p.evaluate(() => { const e = document.getElementById('nwFrNew'); return !!e && !e.hidden && getComputedStyle(e).display !== 'none' && e.textContent; });
   console.log('5', el(), JSON.stringify(tabs), JSON.stringify(r.slice(0, 3)), JSON.stringify(r.slice(-3)));
-  check(tabs.join() === '400 公尺*,賽車場一圈,爬山,大家*,同一台車（GC8）', `tabs 400 公尺／賽車場一圈／爬山 and 大家／同一台車（GC8） (${tabs})`);
+  check(tabs.join() === '400 公尺*,賽車場一圈,爬山,大家*,朋友,同一台車（GC8）' && badge === '新', `tabs 400 公尺／賽車場一圈／爬山 and 大家／朋友（新）／同一台車（GC8） (${tabs}; badge ${badge})`);
   const top = r.filter((x) => !x.gap && !x.me);
-  check(top.length === 20 && top[0].txt === '1|車手1號 · JESKO|8.90' && top[1].txt.startsWith('2|車手2號 · GT-R') && top.every((x, i) => x.txt.startsWith(`${i + 1}|`)), `top 20 in order: 「1 | 車手1號 · JESKO | 8.90」… (${top.length} rows)`);
+  const sel0 = await p.evaluate(() => [...document.querySelectorAll('#nwList li.sel')].map((li) => li.querySelector('.n').textContent));
+  check(top.length === 20 && top[0].txt === '1|車手1號 · JESKO|👻 8.90' && top[1].txt.startsWith('2|車手2號 · GT-R') && top.every((x, i) => x.txt.startsWith(`${i + 1}|`)) && sel0.join() === '1', `top 20 in order: 「1 | 車手1號 · JESKO | 👻 8.90」 (the 1st is picked to start with)… (${top.length} rows, picked ${sel0})`);
   const mine = r[r.length - 1];
   const vis = await p.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), m = document.querySelector('#nwMine li.me'); return { mine: m ? Math.round(m.getBoundingClientRect().bottom) : null, ghost: Math.round(r('nwGhost').bottom), h: innerHeight }; });
-  check(r[r.length - 2].gap && mine.me && mine.txt === '26|大便龍車神 · GC8|13.82' && vis.mine != null && vis.mine < vis.h && vis.ghost <= vis.h, `you're not in the top 20 → ⋮ then your own row, framed: 「${mine.txt}」; your row and the ghost button are on screen without scrolling (${JSON.stringify(vis)})`);
+  check(r[r.length - 2].gap && mine.me && mine.txt === '26|大便龍車神（你） · GC8|13.82' && vis.mine != null && vis.mine < vis.h && vis.ghost <= vis.h, `you're not in the top 20 → ⋮ then your own row, framed: 「${mine.txt}」; your row and the ghost button are on screen without scrolling (${JSON.stringify(vis)})`);
   await p.screenshot({ path: `${prefix}-5-board.png` });
   await p.click('#nwFiltCar');
   await waitFor(() => document.querySelectorAll('#nwList li').length && [...document.querySelectorAll('#nwList .w')].every((w) => / · GC8$/.test(w.textContent)));
@@ -209,7 +214,7 @@ await p.waitForFunction(() => document.getElementById('status')?.hidden && windo
   await p.click('#nwFilt [data-f="all"]');
   await waitFor(() => document.querySelectorAll('#nwList li').length === 4);
   const rh = await rowsNow();
-  check(rh.length === 4 && /^1\|山道1 · .+\|1:02\.40$/.test(rh[0].txt) && /^2\|大便龍車神 · GC8\|1:10\.25$/.test(rh[1].txt) && rh[1].me && !rh[0].me && /\|1:20\.10$/.test(rh[3].txt), `爬山: you're 2nd (framed) with 1:10.25 (${rh.map((x) => x.txt).join(' / ')})`);
+  check(rh.length === 4 && /^1\|山道1 · .+\|👻 1:02\.40$/.test(rh[0].txt) && /^2\|大便龍車神（你） · GC8\|1:10\.25$/.test(rh[1].txt) && rh[1].me && !rh[0].me && /\|1:20\.10$/.test(rh[3].txt), `爬山: you're 2nd (framed) with 1:10.25 (${rh.map((x) => x.txt).join(' / ')})`);
   await p.screenshot({ path: `${prefix}-5-hill.png` });
 }
 
@@ -222,12 +227,77 @@ await p.waitForFunction(() => document.getElementById('status')?.hidden && windo
   const ok = await waitFor(() => window.beauGame.ghost && !document.getElementById('nwGhostMsg').hidden && !/下載中/.test(document.getElementById('nwGhostMsg').textContent));
   const gst = await p.evaluate(() => ({ g: window.beauGame.ghost, msg: document.getElementById('nwGhostMsg').textContent }));
   console.log('6', el(), JSON.stringify(gst));
-  check(label === '👻 跟第 1 名的鬼影車跑' && ok && gst.g.board === 'drag' && gst.g.name === '車手1號' && gst.g.car === 'jesko' && gst.g.t === 8.9 && /400 公尺/.test(gst.msg), `「👻 跟第 1 名的鬼影車跑」 → the game has 車手1號's 400 m ghost (JESKO 8.90) → 「${gst.msg}」`);
+  check(label === '👻 跟車手1號的鬼影車跑' && ok && gst.g.board === 'drag' && gst.g.name === '車手1號' && gst.g.car === 'jesko' && gst.g.t === 8.9 && gst.g.self === false && gst.g.peers === 0 && /^車手1號的鬼影車準備好了！去 400 公尺/.test(gst.msg), `「${label}」 → the game has 車手1號's 400 m ghost (JESKO 8.90; no friends yet) → 「${gst.msg}」`);
   const ready = await waitFor(() => window.beauGame.ghost?.ready, null, 120000);
   check(ready, 'the ghost car (light car, see-through) is built and waiting');
   await p.screenshot({ path: `${prefix}-6-ghost.png` });
   const bad = await p.evaluate(() => [window.beauGame.setGhost('drag', { name: 'x', car: 'gc8', t: 9, g: { hz: 10, c: 3, n: 2, s: [0, 0, 0], d: 'AAAAAAAA' } }), window.beauGame.setGhost('hill', { name: 'x', car: 'gc8', t: 9, g: { hz: 10, c: 3, n: 5, s: [0, 0, 0], d: 'AAAA' } }), window.beauGame.setGhost('nope', {})]);
   check(bad.every((x) => x === false) && (await p.evaluate(() => window.beauGame.ghost?.name)) === '車手1號', `broken ghosts (wrong kind, wrong length, unknown board) are refused, the good one stays (${bad})`);
+}
+
+// ---- 6b 朋友（第 99 批；草稿 https://claude.ai/artifact/CjJeyMyuXNaDsSTGGnmMEZ 第 1、2 張）----
+{
+  const B = () => p.evaluate(() => {
+    const $ = (id) => document.getElementById(id), li = [...document.querySelectorAll('#nwList > li, #nwMine:not([hidden]) > li')];
+    return { rows: li.filter((x) => !x.classList.contains('gap')).map((x) => [...x.children].filter((c) => !c.classList.contains('acts')).map((c) => c.textContent).join('|')),
+      sel: li.filter((x) => x.classList.contains('sel')).map((x) => x.querySelector('.n').textContent), acts: [...document.querySelectorAll('#nwList .acts button')].map((x) => x.textContent),
+      fr: document.querySelector('#nwList .acts .fr')?.getAttribute('aria-pressed') ?? null, ghost: $('nwGhost').textContent, gdis: $('nwGhost').disabled,
+      msg: $('nwGhostMsg').hidden ? '' : $('nwGhostMsg').textContent, empty: $('nwEmpty').hidden ? '' : $('nwEmpty').textContent, pick: !$('nwPickNote').hidden, note: $('nwBoardNote').textContent,
+      badge: !$('nwFrNew').hidden, tabs: [...document.querySelectorAll('#nwTabs [aria-selected="true"], #nwFilt [aria-selected="true"]')].map((x) => x.dataset.b || x.dataset.f).join(), busy: window.__beauNet.view, friends: window.beauGame.friends(), g: window.beauGame.ghost,
+      clear: (() => { const s = document.querySelector('#nwList > li.sel'); if (!s) return null; const a = s.querySelector('.acts'), n = s.nextElementSibling, R = s.getBoundingClientRect(); return (!a || a.getBoundingClientRect().bottom <= R.bottom + 0.5) && (!n || n.getBoundingClientRect().top >= R.bottom - 0.5); })() }; // 選的那一行要長高放得下兩顆按鈕（不能被下一行蓋住）
+  });
+  // 大家（400 公尺）：點第 3 名
+  await p.click('#nwList > li:nth-child(3)');
+  const b1 = await B();
+  console.log('6b', el(), JSON.stringify({ rows: b1.rows.slice(0, 4), sel: b1.sel, acts: b1.acts, ghost: b1.ghost, note: b1.note }));
+  check(b1.sel.join() === '3' && /\|👻 9\.16$/.test(b1.rows[2]) && !/👻/.test(b1.rows[0]) && b1.acts.join() === '⭐ 加朋友,🚗 看他的車庫' && b1.fr === 'false' && b1.ghost === '👻 跟車手3號的鬼影車跑', `tap 3rd (車手3號): 👻 moves to his time, ⭐ 加朋友 / 🚗 看他的車庫 under his row, 「${b1.ghost}」`);
+  check(/點自己/.test(b1.note) && !b1.pick, `大家: the note says you can tap anyone, even yourself (${b1.note})`);
+  check(b1.clear === true, 'his row grows to hold the two buttons: the next row starts below it (in the scroll box rows never squash)');
+  await p.screenshot({ path: `${prefix}-6b-pick.png` });
+  await p.click('#nwList .acts .fr');
+  await p.waitForTimeout(700); // save() 等 0.3 秒才寫
+  const b2 = await B(), saved = await p.evaluate(() => JSON.parse(localStorage.getItem('carid.tune')).friends);
+  check(b2.fr === 'true' && b2.acts[0] === '★ 朋友' && /^3\|★ 車手3號 · /.test(b2.rows[2]) && b2.friends.p2 === '車手3號' && saved?.p2 === '車手3號' && /^車手3號變成朋友了！/.test(b2.msg), `⭐ 加朋友 → 「★ 朋友」, a ★ before his name, kept in the game save (${JSON.stringify(saved)}) → 「${b2.msg}」`);
+  let cloud = null; for (let i = 0; i < 40 && !cloud; i++) { const d = SAVES.get(ME), tu = d?.keys?.['carid.tune']; if (tu && /"friends":\{"p2":"車手3號"\}/.test(tu)) cloud = tu.length; else await new Promise((r) => setTimeout(r, 250)); }
+  check(!!cloud, `the friends list goes up with the cloud save (${cloud} characters)`);
+  const api = await p.evaluate(() => [window.beauGame.setFriend('p7', '車手8號'), window.beauGame.setFriend('../x', '壞'), window.beauGame.setFriend('p7', '車手8號'), window.beauGame.isFriend('p7'), window.beauGame.isFriend('p3')]);
+  check(api.join() === 'true,false,true,true,false', `beauGame.setFriend / isFriend (racing together uses it): bad ids refused (${api})`);
+  FS.get('lb/drag/runs/p7').name = '車手八號'; // 他改名字了
+  // 朋友那一頁
+  await p.click('#nwFilt [data-f="friends"]');
+  await waitFor(() => !document.getElementById('nwEmpty').textContent.includes('讀取') && document.querySelectorAll('#nwList > li').length === 3);
+  const b3 = await B();
+  console.log('   friends:', JSON.stringify({ rows: b3.rows, sel: b3.sel, ghost: b3.ghost, badge: b3.badge, friends: b3.friends, note: b3.note }));
+  check(b3.tabs === 'drag,friends' && !b3.badge && b3.rows.length === 3 && /^1\|★ 車手3號 · .+\|👻 9\.16$/.test(b3.rows[0]) && /^2\|★ 車手八號 · .+\|9\.81$/.test(b3.rows[1]) && b3.rows[2] === '3|大便龍車神（你） · GC8|13.82', `朋友: only friends and you, fastest first (${b3.rows.join(' / ')}); the 新 badge is gone`);
+  check(b3.friends.p7 === '車手八號' && b3.pick && /^朋友＝你按 ⭐ 加的人/.test(b3.note) && b3.ghost === '👻 跟車手3號的鬼影車跑', `a friend who changed his name is remembered with the new name (${b3.friends.p7}); 「點一個人，下面的按鈕就換成他」; the friends note`);
+  await p.screenshot({ path: `${prefix}-6b-friends.png` });
+  await p.click('#nwGhost');
+  await waitFor(() => window.beauGame.ghost?.name === '車手3號' && !/下載中/.test(document.getElementById('nwGhostMsg').textContent));
+  const b4 = await B();
+  check(b4.g.name === '車手3號' && b4.g.car === 'p918' && b4.g.t === 9.16 && b4.g.self === false && b4.g.peers === 2 && /^車手3號的鬼影車準備好了！/.test(b4.msg), `「👻 跟車手3號的鬼影車跑」 → his ghost, with both friends' times for 「朋友裡第幾名」 (${JSON.stringify(b4.g)})`);
+  await p.click('#nwList > li.me');
+  const b5 = await B();
+  check(b5.sel.join() === '3' && b5.ghost === '👻 跟自己的鬼影車跑' && !b5.acts.length, `tap yourself: 「${b5.ghost}」 (no ⭐ for yourself)`);
+  await p.click('#nwGhost');
+  await waitFor(() => window.beauGame.ghost?.self && !/下載中/.test(document.getElementById('nwGhostMsg').textContent));
+  const b6 = await B();
+  check(b6.g.self === true && b6.g.name === '大便龍車神' && b6.g.t === 13.82 && b6.g.peers === 2 && /^你自己的鬼影車準備好了！/.test(b6.msg), `your own ghost (13.82) → 「${b6.msg}」`);
+  await p.click('#nwList > li:nth-child(2)');
+  await p.click('#nwList .acts .fr');
+  const b7 = await B();
+  check(b7.rows.length === 2 && !b7.rows.some((x) => /車手八號/.test(x)) && !b7.friends.p7 && b7.msg === '車手八號不是朋友了。', `★ 朋友 again → 「${b7.msg}」, he leaves the friends list (${b7.rows.join(' / ')})`);
+  // 遊戲裡跑完的「🏆 看排行榜」
+  await p.click('#netX');
+  const opened = await p.evaluate(() => window.beauNetUI.board('hill', 'friends'));
+  await waitFor(() => !document.getElementById('nwBoard').closest('[hidden]') && !document.getElementById('nwEmpty').textContent.includes('讀取'));
+  const b8 = await B();
+  check(opened && b8.tabs === 'hill,friends' && b8.rows.length === 1 && /^1\|大便龍車神（你） · GC8\|👻 1:10\.25$/.test(b8.rows[0]) && b8.empty === '你的朋友還沒有人跑過爬山。', `beauNetUI.board('hill', 'friends') (the game's 🏆 看排行榜) opens 爬山 · 朋友: just you, 「${b8.empty}」`);
+  await p.evaluate(() => window.beauGame.setFriend('p2', null));
+  await p.click('#nwFilt [data-f="all"]'); await waitFor(() => document.querySelectorAll('#nwList > li').length === 4);
+  await p.click('#nwFilt [data-f="friends"]'); await waitFor(() => !document.getElementById('nwEmpty').textContent.includes('讀取') && document.querySelectorAll('#nwList > li').length === 1);
+  const b9 = await B();
+  check(b9.empty === '還沒有朋友。在「大家」點一個人按「⭐ 加朋友」，或在「線上的人」按「☆ 加朋友」。' && !Object.keys(b9.friends).length, `no friends: 「${b9.empty}」`);
+  await p.click('#nwFilt [data-f="all"]'); await waitFor(() => document.querySelectorAll('#nwList > li').length === 4);
 }
 
 // ---- 7 雲端壞了 ----

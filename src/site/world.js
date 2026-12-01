@@ -30,6 +30,7 @@
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* 不給存就算了 */ } };
   const carName = (k) => { try { return (G() && G().cars()[k]) || String(k || '').toUpperCase(); } catch { return String(k || '').toUpperCase(); } };
+  const isFr = (u) => { try { return !!G()?.isFriend?.(u); } catch { return false; } }; // 第 99 批：朋友（遊戲的存檔）
   let rt = null, W = null, busy = false, errMsg = '', msg = '', visitMsg = '', pubT = 0, pubLast = '', peek = null, pickFor = null, waitMsg = '';
   let invOn = lsGet(LS_INV) !== 'off';
   // W（在世界裡）：{ me, slot, mem: [{ uid, n, car, w, inv, j, s }], all: {}, pos: {}, offs: [], sendT, tickT, last, lastT, conn, seen: {}, myBl: {}, blMe: Set,
@@ -193,6 +194,7 @@
     if (W.bell && W.bell.to === u) { const b = W.bell; bellOff(true); if (b.on) G()?.net?.visitEnd?.('gone'); } // 第 23 批
     if (W.guest && W.guest.from === u) { rt.update(`matches/${W.guest.id}`, { ok: -9 }).catch(() => {}); guestOff(''); }
     if (W.ride && W.ride.to === u) { const r = W.ride; rideOff(true); G()?.net?.rideAns?.({ uid: r.to, n: r.n, ok: -5 }); } // 第 57 批
+    try { G()?.setFriend?.(u, null); } catch { /* 算了 */ } // 第 99 批：封鎖的人不是朋友了
     try { await rt.set(`world/bl/${W.me}/${u}`, String(n || '').slice(0, 12) || '?'); } catch (e) { fail(e, '封鎖不了，等一下再試一次。'); msg = ''; }
     paintAll();
   }
@@ -361,6 +363,8 @@
     if (!W) return;
     if (W.match) matchEnd(false);
     const M = W.match = { id: o.id, a: o.a, b: o.b, kind: o.kind, seq: 0, go: 0, raceAt: 0, goT: 0, res: {}, rOff: null, mOff: null };
+    const vs = o.a === W.me ? o.b : o.a, vm = W.mem.find((x) => x.uid === vs); // 第 99 批：一起比賽＝自己變成朋友（存在存檔）
+    if (vm && vm.n && !isFr(vs)) try { G()?.setFriend?.(vs, vm.n); } catch { /* 算了 */ }
     matchDisc(M.id);
     M.mOff = rt.on(`matches/${M.id}`, (v) => onMatch(M, v), (e) => console.warn('比賽', e));
     if (UI().view) UI().close(); // 看遊戲（倒數、起點）
@@ -652,15 +656,20 @@
     if (!W) return;
     let ci = 0;
     const out = !!G()?.net && G().net.where() === 'out';
-    $w('nwPpl').replaceChildren(...W.mem.map((m) => {
-      const li = document.createElement('li'), me = m.uid === W.me, col = me ? ME_COL : COLS[ci++ % COLS.length], nm = document.createElement('span'), b = document.createElement('b'), sm = document.createElement('small');
+    $w('nwPpl').replaceChildren(...W.mem.map((m) => { // 第 99 批（草稿第 3 張）：兩行：名字＋☆ 加朋友／下面一排有字的按鈕
+      const li = document.createElement('li'), r1 = document.createElement('div'), me = m.uid === W.me, col = me ? ME_COL : COLS[ci++ % COLS.length], nm = document.createElement('span'), b = document.createElement('b'), sm = document.createElement('small');
+      li.className = 'pp'; r1.className = 'pp1';
       nm.className = 'nm'; b.textContent = me ? `${m.n}（你）` : m.n; sm.textContent = `${carName(m.car)} · ${m.w || '在路上'}`;
-      nm.append(b, sm); li.append(ava(m.n, col), nm);
+      nm.append(b, sm); r1.append(ava(m.n, col), nm); li.append(r1);
       if (!me) {
-        if (out && !['在比賽', '在 400 公尺'].includes(m.w)) li.append(btn('去找他', `去找${m.n}`, () => goTo(m.uid, m.n)));
-        li.append(btn('🏁', `找${m.n}比賽`, () => { errMsg = ''; pickFor = { uid: m.uid, n: m.n }; UI().show('race'); }, 'go'));
-        li.append(btn('🚗', `看${m.n}的車庫`, () => visit(m.uid, m.n)));
-        li.append(btn('🚫', `封鎖${m.n}`, () => block(m.uid, m.n)));
+        const on = isFr(m.uid), r2 = document.createElement('div'), fb = btn(on ? '★ 朋友' : '☆ 加朋友', on ? `${m.n}是朋友（再按一次拿掉）` : `加${m.n}當朋友`, () => toggleFr(m), on ? 'fr on' : 'fr');
+        fb.setAttribute('aria-pressed', String(on)); r1.append(fb);
+        r2.className = 'pp2';
+        if (out && !['在比賽', '在 400 公尺'].includes(m.w)) r2.append(btn('去找他', `去找${m.n}`, () => goTo(m.uid, m.n)));
+        r2.append(btn('🏁 比賽', `找${m.n}比賽`, () => { errMsg = ''; pickFor = { uid: m.uid, n: m.n }; UI().show('race'); }, 'go'));
+        r2.append(btn('🚗 車庫', `看${m.n}的車庫`, () => visit(m.uid, m.n)));
+        r2.append(btn('🚫 封鎖', `封鎖${m.n}`, () => block(m.uid, m.n)));
+        li.append(r2);
       }
       return li;
     }));
@@ -671,6 +680,12 @@
     const bl = Object.entries(W.myBl);
     $w('nwBlk').hidden = !bl.length; $w('nwBlkSum').textContent = `封鎖的人（${bl.length}）`;
     $w('nwBlkList').replaceChildren(...bl.map(([u, n]) => { const li = document.createElement('li'), nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n || '（名字不知道）'; li.append(nm, btn('解除封鎖', null, () => unblock(u))); return li; }));
+  }
+  function toggleFr(m) { // 第 99 批：☆ 加朋友 ↔ ★ 朋友（只記在自己的存檔：他不用答應、不會收到通知）
+    const on = isFr(m.uid), ok = !!G()?.setFriend?.(m.uid, on ? null : m.n);
+    errMsg = '';
+    msg = !ok ? '朋友太多了（最多 200 個），先拿掉一些。' : on ? `${m.n}不是朋友了。` : `${m.n}變成朋友了！排行榜的「朋友」那一頁看得到他的成績。`;
+    paintAll();
   }
   let keyEdit = false, keyErr = '';
   function paintKey() { // 🔑 我的車鑰匙密碼（第 19 批）：只有自己看得到
@@ -725,6 +740,7 @@
     $w('netChip')?.addEventListener('click', () => { if (!W) peekCount(); });
     const auto = () => { if (uid() && !W && lsGet(LS_IN) === '1') enter(true); }; // 上次在世界裡：自己進去
     window.addEventListener('beau-user', () => { if (!uid()) { stop(); pubLast = ''; } else auto(); });
+    window.addEventListener('beau-friends', () => { if (UI().view === 'world') paintAll(); }); // 第 99 批：☆／★ 跟著換（排行榜那邊加的也一樣）
     if (uid()) auto();
     window.addEventListener('pagehide', () => { if (W && rt) rt.update('world', mine(W.me, W.slot)).catch(() => {}); });
     window.addEventListener('pageshow', (e) => { if (e.persisted && W) back(); });
