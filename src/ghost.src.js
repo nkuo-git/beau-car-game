@@ -113,5 +113,18 @@ window.beauGame = {
     return true;
   },
   clearGhost() { ghDrop(); GH.arm = null; },
+  // 第 99 批：朋友（排行榜「朋友」那一頁、線上的人 ☆／★）：存在存檔 GAME.friends {uid: 名字}；對方不用答應、不會收到通知
+  friends() { return { ...GAME.friends }; },
+  isFriend(uid) { return !!GAME.friends[uid]; },
+  setFriend(uid, name) { // name：加朋友／換名字；null 或 ''：拿掉
+    if (typeof uid !== 'string' || !FRIEND_ID.test(uid)) return false;
+    const n = typeof name === 'string' ? name.trim().slice(0, 12) : '';
+    if (n) { if (GAME.friends[uid] === n) return true; if (!GAME.friends[uid] && Object.keys(GAME.friends).length >= FRIEND_MAX) return false; GAME.friends[uid] = n; }
+    else if (GAME.friends[uid]) delete GAME.friends[uid];
+    else return true;
+    save();
+    try { window.dispatchEvent(new Event('beau-friends')); } catch { /* 沒有人聽就算了 */ }
+    return true;
+  },
   get ghost() { const A = GH.arm; return A ? { board: A.board, name: A.name, car: A.car, t: A.t, ready: !!GH.obj, showing: !!GH.play } : null; },
 };
