@@ -38,23 +38,22 @@ const LOOK_NAMES = ['普通', '高', '超高']; // 第 41 批：Nick「畫質直
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // 光線（範例 2 號以後都一樣）
 const LT = { elev: 38, az: 233, turb: 6, ray: 1.3, mie: 0.004, exp: 0.45, sunI: 4.6, sunC: 0xfff0dc, envI: 0.3, hemiI: 0.12, hemiC: 0xdde6ef, hemiG: 0x474a3c, fog: 0xc3ccd3, gnd: 0x3c4235, cloud: 0.32, cden: 0.5 };
-const DAY_SLOW = 0.8; // 第 40 批：日出、日落附近時間走慢多少（0＝平均）；第 74 批 0.65 → 0.8（白天拉長以後，日落那段才還是約 90 秒）
-const DAY_FRAC = 2 / 3; // 第 74 批（Nick「天黑比例要少一點」）：白天（6–18 點）佔一天的幾分之幾：12 分鐘裡白天 8 分鐘、晚上 4 分鐘（以前一半一半）
-const DAY_MIN = 12; // 第 30 批：遊戲裡一天＝真的 24 分鐘（照手機的時鐘：大家一樣）；第 34 批：Nick「一天時間改成12分鐘」→ 12 分鐘
+const DAYLIGHT_MIN = 10, NIGHT_MIN = 2; // 真實分鐘，06–18 點是白天
+const DAY_MIN = DAYLIGHT_MIN + NIGHT_MIN;
 const SUN_MAX = 55; // 中午太陽多高（度）
 const DUSK = { sunC: 0xffb070, hemiI: 0.18, hemiC: 0xc9b2a8, hemiG: 0x2e2c30, fog: 0xd8b49a, envI: 0.4, turb: 6, ray: 2.0, mie: 0.002, g: 0.7, exp: 0.38, sunK: 0.6 }; // 太陽低的時候（橘色、天空濁、霧暖色）；第 31 批：夕陽的光調弱（sunK＝最多少掉幾成）；第 34 批：Nick「面像太陽的時候光線還是有點太亮」：太陽的光暈小一點（turb 8 → 6、mie 0.004 → 0.002、g 0.8 → 0.7）、曝光 0.45 → 0.38
 const NIGHT = { hemiI: 0.95, hemiC: 0x46536f, hemiG: 0x1c1f27, fog: 0x161c29, envI: 0.18, exp: 1.15 }; // 晚上：天空光藍藍的、暗；第 37 批（Nick「晚上整體的光線不要太過黑 開車看不太到」）：天空光 0.55 → 0.95、顏色亮一點、霧不要全黑、曝光 0.95 → 1.15
 const MOON = { elev: 48, az: 300, c: 0x9fb4d8, I: 0.8 }; // 月亮當太陽（有影子）；第 37 批 0.5 → 0.8
 const LAMP = { n: 4, nLow: 2, c: 0xffd9a0, I: 180, dist: 46, fade0: 50, fade1: 88, headC: 0xfff0d0, headI: 18, headDecay: 0.5, headDist: 280, headAim: 90, headAng: 0.95, bloom: 0.18, thr: 2.6, sign: 0.5, up: 1.2, down: 0.5 }; // 路燈（最近 4 支真的有光；離鏡頭 50–88 公尺慢慢變暗＝換支的時候不跳）、自己的車的大燈（第 31 批：520 → 150，車前面不再一片白；第 34 批：Nick「晚上車燈可以照遠一點嗎」：衰減改成 1／距離^0.6（以前 1／距離²）、強度 18、照到 150 公尺、對準前面 60 公尺——車前面一樣亮（5 公尺 6.8），30 公尺 2.3、60 公尺 1.5（以前 0.17、0.04））、晚上的光暈；第 44 批（Nick「車燈可以再廣再遠一點 路燈照到的時候要漸漸的變亮 不要突然變亮」）：大燈 1／距離^0.5、照到 280 公尺、對準前面 90 公尺、角度 0.72 → 0.95；路燈換支的時候慢慢亮（up 1.2 秒）、慢慢暗（down 0.5 秒）
 const NSKY = { stars: 900, starR: 870, starSz: 2.4, moonR: 24, moonD: 860, moonC: 0xe9eef7, winC: [1.9, 1.45, 0.85], shopC: [1.5, 1.55, 1.45], winP: 0.6, shopP: 0.85, polI: 70, polD: 34, polT: 0.8, poolN: 12, poolI: 0.34, poolL: 9.5, poolW: 4.4, hwK: 2.2, parkK: 1.4, beamL: 150, beamW: 40, beamI: 0.8 }; // 第 37 批（Nick「車燈要能照廣照遠一點」）：自己的大燈在路上的光斑 70 → 100 公尺、18 → 30 公尺寬、0.65 → 0.8；SpotLight 照到 200 公尺、角度 0.5 → 0.72 // 第 32 批：晚上的天空（星星、月亮的圓盤）、透天厝一樓窗戶、店面的燈（幾成亮）、警車的紅藍燈（最近一台）、路上車子的大燈照在路上（最近 12 台）、快速道路／停車場的路燈比電線桿的亮（燈頭比較高） // 第 44 批：光斑 100 → 150 公尺長、30 → 40 公尺寬，越遠淡得慢一點
-const WET = { dark: 0.62, pud: 0.55, rough: 0.3, pudRough: 0.04, base: 0.28, lod: 4.5, darkL: 0.55, roughL: 0.34, dayR: 0.6, dayP: 0.05, rip: 0.012 }; // 第 47 批：白天倒影暗一點、水窪少一點（亮的天空反在水窪：不要像雪）、下雨的時候水窪的倒影會抖（雨打在水上） // 下過雨的路（最真實）：變暗、水窪更暗、粗糙度、倒影（水窪外面 35%、模糊）
+const WET = { dark: 0.62, pud: 0.55, rough: 0.3, pudRough: 0.04, base: 0.18, lod: 4.5, darkL: 0.55, roughL: 0.34, dayR: 0.6, dayP: 0.05, rip: 0.012 }; // 第 47 批：白天倒影暗一點、水窪少一點（亮的天空反在水窪：不要像雪）、下雨的時候水窪的倒影會抖（雨打在水上） // 下過雨的路（最真實）：變暗、水窪更暗、粗糙度、倒影（水窪外面 18%、模糊）
 // 第 47 批（Nick 2026-10-27「做下雨 偶爾可以讓它下雨 但這樣跑得動嗎?」）：下雨（只有高、超高：普通沒有天氣，跟沒有日夜一樣）
-//   什麼時候：照手機的時鐘（大家一樣、不用連線）：每 4 分鐘一段，一段 25% 會下（0.55–1 那麼大），開始、停的時候 40 秒慢慢變；試做頁出門 15 秒就下 3 分多鐘（trial）
+//   每 4 分鐘抽一次，前兩段有抽中就跳過，避免連續下雨。出門不重設天氣。
 //   雨絲：一個網格（高 2500、超高 4500 條，一個 draw call），在 shader 裡跟著鏡頭繞（34 公尺見方、22 公尺高），斜的方向＝雨往下掉＋風－鏡頭在動；晚上大燈照到的雨絲亮
 //   天空：雲變多、變灰（天空的 shader 加 lkRain）、沒有太陽的圓盤；太陽的光少 8 成、天空光多一點、灰灰的；霧近一點、灰一點；反射的圖也有下雨的（照雨多大分 3 段）
-//   路變濕：下雨 35 秒全濕、停了 160 秒才乾；超高＝濕路（跟晚上一樣：倒影、水窪），高＝朝上的地面變暗、亮亮的（粗糙度小，反射灰灰的天空）
-const RAIN = { slot: 4, p: 0.25, fade: 40, k0: 0.55, n: [0, 3000, 5000], box: 24, high: 16, fall: 9.5, len: 0.04, w: 0.008, px: 0.8, near: 0.7, nearCab: 2.6, op: 0.5, colK: 1.1, headK: 3, wind: 1.6, wetUp: 35, dry: 160,
-  dl: 0.8, dlN: 0.35, hemi: 0.55, hemiC: 0xc2c8ce, hemiG: 0x3a3e41, sunC: 0xdfe3e6, fogNear: 0.6, fogFar: 0.6, cloud: 0.97, cden: 0.95, skyL: 0.7, skyN: 0.01, skyH: 0.72, exp: 0.15, trialAt: 15, trialLen: 200, trialK: 0.9, envs: 12 };
+//   下大雨 35 秒全濕，從全濕到乾最多 60 秒；乾的夜路不畫水窪。
+const RAIN = { slot: 4, p: 0.07, fade: 40, k0: 0.55, n: [0, 3000, 5000], box: 24, high: 16, fall: 9.5, len: 0.04, w: 0.008, px: 0.8, near: 0.7, nearCab: 2.6, op: 0.5, colK: 1.1, headK: 3, wind: 1.6, wetUp: 35, dry: 60,
+  dl: 0.8, dlN: 0.35, hemi: 0.55, hemiC: 0xc2c8ce, hemiG: 0x3a3e41, sunC: 0xdfe3e6, fogNear: 0.6, fogFar: 0.6, cloud: 0.97, cden: 0.95, skyL: 0.7, skyN: 0.01, skyH: 0.72, exp: 0.15, envs: 12 };
 const CAVE_I = 1.5, CAVE_C = 0xf4f1ea, CAVE_G = 0x8a8478; // 隧道裡面（hills.js 的 dimK 0.42）、圓塔裡面：天空光補到這麼多、顏色白一點（太陽被擋住了，不然一片黑、藍藍的）
 // 材質（範例 3 號、5 號）
 const MB = { desat: 0.9, grain: 0.08, grass: 0.38, patch: 0.3, fine2: 0.22, olive: 0.75, clump: 0.5, albedo: 0.78, leaf: 3.5, pk: 0.9, pn: 1.6, macro: 5, wallS: 1.7, wallK: 0.75, streak: 0.16, wallN: 1.1 }; // 第 39 批：牆的材質（wall*：貼圖幾公尺一格、顏色多強、髒水痕、凹凸）
@@ -140,7 +139,7 @@ const PBRN = `#include <normal_fragment_maps>
 // 第 30 批：濕的路（最真實）：朝上、不是草的地面：變暗、水窪、粗糙度變小；路面高度（wetY）1 公尺內的地方混上倒影（tRefl：倒過來畫的世界，reflM 把世界座標投到那張圖上）
 const WETH = 'uniform sampler2D tRefl; uniform mat4 reflM; uniform float wetK, wetY, wetR, wetT, wetRain, wetP; float wWet = 0.0, wPud = 0.0;';
 const WETR = `#include <roughnessmap_fragment>
-  if (wetK > 0.0) { wWet = wetK * bUp * (1.0 - bG) * smoothstep(400.0, 60.0, vBD); if (wWet > 0.0) { float pn = bnoise(vBW * 0.45) * 0.6 + bnoise(vBW * 1.9) * 0.4; wPud = wWet * smoothstep(0.56 + wetP, 0.63 + wetP, pn);
+  if (wetK > 0.0) { wWet = wetK * bUp * (1.0 - bG) * smoothstep(400.0, 60.0, vBD); if (wWet > 0.0) { float pn = bnoise(vBW * 0.45) * 0.6 + bnoise(vBW * 1.9) * 0.4; wPud = wWet * smoothstep(0.65 + wetP, 0.74 + wetP, pn);
     diffuseColor.rgb *= mix(1.0, ${f3(WET.dark)}, wWet) * mix(1.0, ${f3(WET.pud)}, wPud); roughnessFactor = mix(roughnessFactor, mix(${f3(WET.rough)}, ${f3(WET.pudRough)}, wPud), wWet); } }`;
 const WETO = `if (wWet > 0.0 && abs(vBW.y - wetY) < 1.0) { vec4 rp = reflM * vec4(vBW, 1.0); vec2 ruv = rp.xy / rp.w;
     if (wetRain > 0.0) ruv += (vec2(bnoise(vec3(vBW.xz * 7.0, wetT * 2.5)), bnoise(vec3(vBW.zx * 7.0 + 3.1, wetT * 2.5))) - 0.5) * ${f3(WET.rip)} * wetRain;
@@ -194,19 +193,28 @@ function createLook(o) {
   const sun = new THREE.Vector3(), EXP0 = R.toneMappingExposure;
   // ==== 第 30 批：一天的時間 ====
   let hourOv = null; // 測試、試做頁：固定幾點（null＝照時鐘）
-  // 第 40 批（Nick 2026-10-25「傍晚變晚上天色變黑的太快」）：一天還是 12 分鐘（白天 6、晚上 6），但太陽出來、下山的時候時間走慢（0.35 倍），中午、半夜走快（1.65 倍）：天色從亮到黑約 1.5 分鐘（以前約 37 秒）
-  // 第 74 批：白天拉長：一天的進度 f（0＝半夜）先用一個正弦彎一下（f＝(1−DAY_FRAC)/2 剛好 6 點、(1+DAY_FRAC)/2 剛好 18 點；平滑，速度不跳），再照第 40 批把日出日落附近走慢
-  const DAY_NF = (1 - DAY_FRAC) / 2, DAY_A = (6 - 24 * DAY_NF) / Math.sin(2 * Math.PI * DAY_NF);
-  const hourAt = (ms) => { const f = ((ms / 60000) % DAY_MIN) / DAY_MIN, u = 24 * f + DAY_A * Math.sin(2 * Math.PI * f), h = u - DAY_SLOW * (6 / Math.PI) * Math.sin((Math.PI * (u - 6)) / 6); return ((h % 24) + 24) % 24; };
+  // 從半夜到日出、從日出到中午各走 6 小時，下午鏡像。兩段在日出日落的速度相同，時鐘只往前走。
+  const hourAt = (ms) => {
+    const t = (ms % (DAY_MIN * 60000)) / 60000;
+    const morning = Math.min(t, DAY_MIN - t);
+    const sunrise = NIGHT_MIN / 2, noon = DAY_MIN / 2;
+    const dawnRate = 0.45; // 日出日落時，每分鐘走幾個遊戲小時
+    const night = morning < sunrise;
+    const span = night ? sunrise : DAYLIGHT_MIN / 2;
+    const u = (night ? morning : noon - morning) / span;
+    const hours = 6 * u + (6 - dawnRate * span) * Math.sin(Math.PI * u) / Math.PI;
+    const h = night ? hours : 12 - hours;
+    return t <= noon ? h : 24 - h;
+  };
   const hourNow = () => (hourOv != null ? hourOv : hourAt(Date.now()));
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   // ==== 第 47 批：下雨（什麼時候、多大）：照手機的時鐘，每 4 分鐘一段（整數雜湊：每支手機算出來一樣）====
   const hash01 = (n, sd) => { let x = Math.imul((n | 0) ^ sd, 0x9e3779b1); x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
-  const slotK = (s) => (hash01(s, 0x5eed) < RAIN.p ? RAIN.k0 + (1 - RAIN.k0) * hash01(s, 0xa11) : 0);
+  const rainy = (s) => hash01(s, 0x5eed) < RAIN.p;
+  const slotK = (s) => (rainy(s) && !rainy(s - 1) && !rainy(s - 2) ? RAIN.k0 + (1 - RAIN.k0) * hash01(s, 0xa11) : 0);
   const rainAt = (ms) => { const L = RAIN.slot * 60000, s = Math.floor(ms / L), t = (ms - s * L) / 1000, a = slotK(s - 1); return a + (slotK(s) - a) * ss(0, RAIN.fade, t); }; // 前一段的 → 這一段的（40 秒）：接得起來、不會跳
-  const rainT0 = Date.now(); let rainOv = null, rainK = 0, wetK = 0, rainLast = 0;
-  const trialK = (t) => { const a = RAIN.trialAt, b = a + RAIN.trialLen; return RAIN.trialK * ss(a, a + 20, t) * (1 - ss(b, b + RAIN.fade, t)); }; // 試做頁：出門 15 秒就下（Nick 不用等），下 3 分多鐘
-  const rainNow = () => { if (rainOv != null) return rainOv; const now = Date.now(), k = rainAt(now); return o.trialRain ? Math.max(k, trialK((now - rainT0) / 1000)) : k; };
+  let rainOv = null, rainK = 0, wetK = 0, rainLast = 0;
+  const rainNow = () => rainOv ?? rainAt(Date.now());
   const TD = { h: 12, elev: SUN_MAX, az: 270, day: 1, warm: 0, night: 0, lamp: 0, moon: 0, exp: LT.exp, envI: LT.envI, hemiI: LT.hemiI, sunI: LT.sunI, dlI: LT.sunI, fog: new THREE.Color(LT.fog), hemiC: new THREE.Color(LT.hemiC), hemiG: new THREE.Color(LT.hemiG), sunC: new THREE.Color(LT.sunC), band: '', rq: 0, env: '', rainL: 0 };
   const C_D = { sunC: new THREE.Color(LT.sunC), fog: new THREE.Color(LT.fog), hC: new THREE.Color(LT.hemiC), hG: new THREE.Color(LT.hemiG) }, C_K = { sunC: new THREE.Color(DUSK.sunC), fog: new THREE.Color(DUSK.fog), hC: new THREE.Color(DUSK.hemiC), hG: new THREE.Color(DUSK.hemiG) }, C_N = { fog: new THREE.Color(NIGHT.fog), hC: new THREE.Color(NIGHT.hemiC), hG: new THREE.Color(NIGHT.hemiG), moon: new THREE.Color(MOON.c) }, C_R = { sunC: new THREE.Color(RAIN.sunC), hC: new THREE.Color(RAIN.hemiC), hG: new THREE.Color(RAIN.hemiG) }, COLR = new THREE.Color();
   const acesG = (x) => { const v = x / 0.6; return clamp((v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081), 0, 1); }; // three 的 ACESFilmicToneMapping（灰色：前後兩個矩陣每一行加起來都是 1）
@@ -870,9 +878,9 @@ function createLook(o) {
   function postRender(cam) {
     postSize();
     R.info.autoReset = false; R.info.reset();
-    const wk = Math.max(TD.night, wetK * (1 - 0.75 * TD.warm * TD.day * (1 - rainK)) * (1 - cave)); // 第 47 批：下過雨也濕（雨停了太陽低的時候倒影弱一點：不要又一片白；隧道裡面是乾的）
+    const wk = wetK * (1 - 0.75 * TD.warm * TD.day * (1 - rainK)) * (1 - cave);
     WU.wetK.value = wk; WU.wetR.value = 1 - WET.dayR * TD.day; WU.wetP.value = WET.dayP * TD.day; WU.wetRain.value = rainK * (1 - cave); WU.wetT.value = (performance.now() / 1000) % 600;
-    if (wk > 0.01) wetRender(cam); else st.wetCalls = 0; // 第 34 批：濕路照「晚上」（以前照「燈亮」：傍晚太陽還在，濕路把太陽那片天空整個反到路上，前面一片白）
+    if (wk > 0.01) wetRender(cam); else st.wetCalls = 0;
     R.setRenderTarget(PP.a); MASKU.value = 1; r0(scene, cam); MASKU.value = 0;
     PP.ao.camera = cam; PP.ao.render(R, PP.b, PP.a);
     PP.bloom.strength = THREE.MathUtils.lerp(POST.bloom, LAMP.bloom, TD.night); PP.bloom.threshold = THREE.MathUtils.lerp(POST.thr, LAMP.thr, TD.night); // 第 34 批：光暈照「晚上」不照「燈亮」：傍晚太陽還在的時候不會把天空暈成一片白
@@ -1017,7 +1025,7 @@ function createLook(o) {
         }
       });
     },
-    get rain() { return LV > 0 ? rainK * (1 - cave) : 0; }, get wet() { return LV > 0 ? wetK : 0; }, rainAt, _trialK: trialK, setRain(k, snap = true) { rainOv = k == null ? null : clamp(+k, 0, 1); if (rainOv != null && snap) { rainK = wetK = rainOv; timeStep(); } }, // 第 47 批：鏡頭這裡的雨（隧道裡＝0）、路多濕；setRain(k) 測試固定（snap：路馬上一樣濕），null＝照時鐘
+    get rain() { return LV > 0 ? rainK * (1 - cave) : 0; }, get wet() { return LV > 0 ? wetK : 0; }, rainAt, setRain(k, snap = true) { rainOv = k == null ? null : clamp(+k, 0, 1); if (rainOv != null && snap) { rainK = wetK = rainOv; timeStep(); } }, // 第 47 批：鏡頭這裡的雨（隧道裡＝0）、路多濕；setRain(k) 測試固定（snap：路馬上一樣濕），null＝照時鐘
     get hour() { return hourNow(); }, hourAt, setHour(h) { hourOv = h == null ? null : clamp(+h, 0, 24) % 24; timeStep(); lampN = 0; }, get night() { return TD.lamp; }, get sun() { return TD.elev; }, // 第 30 批：一天的時間
     _tex: () => TEX, _td: () => TD,
     info: () => ({ level: LV, crowns: st.crowns, cells: CELLS.size, nh: NHT.length, mats: MATS.size, shad: SHAD.size, grass: GR ? GR.im.count : 0, hour: +hourNow().toFixed(2), sun: +TD.elev.toFixed(1), night: +TD.lamp.toFixed(2), lamps: lampPts ? lampPts.length / 3 : 0, signs: SIGNS.size, envs: ENVS.size, band: TD.band, stars: NS ? +NS.stars.material.opacity.toFixed(2) : null, moon: NS ? +NS.moon.material.opacity.toFixed(2) : null, win: NS ? NS.lit : 0, winK: NS ? +NS.win.material.opacity.toFixed(2) : 0, pools: NS ? NS.pools : 0, pol: NS && NS.pol ? +NS.pol.intensity.toFixed(1) : 0, polD: NS && NS.polCar ? +NS.polD.toFixed(1) : null, sh: LV && R.shadowMap.enabled ? SH.map : 0, shR: LV && R.shadowMap.enabled ? SH.r : 0, shRad: dl ? dl.shadow.radius : 0, cube: CUBE.n, cubeCalls: CUBE.calls, carCube: !!(CARM.length && CUBE.rt && CARM[0][0].envMap === CUBE.rt.texture), nLamp: PL ? PL.length : 0, nHead: HLT ? HLT.length : 0, polOn: !!(NS && NS.pol), rain: +rainK.toFixed(3), wet: +wetK.toFixed(3), drops: RN && RN.mesh.visible ? RN.n : 0, rainOp: RN ? +RN.u.uOp.value.toFixed(3) : 0, wetK: +WU.wetK.value.toFixed(3), wetL: +WL.value.toFixed(3), fogFar: scene.fog ? Math.round(scene.fog.far) : 0, exp: +TD.exp.toFixed(3), expPost: PP ? +PP.q.material.uniforms.toneMappingExposure.value.toFixed(3) : null, env: TD.env, wetCalls: st.wetCalls || 0, rainMs: +(st.rainMs || 0).toFixed(4) }), // 第 37 批：影子大小、燈幾盞；第 47 批：下雨

@@ -1,6 +1,6 @@
 // 第 47 批（Nick 2026-10-27「做下雨 偶爾可以讓它下雨 但這樣跑得動嗎?」）：下雨（look.js）
-// 什麼時候下（照時鐘、25%、接得起來）；普通沒有雨；高／超高：雨絲（一個 draw call）、天空變灰、太陽變弱、霧近一點、路變濕（高＝變暗變亮滑、超高＝倒影）；
-// 雨聲、鳥不叫；開車雨往你斜；駕駛座裡面沒有雨；慢慢乾；晚上看不到星星、大燈照到的雨亮；隧道裡沒有雨；換回普通全部還原；試做頁出門 15 秒就下；draw calls、截圖
+// 什麼時候下（照時鐘、約 7%、接得起來）；普通沒有雨；高／超高：雨絲（一個 draw call）、天空變灰、太陽變弱、霧近一點、路變濕（高＝變暗變亮滑、超高＝倒影）；
+// 雨聲、鳥不叫；開車雨往你斜；駕駛座裡面沒有雨；慢慢乾；晚上看不到星星、大燈照到的雨亮；隧道裡沒有雨；換回普通全部還原；試做頁不強制下雨；draw calls、截圖
 // 用法：node rain-test.mjs ../out/rain/rn   （先 node build-art.mjs --yaris && node make-free.mjs）
 import http from 'node:http';
 import fs from 'node:fs';
@@ -45,9 +45,9 @@ const save = (n, u) => fs.writeFileSync(`${prefix}-${n}.jpg`, Buffer.from(u.spli
 const SAVE = { v: 2, cur: 'gtr', scene: 'room', money: 500, owned: ['gc8', 'gtr'], parts: {}, tyres: {}, wins: {}, cars: {}, park: { mid: 'gtr', tower: Array(40).fill(null) } };
 await p.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.clear(); localStorage.setItem('carid.tune', s); }, JSON.stringify(SAVE));
 
-// ---- 0 試做頁：出門 15 秒就下雨（make-free.mjs 做的頁面把 TRIAL_FREE 打開，傳給 createLook）----
+// ---- 0 試做頁：出門 15 秒就下雨----
 { const fr = fs.readFileSync(path.join(dir, 'art/garage-free.html'), 'utf8'), nm = fs.readFileSync(path.join(dir, 'art/garage.html'), 'utf8');
-  check(/const TRIAL_FREE = true;/.test(fr) && fr.includes('trialRain: TRIAL_FREE') && /const TRIAL_FREE = false;/.test(nm), 'trial page: garage-free.html turns TRIAL_FREE on and passes it to createLook as trialRain (the normal page keeps it off)'); }
+  check(/const TRIAL_FREE = true;/.test(fr) && !fr.includes('trialRain') && !nm.includes('trialRain') && /const TRIAL_FREE = false;/.test(nm), 'trial page: free mode no longer forces rain on departure'); }
 
 await p.goto(base, { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.getElementById('status').hidden, null, { timeout: 300000 });
@@ -80,16 +80,15 @@ await p.evaluate(() => {
 const pix = (u) => p.evaluate((u) => window.__pix(u), u);
 
 // ---- 1 什麼時候下雨：照時鐘（每支手機一樣），一週裡面算 ----
-const sch = await p.evaluate(() => { const L = window.__D().LOOK, t0 = Date.UTC(2026, 9, 27); let rain = 0, maxD = 0, prev = L.rainAt(t0), mx = 0, spells = 0, wet = false, gap = 0, maxGap = 0, plateau = 1;
+const sch = await p.evaluate(() => { const L = window.__D().LOOK, t0 = Date.UTC(2026, 9, 27); let rain = 0, maxD = 0, prev = L.rainAt(t0), mx = 0, spells = 0, wet = false, gap = 0, minGap = Infinity, maxGap = 0, plateau = 1;
   for (let s = 1; s <= 7 * 86400; s++) { const k = L.rainAt(t0 + s * 1000); maxD = Math.max(maxD, Math.abs(k - prev)); prev = k; mx = Math.max(mx, k); if (k > 0.05) rain++;
-    const w = k > 0.05; if (w && !wet) { spells++; maxGap = Math.max(maxGap, gap); gap = 0; } if (!w) gap++; wet = w; if (k > 0.05 && s % 240 === 120) plateau = Math.min(plateau, k); }
+    const w = k > 0.05; if (w && !wet) { if (spells) minGap = Math.min(minGap, gap); spells++; maxGap = Math.max(maxGap, gap); gap = 0; } if (!w) gap++; wet = w; if (k > 0.05 && s % 240 === 120) plateau = Math.min(plateau, k); }
   const same = [0, 1e6, 3.3e7].every((d) => L.rainAt(t0 + d) === L.rainAt(t0 + d));
-  return { frac: +(rain / (7 * 86400)).toFixed(3), maxD: +maxD.toFixed(4), max: +mx.toFixed(3), perDay: +(spells / 7).toFixed(1), maxGapMin: +(maxGap / 60).toFixed(0), plateau: +plateau.toFixed(2), same,
-    trial: [0, 14, 40, 210, 260].map((t) => +L._trialK(t).toFixed(2)) }; });
+  return { frac: +(rain / (7 * 86400)).toFixed(3), maxD: +maxD.toFixed(4), max: +mx.toFixed(3), perDay: +(spells / 7).toFixed(1), maxGapMin: +(maxGap / 60).toFixed(0), plateau: +plateau.toFixed(2), same, minGap }; });
 console.log('1 schedule', JSON.stringify(sch));
-check(sch.frac > 0.18 && sch.frac < 0.36 && sch.max <= 1 && sch.maxD < 0.05 && sch.perDay >= 10 && sch.maxGapMin < 240 && sch.same,
+check(sch.frac > 0.05 && sch.frac < 0.09 && sch.max <= 1 && sch.maxD < 0.05 && sch.perDay >= 10 && sch.maxGapMin < 360 && sch.same,
   `rain now and then by the clock: rains ${(sch.frac * 100).toFixed(0)}% of the time, ${sch.perDay} times a day, longest dry spell ${sch.maxGapMin} min, never jumps (max ${sch.maxD}/s), same answer every time`);
-check(sch.trial[0] === 0 && sch.trial[1] === 0 && sch.trial[2] === 0.9 && sch.trial[3] === 0.9 && sch.trial[4] === 0, `trial page curve: dry at 0 / 14 s, raining 0.9 at 40 s and 210 s, stopped at 260 s (${sch.trial.join(', ')})`);
+check(sch.minGap >= 440, `at least two dry slots between showers, allowing for the fade (shortest dry gap ${sch.minGap} seconds)`);
 
 // ---- 2 普通：沒有雨 ----
 await p.evaluate(() => { const L = window.__D().LOOK; L.setHour(13); L.setRain(0); });
@@ -175,8 +174,8 @@ const u1 = await pair(2, 'max-day', 'dealer', 13);
 const u2 = await pair(2, 'max-hwy', 'highway', 13);
 const u3 = await pair(2, 'max-night', 'dealer', 22);
 { const { d, r } = u3;
-  check(d.st.info.stars > 0.5 && r.st.info.stars === 0 && r.st.info.moon === 0 && r.st.mesh.head > 0.9 && r.st.info.expPost === r.st.info.exp,
-    `超高 night: stars ${d.st.info.stars} → ${r.st.info.stars} and moon → ${r.st.info.moon} behind the rain clouds; headlights light up the rain (${r.st.mesh.head}); exposure ${r.st.info.expPost}`); }
+  check(d.v.info.wet === 0 && r.v.info.wet > 10 && d.st.info.stars > 0.5 && r.st.info.stars === 0 && r.st.info.moon === 0 && r.st.mesh.head > 0.9 && r.st.info.expPost === r.st.info.exp,
+    `超高 night: reflections only when wet, stars ${d.st.info.stars} → ${r.st.info.stars} and moon → ${r.st.info.moon} behind the rain clouds; headlights light up the rain (${r.st.mesh.head}); exposure ${r.st.info.expPost}`); }
 const u4 = await pair(2, 'max-dusk', 'highway', 17.6);
 
 // ---- 9 換回普通：全部還原 ----
