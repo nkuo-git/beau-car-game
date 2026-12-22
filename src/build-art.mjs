@@ -2,7 +2,7 @@
 // 輕量車（carlod.js，車位／車行／路上的車）：接在每台車的 spec 後面；車身檔 body-<key>-lod.glb（make-lod.mjs 做的）→ art/car-<key>-lod.txt，大小填進 carlod.js 的 {/*__LOD_SIZES__*/}
 import fs from 'node:fs';
 import path from 'node:path';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 // 車：[key, 車身 glb, 車庫頁要的檔名, 內嵌的 js]
 const CARS = [
   ['supra', 'body-q.glb', 'car-glb.txt', []],

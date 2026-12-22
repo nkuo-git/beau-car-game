@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { BIKE } from './bike-spec.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 for (const key of ['mtb', 'road']) {
   const [bx, by] = BIKE[key].bb, h = 0.005; // 五通的中間（半徑 0.024 的圓筒裡面）
   const P = [], N = [], I = [];

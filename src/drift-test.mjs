@@ -1,3 +1,4 @@
+import { PW_CHROME } from './pw.mjs';
 // 第 3 批（甩尾，Nick 2026-10-04「可以甩尾」）：drive.js 的甩尾、手煞車、胎痕、煙、輪胎叫
 // 一、Node（不開瀏覽器，幾秒）：每台車 60 km/h 手煞車甩、後驅油門甩、四驅比較穩、停車的速度一點都不甩、沒在甩的時候跟主幹的 drive.js 一模一樣、
 //     胎痕／煙、撞牆、越野車場（越野車不甩、跳、落地）、自動停車、傳送
@@ -12,7 +13,7 @@ import * as THREE from 'three';
 import { buildVillage, stripColliders } from './village.js';
 import { buildOffroad } from './offroad.js';
 import { createDrive } from './drive.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const args = process.argv.slice(2), nodeOnly = args.includes('--node'), prefix = args.find((a) => !a.startsWith('--')) || 'drift';
 if (path.dirname(prefix) !== '.') fs.mkdirSync(path.dirname(prefix), { recursive: true });
 const fails = [], T0 = Date.now(), el = () => `${((Date.now() - T0) / 1000).toFixed(0)}s`;
@@ -219,7 +220,7 @@ if (nodeOnly) { console.log(fails.length ? `\n${fails.length} FAILED:\n- ${fails
 
 // ================= 二、瀏覽器 =================
 console.log('二、瀏覽器', el());
-const { default: pw } = await import('/opt/node22/lib/node_modules/playwright/index.js');
+const { default: pw } = await import('./pw.mjs');
 const three = path.join(dir, '../node_modules/three');
 const types = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 const hook = 'window.__G = () => GAME; window.__S = () => S; window.__scene = () => scene; window.__eA = () => engineAudio;'
@@ -250,7 +251,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
 const p = await ctx.newPage(); p.setDefaultTimeout(300000);
 const errs = [];

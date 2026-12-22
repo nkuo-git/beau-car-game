@@ -11,8 +11,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+import pw, { PW_CHROME } from './pw.mjs';
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 const [docsArg, prefix = path.join(dir, '../out/cloud/cloud')] = process.argv.slice(2);
 const docs = path.resolve(docsArg || path.join(dir, '../docs/try'));
@@ -30,7 +30,7 @@ const srv = http.createServer((req, res) => {
 }).listen(0);
 // 試玩頁放在 /site/（車身檔 ../tune/ → /tune/ ＝ 正式網站的 docs/tune）
 const URL0 = `http://127.0.0.1:${srv.address().port}/site/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errs = [], fails = [];
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 const T0 = Date.now(), el = () => `${((Date.now() - T0) / 1000).toFixed(0)}s`;

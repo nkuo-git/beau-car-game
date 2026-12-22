@@ -13,7 +13,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { MeshoptSimplifier as MS } from 'meshoptimizer';
 import { MONSTER_LOOK, MONSTER_M } from './monster-look.js';
 
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const arg = (k, d) => { const a = process.argv.find((s) => s.startsWith(`--${k}=`)); return a ? +a.split('=')[1] : d; };
 const ERR_PAINT = arg('paint', 0.0008);
 await MS.ready;

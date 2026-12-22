@@ -17,8 +17,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+import pw, { PW_CHROME } from './pw.mjs';
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 const [docsArg, prefix = path.join(dir, '../out/world/world')] = process.argv.slice(2);
 const docs = path.resolve(docsArg || path.join(dir, '../docs/try'));
@@ -48,7 +48,7 @@ const srv = http.createServer((req, res) => {
   res.end(body);
 }).listen(0);
 const URL0 = `http://127.0.0.1:${srv.address().port}/site/`;
-const LAUNCH = { executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-accelerated-2d-canvas', '--disable-gpu-compositing'] };
+const LAUNCH = { executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-accelerated-2d-canvas', '--disable-gpu-compositing'] };
 // 一支手機一個瀏覽器：同一個瀏覽器的兩個分頁共用一個（軟體）GPU，一支一直在畫，另一支會等好幾分鐘
 const BR = {}, b = { close: () => Promise.all(Object.values(BR).map((x) => x.close())) };
 const errs = [], fails = [], readDenied = [];

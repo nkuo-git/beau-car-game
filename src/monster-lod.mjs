@@ -1,3 +1,4 @@
+import { PW_CHROME } from './pw.mjs';
 // 怪獸卡車的輕量車（LOD）：node monster-lod.mjs [--rebake] [--half=8000] [--q=0.75]
 // 輸出 body-monster-lod.glb（carlod.js 的格式，跟 make-lod.mjs 做的其他七台一樣；build-art.mjs 會轉成 art/car-monster-lod.txt）
 // 步驟：
@@ -18,7 +19,7 @@ import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MONSTER_LOOK, MONSTER_M } from './monster-look.js';
 import { MONSTER_P } from './monster-spec.js';
 
-const DIR = path.dirname(new URL(import.meta.url).pathname);
+const DIR = import.meta.dirname;
 const arg = (k, d) => { const a = process.argv.find((s) => s.startsWith(`--${k}=`)); return a ? +a.split('=')[1] : d; };
 const HALF = arg('half', 8000); // 半邊車殼的目標三角形數
 const Q = arg('q', 0.75); // 零件的段數（1＝完整的車）
@@ -28,7 +29,7 @@ const BAKE = path.join(DIR, 'monster3d/lod-bake.json');
 
 // ---------- 1. 烘焙 ----------
 if (process.argv.includes('--rebake') || !fs.existsSync(BAKE)) {
-  const pw = (await import('/opt/node22/lib/node_modules/playwright/index.js')).default;
+  const pw = (await import('./pw.mjs')).default;
   const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8' };
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
@@ -37,7 +38,7 @@ if (process.argv.includes('--rebake') || !fs.existsSync(BAKE)) {
     res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
   });
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
-  const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage();
   p.on('pageerror', (e) => console.log('pageerror', e.message));
   await p.goto(`http://127.0.0.1:${srv.address().port}/monster-lod.html`);

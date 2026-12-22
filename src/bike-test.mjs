@@ -7,8 +7,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+import pw, { PW_CHROME } from './pw.mjs';
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 const K = process.env.BIKE === 'road' ? 'road' : 'mtb';
 const CAR = K === 'mtb' ? { name: '越野腳踏車', what: 'mountain bike', price: 3, vmax: 55, top: 60, hwMin: 26, off: true, wx: 0.9, hx: 0.08 } : { name: '一般腳踏車', what: 'road bike', price: 2, vmax: 58, top: 60, hwMin: 30, off: false, wx: 0.8, hx: 0.03 }; // hwMin：20 秒要踩到的速度；wx：輕量車的輪子最前最後（公尺）
@@ -42,7 +42,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(300000);
 const errs = [], fails = [];

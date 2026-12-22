@@ -11,7 +11,7 @@
 //   gc8、gtr 不在這裡量：換成烘焙的車身（gc8 第 49 批、gtr 第 71 批），node gc8-bake.mjs <key> --write 用射線量（意思一樣）
 import fs from 'node:fs';
 import path from 'node:path';
-const DIR = path.dirname(new URL(import.meta.url).pathname);
+const DIR = import.meta.dirname;
 const args = process.argv.slice(2), WRITE = args.includes('--write'), MASKS = args.includes('--masks');
 const MJ = path.join(DIR, 'cabin-masks.json'), CJ = path.join(DIR, 'cabin.js');
 const src = fs.readFileSync(CJ, 'utf8');

@@ -1,3 +1,4 @@
+import { PW_CHROME } from './pw.mjs';
 // 第 78 批（Nick 2026-11-08「內湖的捷運站要從地面建起 要有正反方向的捷運開來開去 要真的可以搭…要可以自己走進捷運站並等車 每過一段時間來一班車」）：捷運站
 // 瀏覽器（SwiftShader）：港墘站、文德站蓋好（三層）、街上的柱子和樓梯都不在車道上、時刻（兩個方向、90 秒一班、停 15 秒）；
 //   走上出口 1 的樓梯（高度 0 → 6、換成大廳那一層的碰撞）→ 天橋 → 大廳 → 走過閘門（嗶）→ 斜坡上月台（12.6）→ 月台的牌子；
@@ -12,8 +13,8 @@ const fails = [];
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 const r1 = (x) => +(+x).toFixed(1);
 
-const pw = (await import('/opt/node22/lib/node_modules/playwright/index.js')).default;
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const pw = (await import('./pw.mjs')).default;
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 const [prefix = '../out/mrt/mt'] = process.argv.slice(2);
 if (path.dirname(prefix) !== '.') fs.mkdirSync(path.dirname(prefix), { recursive: true });
@@ -45,7 +46,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 960, height: 576 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(300000);
 const errs = [];
