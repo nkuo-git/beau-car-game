@@ -632,6 +632,7 @@ async function lookSet(lv, tell) {
   crushFx?.restoreAll(); // 壓扁的樹先長回來（樹冠的三角形換來換去，頂點原本的位置要對）
   if (tell && lv === 2 && LOOK.level !== 2) gtoast('畫質：超高（準備中⋯）', 2400);
   const got = await LOOK.set(lv);
+  built.aventador?.setAV12Quality?.(got);
   lookBtns(got); if (MIR.on) mirrorSet(true); // 後照鏡的圖換精度
   if (tell) gtoast('畫質：' + LOOK_NAMES[got], 1400);
 }
@@ -652,7 +653,11 @@ for (const b of document.querySelectorAll('#lookPop button')) b.addEventListener
 for (const b of document.querySelectorAll('#lookRow button')) b.addEventListener('click', () => {
   const lv = +b.dataset.l; lookBtns(lv);
   try { localStorage.setItem(LOOK_KEY, String(lv)); } catch {}
-  if (LOOK) lookSet(lv, true); else gtoast('畫質：' + LOOK_NAMES[lv], 1400);
+  if (LOOK) lookSet(lv, true);
+  else {
+    built.aventador?.setAV12Quality?.(lv);
+    gtoast('畫質：' + LOOK_NAMES[lv], 1400);
+  }
 });
 // 跳燈（Nick 2026-10-17，草稿 https://claude.ai/artifact/NjStMe4AhSWuk9dBUELzde；popup.js）：86、R7 開車的時候「手煞車」旁邊多一顆「跳燈」（drive.js setPop）
 //   按一下燈蓋立起來、燈亮；再按一下收回去。每台車記在存檔 GAME.pop（{車: 1}）；借來的車不記（下次借又是關著的）。朋友看得到（netState 的 pl）

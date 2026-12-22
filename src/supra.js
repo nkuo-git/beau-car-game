@@ -176,9 +176,9 @@ export function buildCar(spec, geos, opt = {}) {
   // 輪框樣式：'stock'（這台車自己的）、'five'、'multi'、'mesh'、'six'、'fan'、'dish'；只換輪框面（輻條＋中心蓋＋螺帽），輪胎、輪框筒、煞車不動
   // 顏色一樣從 mats.chrome 來（車庫換輪框色改的是它）；mesh、dish 的輪框筒外緣換成拋光輪唇（mats.polish）
   let rimNow = 'stock';
-  const setRim = (k = 'stock') => {
+  const setRim = (k = 'stock', refresh = false) => {
     const style = k === 'stock' ? W.style : k;
-    if (k === rimNow) return;
+    if (k === rimNow && !refresh) return;
     rimNow = k;
     for (const r of rims) {
       const old = r.wh.getObjectByName('rimface');
