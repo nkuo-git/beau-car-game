@@ -92,12 +92,12 @@ notes/               每一塊的工作記錄（英文，舊的；檔名對到 s
 ## 版本號
 - 標題旁：`0.<APK 版號>.<內容版號>`。APK 版號＝「編 APK」workflow 的 run number（Release `apk-N`），網頁版（不在 App 裡）是 0。內容版號＝`docs/version.json`。
 - 內容 1 ＝ 跟萬能軟體 0.9.37／內容 38 一樣的遊戲（main 第一次）。
-- 試玩頁直接用下一個內容版號（`docs/version.json` +1）。以前在 Claude 的試做頁有自己的版本（最後是 v113＝內容 51），紀錄在 `notes/versions.md`；`notes/status.md` 裡的「試做頁 vN」「artifact」都是那時候的。
+- 試玩頁用比正式版和上次試玩版都大的內容版號。以前在 Claude 的試做頁有自己的版本（最後是 v113＝內容 51），紀錄在 `notes/versions.md`；`notes/status.md` 裡的「試做頁 vN」「artifact」都是那時候的。
 
 ## 試玩頁（Nick 先玩，說「上線」才放到正式的）
-- `node src/build-site.mjs <下一個內容版號> --try` → `docs/try/`（版號＝`docs/version.json` +1）。把改到的 `src/` 和 `docs/try/` 放進同一個 PR；PR 說明寫「合併以後用手機瀏覽器打開 https://nkuo-git.github.io/beau-car-game/try/ 玩」。
+- `node src/build-site.mjs <下一個試玩版號> --try` → `docs/try/`。把改到的 `src/` 和 `docs/try/` 放進同一個 PR；PR 說明寫「合併以後用手機瀏覽器打開 https://nkuo-git.github.io/beau-car-game/try/ 玩」。
 - 標題寫「試玩」、不裝 Service Worker；正式網站（`docs/` 其他的檔）和 App 都不變。
-- **錢是正常的**（以前 Claude 的試做頁錢用不完，現在沒有了）；跟正式網站同網域，**同一個瀏覽器裡用同一份存檔**（App 的存檔分開）。改到存檔的東西要特別小心：舊存檔一定要讀得進來。
+- **錢用不完**（畫面顯示 NT$ 1000 億），試玩進度和設定用獨立的瀏覽器存檔。試玩頁沒有雲端登入、連線和搬進度，正式帳號的進度維持原樣。
 - 做之前：build、跑會碰到的測試。PR 說明裡跟 Nick 說改了什麼（簡單的話）。
 
 ## 上線（Nick 說「上線」以後）
