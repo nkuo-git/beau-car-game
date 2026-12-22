@@ -22,7 +22,7 @@ import { HOME_SITES, homeFront } from './village.js';
 import { TOWER_RAMP } from './tower.js';
 import { NTUN_LINK } from './hills.js'; // 第 85 批：內湖隧道（彎的）的中線
 import { nhStreetPrep, nhStreetBuild, NH_STREET_TEXT } from './nhstreet.js'; // 第 72 批：內湖的街景（江南街、內湖路、環山路）
-import { MRT_TEXT, mrtKeepOut, mrtHits } from './mrt.js'; // 第 78 批：捷運站（mrt.js 蓋；這裡只留軌道、隔音牆）
+import { MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN } from './mrt.js'; // 第 78 批：捷運站（mrt.js 蓋；這裡只留軌道、隔音牆）
 import { vdNear, VD_PATH, vdEndDist, VD_REST, inRest, VD_TEXT } from './viaduct.js';
 import { REST_TEXT } from './vdrest.js'; import { VDS_TEXT } from './vdsign.js'; // 第 92 批：休息站的字 // 第 91 批：高架橋下面的房子不蓋；下來的那條巷子不封起來
 const NH_MRT_V2 = true; // 第 78 批：車站、出入口、站名牌交給 mrt.js（false＝以前畫上去的站房）
@@ -713,7 +713,14 @@ function buildNeihu(V, opt = {}) {
   const ORA = col255('#e2661f'), MET = [150, 156, 162], GLS = [255, 255, 255];
   for (const s of N.stations) {
     const [x, z] = s.p, ux = Math.cos(s.ang), uz = Math.sin(s.ang), vx = -uz, vz = ux, rot = rotOf(ux, uz), hl = s.len / 2, hw = s.w / 2, g = bank('wall', x, z, TB);
-    if (NH_MRT_V2) { soundWalls(x, z, hl); continue; } // 第 78 批：站房、月台、出入口都在 mrt.js
+    if (NH_MRT_V2) {
+      if (s.nm === '港墘') {
+        // 隔音牆從實際站房的兩端開始，跟著月台往文德偏。
+        const { west, east } = GQ_SPAN, off = (east + west) / 2;
+        soundWalls(x + ux * off, z + uz * off, (east - west) / 2);
+      } else soundWalls(x, z, hl);
+      continue;
+    }
     const y0 = 8.6, yg = 15.2, P = [[x - ux * hl - vx * hw, z - uz * hl - vz * hw], [x + ux * hl - vx * hw, z + uz * hl - vz * hw], [x + ux * hl + vx * hw, z + uz * hl + vz * hw], [x - ux * hl + vx * hw, z - uz * hl + vz * hw]];
     quad3(g, [[P[0][0], y0, P[0][1]], [P[1][0], y0, P[1][1]], [P[2][0], y0, P[2][1]], [P[3][0], y0, P[3][1]]], [[0.3, 0.3], [0.3, 0.7], [0.7, 0.7], [0.7, 0.3]], 20, [176, 176, 170]); // 底下
     quad3(g, [[P[3][0], y0 + 0.5, P[3][1]], [P[2][0], y0 + 0.5, P[2][1]], [P[1][0], y0 + 0.5, P[1][1]], [P[0][0], y0 + 0.5, P[0][1]]], [[0, 0], [0, hl / 3], [hw / 3, hl / 3], [hw / 3, 0]], 18, [222, 216, 202]); // 月台地板（米色磁磚）
