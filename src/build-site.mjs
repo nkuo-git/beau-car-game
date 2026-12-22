@@ -22,7 +22,7 @@ if (+V < prev) throw new Error(`內容版號 ${V} 比上一版 ${prev} 小`);
 
 // 1. 萬能軟體的改車頁（暫存）
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'beau-site-'));
-execFileSync(process.execPath, [path.join(dir, 'build-app.mjs'), tmp, V], { stdio: ['ignore', 'ignore', 'inherit'] });
+execFileSync(process.execPath, [path.join(dir, 'build-app.mjs'), tmp, V, ...(TRY ? ['--try'] : [])], { stdio: ['ignore', 'ignore', 'inherit'] });
 
 // 2. game.js
 let js = fs.readFileSync(path.join(tmp, 'tune.js'), 'utf8');
