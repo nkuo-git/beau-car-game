@@ -34,7 +34,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="./game.css?v=18">
+<link rel="stylesheet" href="./game.css?v=52">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
 </head>
 <body>
@@ -92,14 +92,22 @@
     </section>
     <section class="drivebar" id="drivebar" hidden aria-label="出門">
       <button type="button" class="dtog" id="destTog" aria-expanded="false">📍 去哪裡 ▾</button>
-      <button type="button" class="moretog" id="moreTog" aria-expanded="false" aria-label="更多按鈕（聲音、全螢幕、換視角、按鈕大小、方向盤）">⋯</button>
+      <button type="button" class="moretog" id="moreTog" aria-expanded="false" aria-label="更多按鈕（聲音、全螢幕、換視角、按鈕大小、方向盤、畫質、背景音樂、手排／自排、警察抓不抓）">⋯</button>
       <button type="button" class="sizetog" id="sizeTog" aria-expanded="false" aria-label="按鈕大小">Aa</button>
       <div class="sizepop" id="sizePop" role="group" aria-label="按鈕大小"><span>按鈕大小</span><button type="button" data-z="s">小</button><button type="button" data-z="m">中</button><button type="button" data-z="l">大</button></div>
       <button type="button" class="tilttog" id="tiltTog" aria-expanded="false" aria-label="方向盤">🎮</button>
       <div class="tiltpop" id="tiltPop" role="group" aria-label="方向盤"><span>方向盤</span><button type="button" data-t="btn">按鈕 ⬅➡</button><button type="button" data-t="tilt">轉手機 📱</button></div>
+      <button type="button" class="looktog" id="lookTog" aria-expanded="false" aria-label="畫質">✨</button>
+      <div class="lookpop" id="lookPop" role="group" aria-label="畫質"><span>畫質</span><button type="button" data-l="2">超高</button><button type="button" data-l="1">高</button><button type="button" data-l="0">普通</button></div>
+      <button type="button" class="mustog" id="musTog" aria-pressed="true" aria-expanded="false" aria-label="背景音樂">🎵</button>
+      <div class="muspop" id="musPop" role="group" aria-label="背景音樂"><span>背景音樂</span><button type="button" data-v="off">關</button><button type="button" data-v="s">小</button><button type="button" data-v="m">中</button><button type="button" data-v="l">大</button></div>
+      <button type="button" class="geartog" id="gearTog" aria-pressed="false" aria-label="AT／MT（自排／手排，按一下切換）">AT</button>
+      <button type="button" class="gaugetog" id="gaugeTog" aria-expanded="false" aria-label="儀表板（遊戲的／原車的）"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="1.5" y="5" width="21" height="14" rx="4"/><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/><path d="M8 12l2.3-2.1M16 12l-1.1 2.9"/></svg></button>
+      <div class="gaugepop" id="gaugePop" role="group" aria-label="儀表板"><span>儀表板</span><button type="button" data-g="game">遊戲的</button><button type="button" data-g="car">原車的</button></div>
+      <button type="button" class="coptog" id="copTog" aria-pressed="false" aria-label="警察抓不抓（按一下切換）">🚓</button>
       <div class="dests" id="dests" role="group" aria-label="要去哪裡"><button type="button" data-d="shop" aria-pressed="false">去改車廠</button><button type="button" data-d="dealer" aria-pressed="false">去車店</button><button type="button" data-d="circuit" aria-pressed="false">去賽車場</button><button type="button" data-d="highway" aria-pressed="false">去快速道路</button><button type="button" data-d="offroad" aria-pressed="false">去越野車場</button><button type="button" data-d="neihu" aria-pressed="false">去內湖</button><button type="button" data-d="mountain" aria-pressed="false">去山頂</button><button type="button" data-d="garage" aria-pressed="false">回車庫</button></div>
       <div class="minirow"><button type="button" class="ghost snd" id="dSndBtn" aria-pressed="true" aria-label="引擎聲音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" class="ghost" id="driveHome">直接回車庫</button></div>
-      <p class="how">走路：左下角推著走，推到底用跑的，右邊滑動看四周；走到車子旁邊按「上車」（每一台都可以開）。開車：左下角 ◀ ▶ 轉彎，右下角「油門」「煞車」（停住了按著煞車會倒車）；停住了按右邊的「下車」。開快的時候一邊轉彎一邊按「手煞車」可以甩尾，往反方向按就拉回來。跟著左上角的箭頭、右上角小地圖的橘色路線走；地圖下面的鈕換視角。改車廠、車店要自己開進去停好；回家按「開鐵捲門」開進車庫停好、下車。電腦可以用方向鍵（走路也可以 WASD，Shift 跑），空白鍵手煞車，C 換視角，E 按畫面上的大按鈕。</p>
+      <p class="how">走路：左下角推著走，推到底用跑的，右邊滑動看四周；走到車子旁邊按「上車」（每一台都可以開）。開車：左下角 ◀ ▶ 轉彎，右下角「油門」「煞車」（停住了按著煞車會倒車）；停住了按右邊的「下車」。「⋯」裡按「AT」變「MT」（手排；本來就是自排的車沒有）：左邊的換檔桿手指按著＝踩離合器，往上滑升一檔、往下滑降一檔（1 檔再往下＝N、再往下＝R；電腦：Shift、Q、Z），轉速到紅線不會自己升檔，起步放開太快又沒油會熄火（按油門重新發動）。開快的時候一邊轉彎一邊按「手煞車」可以甩尾，往反方向按就拉回來。跟著左上角的箭頭、右上角小地圖的橘色路線走；地圖下面的鈕換視角。改車廠、車店要自己開進去停好；回家按「開鐵捲門」開進車庫停好、下車。電腦可以用方向鍵（走路也可以 WASD，Shift 跑），空白鍵手煞車，C 換視角，E 按畫面上的大按鈕。</p>
     </section>
     <section class="shop" id="shop" hidden aria-label="改車廠">
       <div class="shop-head"><div class="who"><b id="shopName">改車廠</b><span>引擎零件、輪胎裝了就變快</span></div><button type="button" class="primary" id="shopGo">開走</button></div>
@@ -118,9 +126,10 @@
       <button type="button" class="cta buy" id="dealerBuy" hidden><b id="dealerBuyHead">買這台</b><span id="dealerBuyNote"></span></button>
       <div class="minirow"><button type="button" class="ghost" id="dealerHome">直接回車庫</button><span>不用開，一下就回到車庫</span></div>
     </section>
-    <div class="name"><b id="carName">Toyota Supra</b><span id="carSub">玩命關頭那台 · 3D 試做版</span></div>
+    <div class="name"><b id="carName">SUPRA 直六</b><span id="carSub">玩命關頭那台 · 3D 試做版</span></div>
     <p class="spec" id="carSpec"></p>
     <button type="button" class="cta" id="driveOut"><b>出門</b><span>走去坐上車，開鐵捲門開出去：改車廠、車店、賽車場、快速道路、越野車場</span></button>
+    <div class="lookrow" id="lookRow"><div class="lr-top"><b>畫質</b><span>出門的畫面</span></div><div class="lr-seg" role="group" aria-label="畫質"><button type="button" data-l="2" aria-pressed="false">超高</button><button type="button" data-l="1" aria-pressed="false">高</button><button type="button" data-l="0" aria-pressed="false">普通</button></div><p class="lr-tip" id="lookTip"></p></div>
     <button type="button" class="cta alt" id="lookBtn"><b>自訂角色</b><span>你自己的樣子：性別、髮型、衣服、帽子⋯ 出門走路就是這個樣子</span></button>
     <button type="button" class="cta buy" id="buyCar" hidden><b id="buyHead">買這台</b><span id="buyNote"></span></button>
     <p class="locknote" id="lockNote" hidden>這台還不是你的：買了才能改裝、開出門。</p>
@@ -235,7 +244,7 @@
       </div>
       <div class="nw-me"><span>別人找我比賽</span><button type="button" class="nw-tog" id="nwInvTog" aria-pressed="true">開</button></div>
       <details class="nw-blk" id="nwBlk" hidden><summary id="nwBlkSum">封鎖的人</summary><ul class="nw-who" id="nwBlkList"></ul></details>
-      <p class="cl-note">🏁 找他比賽　🚗 看他的車庫　🚫 封鎖（他看不到你，你也看不到他）</p>
+      <p class="cl-note">按「☆ 加朋友」就變成「★ 朋友」，再按一次就拿掉。他不用按好，也不會收到通知。跟他比過賽，也會自己變成朋友。🚫 封鎖＝他看不到你，你也看不到他。</p>
       <button type="button" class="nw-link" id="nwLeaveW">離開世界（別人看不到我）</button>
     </div>
     <div class="cl-sec" id="nwRace" hidden>
@@ -260,17 +269,19 @@
     </div>
     <div class="cl-sec" id="nwBoard" hidden>
       <div class="nw-tabs" id="nwTabs" role="tablist"><button type="button" data-b="drag" role="tab">400 公尺</button><button type="button" data-b="lap" role="tab">賽車場一圈</button><button type="button" data-b="hill" role="tab">爬山</button></div>
-      <div class="nw-tabs nw-two" id="nwFilt" role="tablist"><button type="button" data-f="all" role="tab">大家</button><button type="button" data-f="car" role="tab" id="nwFiltCar">同一台車</button></div>
+      <div class="nw-tabs" id="nwFilt" role="tablist"><button type="button" data-f="all" role="tab">大家</button><button type="button" data-f="friends" role="tab" id="nwFiltFr">朋友<span class="nw-new" id="nwFrNew">新</span></button><button type="button" data-f="car" role="tab" id="nwFiltCar">同一台車</button></div>
       <ol class="nw-list nw-scroll" id="nwList"></ol>
       <ol class="nw-list" id="nwMine" hidden></ol>
       <p class="cl-note nw-empty" id="nwEmpty" hidden></p>
-      <button type="button" class="imp-yes cl-btn" id="nwGhost">👻 跟第 1 名的鬼影車跑</button>
+      <p class="cl-note" id="nwPickNote" hidden>點一個人，下面的按鈕就換成他。</p>
+      <button type="button" class="imp-yes cl-btn" id="nwGhost">👻 跟鬼影車跑</button>
       <p class="cl-note" id="nwGhostMsg" hidden></p>
+      <p class="cl-note" id="nwBoardNote"></p>
       <p class="cl-note">不用同時上線。你的最好成績會自己上傳。</p>
     </div>
   </div>
 </div>
 
-<script type="module" src="./game.js?v=18"></script>
+<script type="module" src="./game.js?v=52"></script>
 </body>
 </html>
