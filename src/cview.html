@@ -22,7 +22,10 @@ else { const m = await import(`./${key}-spec.js?t=${Date.now()}`); spec = m[`${K
 const glb = key === 'supra' ? 'body-q.glb' : `body-${key}-q.glb`;
 const gltf = await new GLTFLoader().loadAsync(`${glb}?t=${Date.now()}`);
 if (Q.has('wing') && !spec.wings[Q.get('wing')]) { const { extraWings } = await import('./wings.js'); spec = { ...spec, wings: { ...spec.wings, ...extraWings(key) } }; } // 車庫多加的尾翼（gt、duck、lip、swan、double）
+const detail = key === 'gtr' && Q.has('detail') ? await import('./r34-detail.js') : null;
+if (detail) spec = detail.r34DetailSpec(spec);
 const S = buildCar(spec, carGeos(gltf.scene), { paint: Q.get('paint') || spec.paint, tint: Q.get('tint') === 'dark' ? 0.75 : undefined, wide: Q.has('wide') ? (await import('./wide.js')).WIDE[key] : undefined });
+if (detail) detail.detailR34(S);
 if (Q.has('wide')) S.setWide(true);
 if (Q.has('kit')) S.setKit(Q.get('kit'));
 if (Q.has('wing')) S.setWing(Q.get('wing'));
