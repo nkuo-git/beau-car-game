@@ -148,6 +148,7 @@ export function detailR34(car) {
     depth: .059, bevelThickness: .005, bevelSize: .004, bevelSegments: 3, curveSegments: 24
   });
   body.add(new THREE.Mesh(apronGeo.rotateX(Math.PI/2).translate(0,.21,0),mats.carbon));
+  r34Panels(body, trim, steel, polished);
   r34Lamps(body);
   r34Contact(car);
   // 前保桿開口內的中冷器。配合原車頭半徑 6 公尺的弧度。
@@ -272,4 +273,93 @@ function r34Contact(car) {
   shadow.rotation.x = -Math.PI/2;
   shadow.position.y = .005;
   car.car.add(shadow);
+}
+
+// 在既有鈑件上收出腰線。只改這台車的頂點，避免換車時重複疊加。
+function r34Panels(body, trim, steel, polished) {
+  const panel = body.getObjectByName('paint');
+  panel.geometry = panel.geometry.clone();
+  const {position:p, normal:n} = panel.geometry.attributes;
+  const normal = new THREE.Vector3();
+  for (let i=0; i<p.count; i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    if (Math.abs(z)<.81 || Math.abs(x)>.89 || y<.39 || y>.62) continue;
+    const dy = y - (.50 - .018*x);
+    const swell = .007 * THREE.MathUtils.smoothstep(.89-Math.abs(x),0,.24)
+      * Math.exp(-((dy/.032)**2));
+    p.setZ(i,z+Math.sign(z)*swell);
+    normal.fromBufferAttribute(n,i);
+    normal.y += Math.abs(normal.z)*2*dy*swell/(.032**2);
+    normal.normalize();
+    n.setXYZ(i,normal.x,normal.y,normal.z);
+  }
+
+  // 風口下寬上窄，沿著輪拱前方彎曲的保桿做出內壁和凸緣。
+  for (const side of [-1,1]) {
+    const duct = new THREE.Shape();
+    duct.moveTo(-.075,-.112);
+    duct.lineTo(.051,-.112);
+    duct.quadraticCurveTo(.078,-.112,.073,-.075);
+    duct.lineTo(.027,.087);
+    duct.quadraticCurveTo(.02,.11,-.009,.11);
+    duct.lineTo(-.069,.11);
+    duct.quadraticCurveTo(-.084,.11,-.084,.087);
+    duct.lineTo(-.09,-.093);
+    duct.quadraticCurveTo(-.09,-.112,-.075,-.112);
+    const edge = duct.getPoints(10);
+    function corner(u,v,h) {
+      const x=1.927+u, y=.414+v;
+      const z=.885-.15*(x-1.88)-.24*(x-1.88)**2-.46*(y-.464)**2;
+      return new THREE.Vector3(x,y,side*(z+h));
+    }
+    const face = new THREE.ShapeGeometry(duct,10);
+    const pos=face.attributes.position;
+    for (let i=0;i<pos.count;i++) {
+      const v=corner(pos.getX(i),pos.getY(i),.014);
+      pos.setXYZ(i,v.x,v.y,v.z);
+    }
+    if (side<0) {
+      const idx=face.index.array;
+      for (let i=0;i<idx.length;i+=3) [idx[i],idx[i+1]]=[idx[i+1],idx[i]];
+    }
+    face.computeVertexNormals();
+    trim.push(face);
+    const lip = new THREE.CatmullRomCurve3(edge.slice(0,-1).map(v=>corner(v.x,v.y,.013)),true);
+    trim.push(new THREE.TubeGeometry(lip,96,.009,8,true));
+    for (let i=0;i<5;i++) {
+      const y=-.081+i*.036;
+      const path = new THREE.LineCurve3(corner(-.082,y,.018),corner(.053-i*.011,y,.018));
+      trim.push(new THREE.TubeGeometry(path,6,.0035,6));
+    }
+
+    // 保桿角燈的黑色密封框、導風口和直紋反光片。
+    const yaw=-side*.095;
+    function insert(list,z,y,w,h,d,offset) {
+      list.push(new THREE.BoxGeometry(d,h,w).rotateY(yaw)
+        .translate(2.305-z*z/12+offset,y,side*z));
+    }
+    insert(trim,.569,.484,.161,.083,.008,.005);
+    insert(steel,.607,.484,.069,.059,.006,.011);
+    for (let i=0;i<13;i++) insert(polished,.577+i*.005,.484,.002,.052,.003,.015);
+    for (let i=0;i<3;i++) insert(trim,.531,.464+i*.02,.066,.005,.015,.013);
+    insert(steel,.568,.484,.004,.074,.006,.012);
+  }
+  // 遊戲車牌和螺絲，保留中冷器下半部。
+  const canvas=document.createElement('canvas');
+  canvas.width=768; canvas.height=224;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#edece3'; ctx.fillRect(0,0,768,224);
+  ctx.strokeStyle='#25343b'; ctx.lineWidth=6; ctx.strokeRect(9,9,750,206);
+  ctx.fillStyle='#162e3a'; ctx.font='bold 144px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('BEAU 34',384,168,640);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=8;
+  const plate=new THREE.Mesh(new THREE.PlaneGeometry(.378,.11),new THREE.MeshStandardMaterial({map:texture}));
+  plate.rotation.y=Math.PI/2;
+  plate.position.set(2.33,.467,0);
+  body.add(plate);
+  trim.push(new THREE.BoxGeometry(.03,.122,.392).translate(2.314,.467,0));
+  for (const z of [-.174,.174]) polished.push(new THREE.CylinderGeometry(.005,.005,.005,6)
+    .rotateZ(Math.PI/2).translate(2.332,.467,z));
 }
