@@ -187,7 +187,9 @@ function mrtKeepOut(N) {
   for (const st of N.stations) { const q = T.at(T.proj(st.p[0], st.p[1])), S = { x: q[0], z: q[1], ux: q[2], uz: q[3] }, R = [];
     if (st.nm === '港墘') R.push(
       [GQ_SPAN.west - 1, GQ_SPAN.east + 1, -GQ_EDGE, GQ_EDGE],
-      [-1, 65, -53, -20], [-7, 27, 11, 23], [27, 37, 20, 25]);
+      [-1, 65, -53, -20], [-7, 27, 11, 23],
+      // 公車亭到路緣都要留空，否則內湖路自動產生的圍牆會擋住候車區。
+      [26, 40, 16, 26], [-40, -28, 16, 26]);
     else R.push([-(PL + 2.5), PL + 2.5, -(PV1 + 1.8), PV1 + 1.8]);
     for (const e of entDefs(st.nm).map(entOf)) { const ua = Math.min(e.u0, e.u1 + 1.8 * e.dir), ub = Math.max(e.u0, e.u1 + 1.8 * e.dir); R.push([ua - 1.2, ub + 1.2, Math.min(e.v0, e.v1) - 1.2, Math.max(e.v0, e.v1) + 1.2]); R.push([e.bu0 - 1, e.bu1 + 1, Math.min(e.s * CV, e.v0), Math.max(e.s * CV, e.v0)]);
       // 站牌前的樹冠不要擋住出入口。
