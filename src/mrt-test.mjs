@@ -92,6 +92,29 @@ check(I.T === 180 && I.H === 90 && I.dwell === 15 && I.dirs.length === 2 && I.di
 check(ST.every((s) => s.ent.length === 2 && s.cols1 > 20 && s.cols2 > 20) && ST.every((s) => s.gates.join(',') === '-8,16'), `each station has 2 entrances and colliders for the concourse (${ST.map((s) => s.cols1).join('/')}) and platform (${ST.map((s) => s.cols2).join('/')}); gates ${ST.map((s) => s.gates.join('+')).join(', ')}`);
 check(info.street >= 20 && info.onRoad.length === 0, `${info.street} street colliders (columns, stair walls), none on a carriageway (${info.onRoad.length ? JSON.stringify(info.onRoad) : 'ok'})`);
 
+// 直接量成品網格，避免站房又移回對稱位置，或出口旁的大樓再次被避讓區刪掉。
+const exterior = await p.evaluate(() => {
+  const D = window.__D(), M = D.M, S = M.stations[0], pos = S.group.getObjectByName('mrt-walls').geometry.attributes.position;
+  let west = Infinity, east = -Infinity, high = 0, piers = 0, blocked = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), y = pos.getY(i), v = pos.getZ(i);
+    if (y > 18 && Math.abs(v) < 14) { west = Math.min(west, u); east = Math.max(east, u); }
+    if (u > 45 && u < 66 && v < -20) high = Math.max(high, y);
+  }
+  for (const c of M.street) {
+    const [u, v] = S.loc(c.x, c.z);
+    if (Math.abs(u) > 65 || Math.abs(v) > 2) continue;
+    piers++;
+    for (const a of [-c.hx, c.hx]) for (const b of [-c.hz, c.hz]) {
+      const r = D.VIL.neihu.roadAt(...S.toW(u + a, v + b));
+      if (r && r.d < r.w / 2) blocked++;
+    }
+  }
+  return { west, east, high, piers, blocked };
+});
+check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
+  `Gangqian roof follows the mapped platform, exit 1 under a building, pier corners clear of lanes ${JSON.stringify(exterior)}`);
+
 // 上車，開到港墘站旁邊（街上看）；再下車
 await p.evaluate(() => { const W = window.__D().walker; let ok = false; for (let k = 0; k < 600 && !ok; k++) { ok = W.getIn(W.cars.find((c) => c.key === 'gc8')); if (!ok) window.__wstep(1); } for (let n = 0; n < 1200 && !(window.__D().drv && W.mode === 'off'); n++) window.__wstep(1); });
 const pos = (u, v, si = 0) => p.evaluate(([u, v, si]) => { const M = window.__D().M, S = M.stations[si], [x, z] = S.toW(u, v); return { x, z, h: S.rot }; }, [u, v, si]);
