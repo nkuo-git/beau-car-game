@@ -1,5 +1,6 @@
 // 手機版 GC8（第 49 批）：把 gc8-model.js 的高細節車（一台約 9 秒、825 塊）先在 Chromium 組好，同材質的零件併成一組，簡化、量化，存成 body-gc8-q.glb
 // 用法：node gc8-bake.mjs [gc8|gtr] [--inv] [--rebake] [--write]（第 71 批：gtr＝gtr-model.js 的 R34 → body-gtr-q.glb；沒給＝gc8）
+//   --trial：只更新 docs/try/tune/gc8.glb，使用獨立的烘焙快取。
 //   --inv：只印出每一塊零件是什麼；--rebake：重新在 Chromium 組（不然用 ../out/gc8b/bake.json）；--write：量好的 FIT／WINGS_DECK／WIDE 寫進 cabin.js、wings.js、wide.js
 //   1. Chromium：__CAR2.build(THREE, { bake: true })；每個網格照材質的 userData.slot 分組（尾翼、兩面照後鏡的玻璃自己一組；smoke 併進 trim）；
 //      頂點換到車子座標、貼圖的 repeat 算進 uv、同一組顏色不一樣的放進頂點色；貼圖存成 PNG（flipY 的上下翻過來，uv 不動：法線貼圖的方向才對）
@@ -17,13 +18,15 @@ import { serve, browser, DIR } from './lod-serve.mjs';
 
 const INV = process.argv.includes('--inv'), WRITE = process.argv.includes('--write'), RAWG = process.argv.includes('--raw'); // --raw：不簡化，寫到 ../out/<key>b/body-<key>-raw.glb（比對用）
 const KEY = process.argv.slice(2).find((a) => !a.startsWith('-')) || 'gc8';
+const TRIAL = process.argv.includes('--trial');
+if (TRIAL && (KEY !== 'gc8' || WRITE || RAWG || INV)) throw new Error('--trial 只用來輸出 GC8 試玩車身');
 // 每台車：模型檔、暗影貼圖的高（gtr 的車漆貼圖下面多 256 行給車尾那一片）、車漆沒有縫的點（gtr 不在車頂正中間：那一行旁邊就是車尾那一片的貼圖）、尾翼表的起點、後照鏡殼（量車身不算）
 const CFG = {
   gc8: { model: 'gc8-model.js', aoH: 256, clean: [-0.5, 2, 0], deckX0: -1.54, deckN: 30, wheels: async () => (await import('./gc8-spec.js')).GC8_SPEC.wheels, mirror: (x, y, z) => z > 0.835 && y > 0.85 },
   gtr: { model: 'gtr-model.js', aoH: 320, clean: [-0.3, 2, 0.25], deckX0: -1.60, deckN: 35, wheels: async () => (await import('./supra.js')).GTR_SPEC.wheels, mirror: (x, y, z) => z > 0.80 && y > 0.90 && x > 0.40 && x < 0.62 },
 }[KEY];
 if (!CFG) throw new Error('不認得的車：' + KEY);
-const OUT = path.join(DIR, `../out/${KEY}b`), CACHE = path.join(OUT, 'bake.json');
+const OUT = path.join(DIR, TRIAL ? '../out/gc8-trial' : `../out/${KEY}b`), CACHE = path.join(OUT, 'bake.json');
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- 1. Chromium 組車、分組 ----------
@@ -34,12 +37,12 @@ if (INV || process.argv.includes('--rebake') || !fs.existsSync(CACHE)) {
   p.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) console.log('console', m.text().slice(0, 300)); else if (m.type() === 'warning' || m.type() === 'log') console.log('page', m.text().slice(0, 300)); });
   await p.route('**/__bake.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><body></body>' }));
   await p.goto(`${srv.url}/__bake.html`);
-  const R = await p.evaluate(async ({ INV, CFG }) => {
+  const R = await p.evaluate(async ({ INV, CFG, TRIAL }) => {
     const THREE = await import('three');
     const BGU = await import('three/addons/utils/BufferGeometryUtils.js');
     window.__THREE = THREE; window.__BGU = BGU;
     for (const f of ['/' + CFG.model, '/gc8-ao.js']) await new Promise((ok) => { const s = document.createElement('script'); s.src = f; s.onload = ok; document.head.appendChild(s); });
-    const t0 = performance.now(), car = window.__CAR2.build(THREE, { bake: true, color: 0xffffff }), ms = performance.now() - t0;
+    const t0 = performance.now(), car = window.__CAR2.build(THREE, { bake: true, trial: TRIAL, color: 0xffffff }), ms = performance.now() - t0;
     const g = car.group; g.updateMatrixWorld(true);
     // 第 54 批：車子自己的暗影（gc8-ao.js）：車漆 → aoMap（512×256），其他不透明的零件 → 每個頂點（乘進頂點色）；輪胎照 gc8-model.js 的位置放圓柱
     const C2 = window.__CAR2, WH = [];
@@ -129,7 +132,7 @@ if (INV || process.argv.includes('--rebake') || !fs.existsSync(CACHE)) {
         P: b64(new Float32Array(bk.P)), N: b64(new Float32Array(bk.N)), U: b64(new Float32Array(bk.U)), C: b64(new Float32Array(bk.C)), I: b64(new Uint32Array(bk.I)) });
     }
     return { ms, inv, buckets: out, tex: texOut, clean, aos: AOS };
-  }, { INV, CFG: { model: CFG.model, aoH: CFG.aoH, clean: CFG.clean } });
+  }, { INV, TRIAL, CFG: { model: CFG.model, aoH: CFG.aoH, clean: CFG.clean } });
   await b.close(); srv.close();
   console.log('build', Math.round(R.ms), 'ms;', R.buckets.length, 'groups;', R.tex.length, 'textures; clean uv', R.clean.map((v) => v.toFixed(4)).join(','));
   if (R.aos) console.log('暗影：三角形', R.aos.tris, '節點', R.aos.nodes, '頂點', R.aos.verts, '（不一樣的', R.aos.uniq, '）車漆格子', R.aos.samples, '射線', R.aos.rays, '時間（BVH／頂點／車漆）', R.aos.ms.join('／'), 'ms');
@@ -246,6 +249,13 @@ for (const g of G) {
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setTranslation(QC).setScale([QH, QH, QH]).setExtras(ex));
 }
 const glb = await new NodeIO().registerExtensions([KHRMeshQuantization]).writeBinary(doc);
+if (TRIAL) {
+  const trialDir = path.join(DIR, '../docs/try/tune');
+  fs.mkdirSync(trialDir, { recursive: true });
+  fs.writeFileSync(path.join(trialDir, 'gc8.glb'), glb);
+  console.log('試玩 GC8 車身', glb.length, 'bytes');
+  process.exit(0);
+}
 fs.writeFileSync(RAWG ? path.join(OUT, `body-${KEY}-raw.glb`) : path.join(DIR, `body-${KEY}-q.glb`), glb);
 console.log(`body-${KEY}-q.glb`, (glb.length / 1e6).toFixed(2), 'MB; textures', R.tex.map((t, i) => `t${i} ${t.w}x${t.h} ${(t.png.length * 0.75 / 1e3).toFixed(0)}KB`).join(', '));
 

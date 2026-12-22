@@ -481,6 +481,13 @@ function build(THREE, opt = {}) {
     const lv = document.createElement('canvas'); lv.width = 512; lv.height = 128; const l2 = lv.getContext('2d'); l2.fillStyle = 'rgba(13,15,17,0.05)'; l2.fillRect(0, 0, 512, 128); l2.fillStyle = 'rgba(120,124,128,0.3)';
     for (let i = 1; i < 13; i++) l2.fillRect(Math.round((i * 512) / 13), 0, 2, 128);
     for (const v of [0.3, 0.55, 0.8]) l2.fillRect(0, Math.round(128 * (1 - v)), 512, 1.5);
+    if (opt.trial) {
+      // 透明燈罩周邊的黑膠和一道薄亮邊，讓燈罩和後面的反光片有層次。
+      l2.strokeStyle = 'rgba(16,20,25,0.65)'; l2.lineWidth = 7;
+      l2.strokeRect(2, 2, 508, 124);
+      l2.strokeStyle = 'rgba(215,232,244,0.65)'; l2.lineWidth = 2;
+      l2.strokeRect(7, 7, 498, 114);
+    }
     // 霧白（角燈、下面那條）：直的圓凹槽（像玻璃的直紋，24 條）
     const fv = document.createElement('canvas'); fv.width = 256; fv.height = 4; const f2 = fv.getContext('2d'), FI = f2.createImageData(256, 4);
     for (let x = 0; x < 256; x++) { const t = ((x + 0.5) * 24) / 256 % 1, tx = (t - 0.5) * 1.3, l = Math.hypot(tx, 1); for (let y = 0; y < 4; y++) { const o = (y * 256 + x) * 4; FI.data[o] = 127.5 + (tx / l) * 127; FI.data[o + 1] = 127.5; FI.data[o + 2] = 127.5 + (1 / l) * 127; FI.data[o + 3] = 255; } }
@@ -531,7 +538,12 @@ function build(THREE, opt = {}) {
   // 尾燈：一片燈罩，上面紅、下面一條透明（照片）＋橫的紋路；裡面一格一格的反光
   // 尾燈：一片燈罩，上面紅、下面一條透明（照片）；第 55 批：紅色裡面兩塊暗一點的長方形（反光片）、透明那條裡面一個圓角的倒車燈框，整片細細的小稜鏡（以前一條一條橫線）
   const tailMat = (() => { const W = 512, H = 128, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, cv = mk(W, H), c2 = cv.getContext('2d');
-    c2.fillStyle = '#c80c18'; c2.fillRect(0, 0, W, H);
+    const redLens = c2.createLinearGradient(0, 0, 0, 74);
+    redLens.addColorStop(0, '#6e0711');
+    redLens.addColorStop(0.25, '#dc1825');
+    redLens.addColorStop(0.78, '#ad0a16');
+    redLens.addColorStop(1, '#840810');
+    c2.fillStyle = opt.trial ? redLens : '#c80c18'; c2.fillRect(0, 0, W, H);
     c2.fillStyle = '#9a0811'; for (const [y0, y1] of [[12, 32], [40, 60]]) { c2.beginPath(); c2.roundRect(34, y0, 270, y1 - y0, 4); c2.fill(); } // 反光片（裡面那半邊）
     c2.fillStyle = '#5e0a10'; c2.fillRect(0, 70, W, 4); // 紅跟透明中間的線
     const gr = c2.createLinearGradient(0, 74, 0, H); gr.addColorStop(0, '#d9dcde'); gr.addColorStop(1, '#c3c7ca'); c2.fillStyle = gr; c2.fillRect(0, 74, W, H - 74); // 照片：下面一條透明（銀白），沒有橘色
@@ -555,7 +567,7 @@ function build(THREE, opt = {}) {
   lampBox(HOLES[4], -0.07, shrinkMid(0.6), null, () => {}, null, 0, undefined, true); // 水箱罩：殼
   { // 水箱罩的網子（照片）：扁扁的六角形（平的那邊在上下，一格約 6.7×2.7 公分），在洞後面 2.5 公分；洞的邊一圈黑色粗框
     const RG = ring(HOLES[4]), xs = (z, y) => { let s = 0, w = 0; for (const v of RG) { const q = 1 / ((v.z - z) ** 2 + (v.y - y) ** 2 + 1e-6); s += v.x * q; w += q; } return s / w; };
-    const ht = hexFlat(18);
+    const ht = hexFlat(opt.trial ? 13 : 18);
     const nm = new THREE.MeshStandardMaterial({ map: ht, transparent: true, alphaTest: 0.5, color: 0x0c0c0d, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }); nm.userData.slot = 'netF';
     const span = (y) => { let lo = 9, hi = -9; for (let k = 0; k < GRILLE.length; k++) { const [z1, y1] = GRILLE[k], [z2, y2] = GRILLE[(k + 1) % GRILLE.length]; if (y1 !== y2 && (y1 - y) * (y2 - y) <= 0) { const z = z1 + ((y - y1) / (y2 - y1)) * (z2 - z1); lo = Math.min(lo, z); hi = Math.max(hi, z); } } return [Math.max(0, lo), hi]; };
     const ys = GRILLE.map((p) => p[1]), ya = Math.min(...ys) + 0.0005, yb = Math.max(...ys) - 0.0005, nz = 40, ny = 12, pp = [], uu = [], ii = [];
@@ -623,7 +635,8 @@ function build(THREE, opt = {}) {
   // 前面整條直邊開一個大嘴巴：裡面黑（盒子）＋5 片直的隔片（車身色）＋後面一片網子；嘴巴一圈車身色的圓唇
   { const xr = 1.23, xf = 1.47, B = 0.33, R0 = 0.012, rr = 0.085, rf = 0.05, a = xr + R0, b = xf - R0, w = B - R0, zE = w - rf;
     const s = new THREE.Shape(); s.moveTo(a + rr, -w); s.lineTo(b - rf, -w); s.absarc(b - rf, -w + rf, rf, -PI / 2, 0, false); s.lineTo(b, w - rf); s.absarc(b - rf, w - rf, rf, 0, PI / 2, false); s.lineTo(a + rr, w); s.absarc(a + rr, w - rr, rr, PI / 2, PI, false); s.lineTo(a, -w + rr); s.absarc(a + rr, -w + rr, rr, PI, 1.5 * PI, false);
-    const Hf = (x, z) => 0.026 + 0.024 * Math.min(1, Math.max(0, (x - xr) / (xf - xr))) + 0.007 * (1 - (z / B) ** 2); // 上面離引擎蓋：後 2.6、前 5.0 公分＋中間鼓 0.7（照片側面：比以前低約 1.3 公分）
+    const frontRise = opt.trial ? 0.043 : 0.024; // 試玩：把進氣口前緣提高，從低角度也看得到開口深度。
+    const Hf = (x, z) => 0.026 + frontRise * Math.min(1, Math.max(0, (x - xr) / (xf - xr))) + 0.007 * (1 - (z / B) ** 2);
     const slF = 1.0, amF = Math.atan2(1, slF); // 前面的嘴巴往前斜（照片：從上面看得到嘴巴裡面黑黑的一條）
     const out = (H, nx) => { const sl = nx >= 0 ? 0.25 * (1 - nx * nx) + slF * nx ** 8 : 0.25 + 1.75 * nx * nx, Rb = 0.012 + 0.018 * Math.max(0, -nx), am = Math.atan2(1, sl), Q = []; // sl：牆往外斜（前 0、旁邊 0.25、後面 2.0：照片後面是慢慢長出來的）；Rb：上面的圓邊
       for (let k = 1; k <= 4; k++) { const al = (k / 4) * am; Q.push([Rb * Math.sin(al), H - Rb * (1 - Math.cos(al))]); }
