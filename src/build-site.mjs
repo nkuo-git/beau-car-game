@@ -50,7 +50,7 @@ if (TRY) {
   if (js.split(applyLook).length !== 2) throw new Error('找不到試玩車身套用外觀的位置');
   const detail = [read('r34-detail.js'), read('av12-detail.js')].join('\n').replace(/^import .*$/gm, '').replace(/^export function /gm, 'function ');
   js = trialStorage + js.replace(freeFlag, () =>
-    'const TRIAL_FREE = true;' + '\n' + detail + '\nCARS.gtr.spec = r34DetailSpec(CARS.gtr.spec);');
+    'const TRIAL_FREE = true;' + '\n' + detail + '\nCARS.gtr.spec = r34DetailSpec(CARS.gtr.spec);\nCARS.aventador.spec = av12DetailSpec(CARS.aventador.spec);');
   js = js.replace(applyLook, "  if (key === 'gtr') detailR34(car);\n  if (key === 'aventador') detailAV12(car);\n" + applyLook);
   // 試玩只顯示版號。帳號、連線、搬進度和更新功能留在正式網站。
   js += '\n' + site.slice(0, site.indexOf(accountFeatures)) + '}\n';

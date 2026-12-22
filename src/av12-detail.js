@@ -1,6 +1,6 @@
 // AV12 試玩細節。以公尺為單位，沿著原車的折線配置燈座、網格和導流片。
 import * as THREE from 'three';
-import { rimMerge } from './parts.js';
+import { rimCyl, rimMerge } from './parts.js';
 import { r34Panorama, r34Contact } from './r34-detail.js';
 
 export function detailAV12(car) {
@@ -14,6 +14,9 @@ export function detailAV12(car) {
   mats.chrome.envMapIntensity = 3.2;
   mats.rotor.envMapIntensity = 2;
   mats.caliper.clearcoat = 1;
+  mats.carbon.clearcoat = .28;
+  mats.carbon.clearcoatRoughness = .38;
+  mats.carbon.roughness = .48;
   const finish = car.setFinish;
   car.setFinish = (kind='stock') => {
     finish(kind);
@@ -144,6 +147,59 @@ export function detailAV12(car) {
     }
     line(alloy,t=>tail(s*(.34+.51*t),.888,.023),.0025);
   }
+  // 側面進氣口的後壁在 0.84 公尺，兩片導流板伸到 0.965 公尺。
+  for (const s of [-1,1]) {
+    for (let j=0;j<15;j++) {
+      const y=.314+j*.035;
+      const left=Math.max(-1.035,-1.046+.62*Math.max(0,y-.60));
+      const right=-.45-(y-.31)*.70;
+      for(let x=left+.02*(j%2);x<right;x+=.04) {
+        mesh.push(new THREE.TorusGeometry(.023,.00165,4,6)
+          .rotateZ(Math.PI/6).translate(x,y,s*.849));
+      }
+    }
+    for(const [xb,xt,yt] of [[-.55,-.915,.82],[-.70,-.995,.705]]) {
+      const edge=t=>vec(xb+(xt-xb)*t,.30+(yt-.30)*t,s*.967);
+      line(dark,edge,.013);
+      line(mesh,t=>edge(t).add(vec(.007,0,s*.009)),.0035);
+      for(const t of [.065,.94]) {
+        const p=edge(t);
+        alloy.push(rimCyl(.004,.004,.004,8,p.z+s*.012,p.x,p.y));
+      }
+    }
+    // 兩側下緣的折角裙板和後輪前的小翼片。
+    const sill = new THREE.Shape();
+    sill.moveTo(-1.116,.124);
+    sill.lineTo(.757,.124);
+    sill.lineTo(.67,.16);
+    sill.lineTo(-.72,.165);
+    sill.lineTo(-1.10,.246);
+    sill.closePath();
+    dark.push(new THREE.ExtrudeGeometry(sill,{depth:.049,bevelSize:.003,bevelThickness:.003,bevelSegments:3})
+      .translate(0,0,s*.944-.0245));
+    line(mesh,t=>vec(.67-1.39*t,.16+.005*t,s*.972),.003);
+    // 車尾：擴散器沿著底板由低往高，兩側有縱向導片與紅色反光條。
+    for(const z of [.29,.43,.67]) {
+      const shape=new THREE.Shape();
+      shape.moveTo(-1.98,.136); shape.lineTo(-2.417,.323);
+      shape.lineTo(-2.439,.197); shape.lineTo(-2.32,.153);
+      shape.closePath();
+      dark.push(new THREE.ExtrudeGeometry(shape,{depth:.014,bevelThickness:.002,bevelSize:.003,bevelSegments:2})
+        .translate(0,0,s*z-.007));
+    }
+    dark.push(new THREE.BoxGeometry(.184,.056,.436).translate(-2.319,.353,s*.544));
+    line(dark,t=>vec(-2.411,.356,s*(.39+.24*t)),.014);
+    line(red,t=>vec(-2.426,.357,s*(.41+.21*t)),.006);
+    // 前下巴沿著車鼻延伸，與原廠黃線錯開。
+    const lip=(t,h)=>vec(2.409-.16*t*t-.305*t**5,h,s*.867*t);
+    strip(dark,t=>lip(t,.116),t=>lip(t,.148));
+    strip(mesh,t=>lip(t,.149),t=>lip(t,.149).add(vec(-.14,0,0)));
+    line(dark,t=>lip(t,.148),.005);
+    for(const t of [.16,.52,.82]) {
+      const p=lip(t,.132);
+      alloy.push(new THREE.CylinderGeometry(.004,.004,.006,8).rotateZ(Math.PI/2).translate(p.x,p.y,p.z));
+    }
+  }
   // 引擎蓋的三層煙燻百葉，兩側收低，後緣翹起。
   for (let i=0;i<3;i++) {
     const blade=(t,u)=>{
@@ -167,4 +223,57 @@ export function detailAV12(car) {
     [led,new THREE.MeshBasicMaterial({color:new THREE.Color(3.2,3.8,4.6)})],
     [red,new THREE.MeshBasicMaterial({color:new THREE.Color(1.28,.001,.006)})]
   ]) body.add(new THREE.Mesh(rimMerge(pieces),material));
+}
+
+// 五組 Y 字鍛造框。黑色本體可以改色，切削亮面、輪唇與中心鎖獨立保留。
+function av12Rim(rim, width, mats) {
+  const z = width/2, spokes=[], polished=[], black=[];
+  const end = rim-.008;
+  // 依半徑收出輪心的深度，背面避開碟盤及卡鉗。
+  function arm(outline, angle, inset, depth, bevel) {
+    const profile = new THREE.Shape(outline.map(([r,w]) => new THREE.Vector2(r*Math.cos(w),r*Math.sin(w))));
+    const part = new THREE.ExtrudeGeometry(profile,{
+      depth, bevelThickness:bevel, bevelSize:bevel, bevelSegments:2
+    });
+    const p=part.attributes.position;
+    for(let i=0;i<p.count;i++) {
+      const r=Math.hypot(p.getX(i),p.getY(i));
+      const lift=.028*THREE.MathUtils.smoothstep(r,.06,rim-.04);
+      p.setZ(i,p.getZ(i)+z-.053+inset+lift);
+    }
+    part.computeVertexNormals();
+    return part.rotateZ(angle);
+  }
+  for(let k=0;k<5;k++) {
+    const angle=k*Math.PI*.4+Math.PI/2;
+    for(const side of [-1,1]) {
+      const branch=[[.054,-.025],[.127,.009],[end,.218],[end,.35],
+        [.171,.237],[.115,.165],[.06,.327]];
+      const edge=[[.074,.195],[.115,.08],[.17,.153],[end,.27],[end,.33],
+        [.17,.213],[.115,.15],[.074,.25]];
+      const mirror=pts=>pts.map(([r,w])=>[r,w*side]);
+      spokes.push(arm(mirror(branch),angle,0,.016,.002));
+      polished.push(arm(mirror(edge),angle,.018,.001,.0003));
+    }
+    const a=angle+Math.PI/5, x=.052*Math.cos(a), y=.052*Math.sin(a);
+    black.push(rimCyl(.012,.013,.006,20,z-.03,x,y));
+    polished.push(rimCyl(.008,.009,.01,6,z-.027,x,y));
+    black.push(rimCyl(.004,.004,.002,6,z-.021,x,y));
+  }
+  spokes.push(rimCyl(.068,.08,.023,64,z-.044));
+  black.push(rimCyl(.037,.04,.01,48,z-.028));
+  polished.push(new THREE.TorusGeometry(.034,.002,8,64).translate(0,0,z-.022),
+    rimCyl(.022,.027,.011,12,z-.018),
+    new THREE.TorusGeometry(rim-.005,.002,8,96).translate(0,0,z-.006));
+  black.push(rimCyl(.015,.015,.002,12,z-.012));
+  const group=new THREE.Group();
+  for(const [parts,mat] of [[spokes,mats.chrome],[polished,mats.alu],[black,mats.black]]) {
+    group.add(new THREE.Mesh(rimMerge(parts),mat));
+  }
+  return group;
+}
+av12Rim.own=true;
+
+export function av12DetailSpec(spec) {
+  return {...spec,wheels:{...spec.wheels,style:av12Rim}};
 }
