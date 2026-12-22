@@ -45,7 +45,7 @@ function r34Forged(rim, width, mats) {
 r34Forged.own = true;
 
 // 全景反射貼圖。天空、背光立面、成排窗戶和暖色燈箱在曲面上形成不同寬度的亮帶。
-function r34Panorama() {
+export function r34Panorama() {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1024;
@@ -243,7 +243,7 @@ function r34Lamps(body) {
   if (rings.length) body.add(new THREE.Mesh(rimMerge(rings),white),new THREE.Mesh(rimMerge(clips),alloy));
 }
 
-function r34Contact(car) {
+export function r34Contact(car) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 512;
