@@ -1,5 +1,5 @@
 // 第 30 批：一天的時間（look.js）：白天／傍晚／晚上的太陽、天空光、霧、反射的圖；路燈（最近 4 支）、自己的車的大燈、招牌、完整的車和輕量車的車燈；
-// 最真實的濕路倒影（漂亮沒有）；換回順什麼都關掉；照時鐘；白天／晚上的 draw calls；截圖
+// 晴夜不畫水窪；換回順什麼都關掉；照時鐘；白天／晚上的 draw calls；截圖
 // 用法：node night-test.mjs ../out/night/nt   （先 node build-art.mjs --yaris）
 import http from 'node:http';
 import fs from 'node:fs';
@@ -47,7 +47,16 @@ const ready = async () => { await p.waitForFunction(() => document.getElementByI
 const goOut = async () => {
   await p.evaluate(() => { window.scrollTo(0, 0); document.getElementById('driveOut').click(); });
   await p.waitForFunction(() => window.__D().on && window.__D().walker && window.__D().walker.mode === 'walk');
-  return p.evaluate(() => { const W = window.__D().walker; let ok = false; for (let k = 0; k < 600 && !ok; k++) { ok = W.getIn((W.cars.find((c) => c.key === 'gtr') || W.cars[0])); if (!ok) window.__dstep(1); } for (let i = 0; i < 200 && !(window.__D().drv && window.__D().walker.mode === 'off'); i++) window.__dstep(1); const d = window.__D().drv; if (d && !d.engine) { d.setInput({ throttle: 1 }); window.__dstep(3); d.setInput(null); window.__dstep(80); } return { ok, mode: window.__D().walker.mode, engine: !!d?.engine }; }); // 第 98 批：上車引擎關著（大燈也關著）：踩一下油門＝發動
+  return p.evaluate(() => {
+    const W = window.__D().walker;
+    window.__dstep(30); // 等上車的鎖定時間過去
+    const ok = W.getIn(W.cars.find((c) => c.key === 'gtr') || W.cars[0]);
+    for (let i = 0; i < 600 && W.mode !== 'off'; i++) window.__dstep(1);
+    const d = window.__D().drv;
+    if (!ok || !d || W.mode !== 'off') throw new Error('上車未完成 ' + W.mode);
+    if (!d.engine) { d.setInput({ throttle: 1 }); window.__dstep(3); d.setInput(null); window.__dstep(80); }
+    return { ok, mode: W.mode, engine: !!d.engine };
+  });
 };
 const helpers = () => p.evaluate(() => {
   const D = window.__D(), R = D.renderer, THREE = window.__THREE;
@@ -182,7 +191,7 @@ const msw = await p.evaluate(() => { const D = window.__D(), b = document.getEle
 check(msw.start.on === '中' && msw.off.opened && !msw.off.open && msw.off.pressed === 'false' && msw.off.lv === 0 && msw.off.ls === 'off' && msw.s.lv === 1 && msw.s.ls === 's' && msw.s.pressed === 'true' && msw.l.lv === 2.4 && msw.l.ls === 'l' && msw.m.lv === 1.6 && msw.m.ls === 'm' && msw.m.on === '中', `第 39 批: 🎵 opens 背景音樂 關/小/中/大 (starts 中): 關 → level 0, 🎵 grey, saved 'off'; 第 41 批 one step louder: 小 1; 大 2.4; 中 1.6; picking closes it (${JSON.stringify(msw)})`);
 check(clk.amb && clk.last && clk.last.crickets === 1 && clk.last.birds === 0 && clk.last.wind > 0 && clk.last.cars.length === 3, `ambient sound running while driving: crickets at night, no birds, wind ${clk.last && clk.last.wind}, 3 traffic voices (nearest ${clk.last && clk.last.cars.join('/')} m)`);
 check(n.paintN === 1 && n.lodCars > 0 && n.lodE > d.lodE + 5 && n.sign > 0.7 && n.info.signs > 3, `22:00: own car's lamps glow (paint night 1), ${n.lodCars} traffic cars' lamps lit (E sum ${d.lodE} → ${n.lodE}), ${n.info.signs} sign materials brighter (${n.sign})`);
-check(n.wet > 50 && Object.values(perf['22']).every((v) => v.wet > 50), `22:00 最真實: wet road reflection pass (${Object.values(perf['22']).map((v) => v.wet).join('/')} extra calls at ${PLACES.join('/')})`);
+check(n.wet === 0 && Object.values(perf['22']).every((v) => v.wet === 0), `22:00 最真實: no wet road reflection pass on dry nights (${Object.values(perf['22']).map((v) => v.wet).join('/')} extra calls at ${PLACES.join('/')})`);
 // 夜裡的畫面真的暗、燈的地方亮
 const px = await p.evaluate(() => { const R = window.__D().renderer; const v = window.__view(240, 144, false); const gl = R.getContext(); const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, buf = new Uint8Array(W * H * 4); R.render(window.__D().TR.scene, window.__D().dcam); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
   let sum = 0, mx = 0; for (let i = 0; i < W * H; i++) { const l = (buf[i * 4] + buf[i * 4 + 1] + buf[i * 4 + 2]) / 3; sum += l; if (l > mx) mx = l; } return { mean: +(sum / (W * H)).toFixed(1), max: mx, W, H }; });
@@ -231,12 +240,12 @@ check(wk.mode === 'walk' && wk.amb && wk.same && wk.last && wk.last.wind === 1 &
 // ---- 7 回到時鐘 ----
 const c2 = await p.evaluate(() => { const D = window.__D(); D.LOOK.setHour(null); return { h: D.LOOK.hour, c: D.LOOK.hourAt(Date.now()) }; }); // 第 74 批：公式在 look.js（hourAt），這裡只看 setHour(null) 真的回到時鐘
 check(Math.abs(c2.h - c2.c) < 0.05, `setHour(null): back to the clock (${c2.h.toFixed(2)})`);
-// 第 40 批（Nick「傍晚變晚上天色變黑的太快」）：一天還是 12 分鐘，但日落那段走慢：太陽 8° → 晚上全黑（-10°）要多久；第 74 批（Nick「天黑比例要少一點」）：白天 8 分鐘（2–10 分）、晚上 4 分鐘、全黑約 2.5 分鐘
+// 12 分鐘一圈，白天 10 分鐘（1–11 分），夜晚含晨昏 2 分鐘。
 const dk = await p.evaluate(() => { const L = window.__D().LOOK, el = (h) => 55 * Math.sin(Math.PI * ((((h - 6) / 12) % 2 + 2) % 2)); let a = null, b = null, day = 0;
   let dark = 0, mono = true, prev = L.hourAt(0);
   for (let ms = 0; ms < 12 * 60000; ms += 250) { const h = L.hourAt(ms), e = el(h); if (h > 12 && h < 24 && a === null && e < 8) a = ms; if (h > 12 && a !== null && b === null && e < -10) b = ms; if (h >= 6 && h < 18) day += 250; if (e < -10) dark += 250; if (ms && ((h - prev + 24) % 24) > 1) mono = false; prev = h; }
-  return { dusk: (b - a) / 1000, day: day / 60000, dark: dark / 60000, mono, h6: +L.hourAt(2 * 60000).toFixed(3), h18: +L.hourAt(10 * 60000).toFixed(3), h12: +L.hourAt(6 * 60000).toFixed(3) }; });
-check(dk.dusk > 80 && dk.dusk < 120 && Math.abs(dk.day - 8) < 0.02 && dk.dark > 2.2 && dk.dark < 3 && dk.mono && dk.h6 === 6 && dk.h18 === 18 && dk.h12 === 12, `第 40/74 批: dusk (sun 8° → full night) takes ${dk.dusk} s of real time (was ≈ 37 s); daytime ${dk.day} min of the 12 (第 74 批: was 6), full dark ${dk.dark} min (was ≈ 4.4), clock never jumps; 2/6/10 min = ${dk.h6}/${dk.h12}/${dk.h18} h`);
+  return { dusk: (b - a) / 1000, day: day / 60000, dark: dark / 60000, mono, h6: +L.hourAt(1 * 60000).toFixed(3), h18: +L.hourAt(11 * 60000).toFixed(3), h12: +L.hourAt(6 * 60000).toFixed(3) }; });
+check(dk.dusk > 80 && dk.dusk < 120 && dk.day === 10 && dk.dark > 1 && dk.dark < 2 && dk.mono && dk.h6 === 6 && dk.h18 === 18 && dk.h12 === 12, `dusk (sun 8° → full night) takes ${dk.dusk} s of real time (was ≈ 37 s); daytime ${dk.day} min of the 12, full dark ${dk.dark} min, clock never jumps; 1/6/11 min = ${dk.h6}/${dk.h12}/${dk.h18} h`);
 // ---- 8 第 42 批：回車庫頁（畫質已經做好了）再從那一格換：馬上換，出門就是那個 ----
 await p.evaluate(() => { window.__hold = false; window.__noDraw = false; document.getElementById('driveHome').click(); });
 await p.waitForFunction(() => !window.__D().on && document.getElementById('lookRow').offsetParent !== null, null, { timeout: 60000 });
