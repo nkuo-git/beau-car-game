@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const args = process.argv.slice(2), TRY = args.includes('--try'), [V, outArg] = args.filter((a) => a !== '--try');
 if (!/^\d+$/.test(V || '')) throw new Error('用法：node build-site.mjs <內容版號> [輸出資料夾]');
 const out = path.resolve(outArg || path.join(dir, TRY ? '../docs/try' : '../docs'));

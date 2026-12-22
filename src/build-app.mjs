@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const [repo, V] = process.argv.slice(2);
 if (!repo || !/^\d+$/.test(V || '')) throw new Error('用法：node build-app.mjs <repo 資料夾> <內容版號>');
 // 車：[key, 車身 glb, 車庫試做頁用的檔名（會換成 tune/<key>.glb）, 內嵌的 js]

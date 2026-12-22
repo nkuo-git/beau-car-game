@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 
 // ======== 要改的在這裡 ========
 const CENTER = { lat: 25.07943, lon: 121.57687 }; // 港墘路 × 內湖路一段（兩條路共用的點）

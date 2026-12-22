@@ -1,3 +1,4 @@
+import { PW_CHROME } from './pw.mjs';
 // 手排（第 68 批；Nick 2026-11-06「車子做手排的」，卡片「要有離合器」→ 草稿第 2 版「照這樣做」）
 // 第 1 段 Node（不開瀏覽器，一秒內）：drive.js 的手排模式：空檔、離合器、▲ ▼、咔咔、熄火、重新發動、紅線不自己升檔、太早降檔的引擎煞車、R 檔、停住按煞車 R ↔ 1；第 74 批：空檔轉速慢慢上去、降檔補油聲（load、onBlip）
 // 第 2 段 瀏覽器：「⋯」→「自排／手排」切換（每支手機自己記 carid.gear）、▲ ▼ 離合器按鈕、轉速表 N／檔位、提示、5 種手機大小不壓到別的按鈕；自排完全照舊
@@ -164,11 +165,11 @@ if (process.env.NODE_ONLY || fails.length) process.exit(fails.length ? 1 : 0);
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-const dir = path.dirname(new URL(import.meta.url).pathname), prefix = process.argv.slice(2).find((a) => !a.startsWith('--')) || '../out/mt/mt';
+const dir = import.meta.dirname, prefix = process.argv.slice(2).find((a) => !a.startsWith('--')) || '../out/mt/mt';
 fs.mkdirSync(path.dirname(prefix), { recursive: true });
 const T0 = Date.now(), el = () => `${((Date.now() - T0) / 1000).toFixed(0)}s`;
 console.log('== 2 瀏覽器 ==', el());
-const { default: pw } = await import('/opt/node22/lib/node_modules/playwright/index.js');
+const { default: pw } = await import('./pw.mjs');
 const three = path.join(dir, '../node_modules/three');
 const types = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 const hook = 'window.__G = () => GAME; window.__rinfo = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });'
@@ -195,7 +196,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
 const p = await ctx.newPage(); p.setDefaultTimeout(300000);
 const errs = [];

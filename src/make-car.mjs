@@ -4,7 +4,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { mesh } from './body.mjs';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const key = process.argv[2], h = +(process.argv[3] || 0.016);
 if (!key) { console.log('usage: node make-car.mjs <key> [h]'); process.exit(1); }
 const M = await import(`./${key}-body.mjs`);

@@ -7,8 +7,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+import pw, { PW_CHROME } from './pw.mjs';
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 // 第 51 批：同一趟也測 K2 小越野車（k2-test.mjs 設 OFFCAR=k2）：K＝哪台車，CAR＝那台的名字、價錢、極速、快速道路 20 秒至少要到多快
 const K = process.env.OFFCAR || 'jp4', CAR = { jp4: { name: 'J4', what: 'J4 jeep', price: 80, top: 180, hwMin: 130 }, k2: { name: 'K2', what: 'K2 mini off-roader', price: 60, top: 145, hwMin: 100 }, p8: { name: 'P8', what: 'P8 pickup', price: 90, top: 180, hwMin: 130, tight: true } }[K]; // 第 53 批：P8 皮卡（tight：開上斜坡走裡面那條，見第 2 段）
@@ -42,7 +42,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(300000);
 const errs = [], fails = [];

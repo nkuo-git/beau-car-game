@@ -1,3 +1,4 @@
+import { PW_CHROME } from './pw.mjs';
 // 第 77 批（Nick 2026-11-08「改車廠裡要有一個馬力機 可以自己把車開上去 車就跟原本一樣快 換檔啥的都一樣 只是在原地 旁邊要有一個螢幕顯示剛的車速跟馬力曲線圖」）：馬力機
 // 第 1 段 Node（不開瀏覽器，一秒內）：drive.js setDyno：綁著車不動（x、z、方向都不變，方向盤不算）、速度和檔位照舊、輪上馬力 ≈ 0.88 × 馬力、放開就會動
 // 第 2 段 瀏覽器：改車廠東邊的門開著（開得進去、沒撞到）、台子上「上馬力機」、綁好了（dyno、「下車」收起來）、油門到底 6 秒：車不動、滾筒轉、螢幕畫了曲線（最大馬力）、
@@ -35,8 +36,8 @@ console.log('== 1 Node：綁在滾筒上 ==');
 if (process.env.NODE_ONLY) { console.log(fails.length ? `\n${fails.length} FAIL` : '\nALL CHECKS OK'); process.exit(fails.length ? 1 : 0); }
 
 console.log('== 2 瀏覽器：改車廠的馬力機 ==');
-const pw = (await import('/opt/node22/lib/node_modules/playwright/index.js')).default;
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const pw = (await import('./pw.mjs')).default;
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 const [prefix = '../out/dyno/dy'] = process.argv.slice(2);
 if (path.dirname(prefix) !== '.') fs.mkdirSync(path.dirname(prefix), { recursive: true });
@@ -68,7 +69,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(300000);
 const errs = [];

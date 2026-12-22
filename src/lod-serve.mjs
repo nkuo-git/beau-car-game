@@ -2,8 +2,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-export const DIR = path.dirname(new URL(import.meta.url).pathname);
+import pw, { PW_CHROME } from './pw.mjs';
+export const DIR = import.meta.dirname;
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.txt': 'text/plain' };
 export function serve(dir = DIR) {
   const three = path.join(dir, '../node_modules/three');
@@ -19,5 +19,5 @@ export function serve(dir = DIR) {
   return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${srv.address().port}`, close: () => srv.close() })));
 }
 export async function browser() {
-  return pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  return pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 }

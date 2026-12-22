@@ -6,8 +6,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+import pw, { PW_CHROME } from './pw.mjs';
+const dir = import.meta.dirname;
 const three = path.join(dir, '../node_modules/three');
 const [repo, prefix = 'b2-shots/app'] = process.argv.slice(2);
 if (!repo) throw new Error('用法：node test-app-b1.mjs <repo> [prefix]');
@@ -48,7 +48,7 @@ const srv = http.createServer((req, res) => {
   res.end(body);
 }).listen(0);
 const root = `http://127.0.0.1:${srv.address().port}`, base = `${root}/${SITE ? '' : 'tune.html'}`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36 ' + SHELL + '/8' });
 await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort()); // 不連外面
 await ctx.addInitScript(() => { window.__roomWatch = false; });

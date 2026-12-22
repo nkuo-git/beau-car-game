@@ -8,7 +8,7 @@
 // node sound-test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const fails = [];
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 const src = fs.readFileSync(path.join(dir, 'sound.js'), 'utf8');

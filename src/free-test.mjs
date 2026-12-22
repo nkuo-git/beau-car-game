@@ -2,8 +2,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import pw from '/opt/node22/lib/node_modules/playwright/index.js';
-const dir = path.dirname(new URL(import.meta.url).pathname), three = path.join(dir, '../node_modules/three');
+import pw, { PW_CHROME } from './pw.mjs';
+const dir = import.meta.dirname, three = path.join(dir, '../node_modules/three');
 let page = 'garage-free.html';
 const srv = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
@@ -19,7 +19,7 @@ const srv = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/plain; charset=utf-8' }); res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const fails = [], check = (ok, w) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${w}`); if (!ok) fails.push(w); };
 for (const [pg, free] of [['garage-free.html', true], ['garage.html', false]]) {
   page = pg;

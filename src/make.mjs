@@ -68,7 +68,7 @@ if (car === 'gtr') { // GT-R：只有一種車頭，套件都是外掛零件
   const m = mesh(G.makeSDF(), [-2.36, 0.06, -0.98, 2.36, 1.42, 0.98], h);
   console.log(`gtr mesh ${Date.now() - t0} ms`);
   add('Body', clip(m, 2, 0, true));
-  await new NodeIO().write(new URL('./body-gtr.glb', import.meta.url).pathname, doc);
+  await new NodeIO().write(import.meta.dirname + '/body-gtr.glb', doc);
   console.log('wrote body-gtr.glb');
   process.exit(0);
 }
@@ -81,5 +81,5 @@ for (const kit of ['bomex', 'stock']) {
   console.log(`nose ${kit} ${Date.now() - t0} ms`);
   add('Nose_' + kit, clip(clip(m, 2, 0, true), 0, NOSE_X, true));
 }
-await new NodeIO().write(new URL('./body.glb', import.meta.url).pathname, doc);
+await new NodeIO().write(import.meta.dirname + '/body.glb', doc);
 console.log('wrote body.glb');

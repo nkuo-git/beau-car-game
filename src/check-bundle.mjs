@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = import.meta.dirname;
 const mine = process.argv.slice(2);
 if (!mine.length) { console.log('usage: node check-bundle.mjs <key>-look.js <key>-spec.js'); process.exit(1); }
 const others = fs.readdirSync(dir).filter((f) => /-(look|spec)\.js$/.test(f) && !mine.includes(f) && f !== 'gtr-look.js').sort();
