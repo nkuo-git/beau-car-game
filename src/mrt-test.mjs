@@ -89,7 +89,7 @@ check(I.stations.join('/') === '港墘/文德' && ST[0].nm === '港墘' && ST[1]
 check(info.YT === 11.5 && info.YP === 12.6 && info.YC === 6 && I.meshes >= 10 && I.tris > 15000 && I.tris < 80000, `three levels: street 0, concourse ${info.YC}, platform ${info.YP} (track ${info.YT}); ${I.meshes} meshes, ${I.tris} triangles, built in ${I.ms} ms`);
 check(I.T === 180 && I.H === 90 && I.dwell === 15 && I.dirs.length === 2 && I.dirs.every((d) => d.dwells.length === 2 && d.dwells.every((w) => Math.abs(w.t1 - w.t0 - 15) < 0.01)) && I.maxTrains === 4,
   `timetable: both directions, a train every ${I.H} s (cycle ${I.T}), dwell ${I.dwell} s at both stations, up to ${I.maxTrains} trains at once (dir +1 phase ${I.dirs[0].phase}, dir −1 phase ${I.dirs[1].phase})`);
-check(ST.every((s) => s.ent.length === 2 && s.cols1 > 20 && s.cols2 > 20) && ST[0].gates.length === 1 && ST[1].gates.length === 2, `each station has 2 entrances and colliders for the concourse (${ST.map((s) => s.cols1).join('/')}) and platform (${ST.map((s) => s.cols2).join('/')}); gates ${ST.map((s) => s.gates.join('+')).join(', ')}`);
+check(ST.every((s) => s.ent.length === 2 && s.cols1 > 20 && s.cols2 > 20) && ST.every((s) => s.gates.join(',') === '-8,16'), `each station has 2 entrances and colliders for the concourse (${ST.map((s) => s.cols1).join('/')}) and platform (${ST.map((s) => s.cols2).join('/')}); gates ${ST.map((s) => s.gates.join('+')).join(', ')}`);
 check(info.street >= 20 && info.onRoad.length === 0, `${info.street} street colliders (columns, stair walls), none on a carriageway (${info.onRoad.length ? JSON.stringify(info.onRoad) : 'ok'})`);
 
 // 上車，開到港墘站旁邊（街上看）；再下車
@@ -113,7 +113,16 @@ const st = () => p.evaluate(() => { const D = window.__D(), t = D.walker.telemet
 const walkTo = async (u, v, si, py, heading) => { await p.evaluate(([u, v, si, py, heading]) => { const D = window.__D(), M = D.M, S = M.stations[si], [x, z] = S.toW(u, v); M.py = py; D.walker.teleport({ x, z, heading: S.rot + heading }); window.__wstep(3); }, [u, v, si, py, heading]); return st(); };
 const walk = async (frames, y = 1, x = 0) => { await p.evaluate(([n, y, x]) => { const D = window.__D(); D.walker.setInput({ x, y }); for (let i = 0; i < n; i++) window.__wstep(1); D.walker.setInput(null); }, [frames, y, x]); return st(); };
 const toasts = () => p.evaluate(() => window.__T.splice(0));
-const e1 = ST[0].ent[0]; // 港墘 出口 1：+v 那邊（第 80 批：樓梯往 +u 上去（dir −1：u1 在門口、u0 在平台）；帶子靠翼那一邊 2.6 公尺是樓梯、外面是電扶梯）
+const [e1, west] = ST[0].ent;
+const exitDistances = await p.evaluate(() => {
+  const { M, VIL } = window.__D(), s = M.stations[0];
+  return s.ent.map((e) => {
+    const [x, z] = s.toW(e.u1, (e.v0 + e.v1) / 2);
+    return Math.min(...VIL.neihu.data.entr.map(({ p }) => Math.hypot(x - p[0], z - p[1])));
+  });
+});
+check(e1.n === 1 && e1.dir === 1 && e1.v0 < -20 && west.n === 2 && west.dir === -1 && west.v0 > 17 && exitDistances.every(d => d < 9),
+  '港墘站出口 1 在東北側、出口 2 在西南側，分別朝東、西');
 let w = await walkTo(e1.u1 + 3 * e1.dir, e1.v0 + e1.s * 1.3, 0, 0, e1.dir > 0 ? Math.PI : 0); // 門口外面，面向樓梯
 const ys = await p.evaluate(() => { const D = window.__D(); D.walker.setInput({ x: 0, y: 1 }); const ys = []; for (let i = 0; i < 60 * 9; i++) { window.__wstep(1); if (i % 30 === 0) ys.push(+D.walker.character.group.position.y.toFixed(2)); } D.walker.setInput(null); return ys; });
 w = await st();
@@ -121,6 +130,8 @@ console.log('2', el(), 'stairs', JSON.stringify(ys), JSON.stringify(w));
 const mono = ys.every((y, i) => i === 0 || y >= ys[i - 1] - 0.01);
 check(w.y === 6 && w.lvl === 1 && w.si === 0 && mono && ys.some((y) => y > 1 && y < 5), `walked up 出口 1: height 0 → ${w.y} step by step (${ys.filter((y, i) => i % 3 === 0).join(' ')}), now on the concourse level (lvl ${w.lvl}, station ${w.si})`);
 await shot('2-stairs-top');
+w = await walk(60);
+check(w.lvl === 1 && w.y === 6 && w.u >= e1.bu0 && w.u <= e1.bu1, `沿著出口 1 的連廊走到天橋 (u ${w.u}, y ${w.y})`);
 w = await walkTo(e1.u0 + 1.5 * e1.dir, e1.v0, 0, 6, (Math.PI / 2) * e1.s); // 平台上，面向大廳（−v）
 w = await walk(60 * 6);
 console.log('  bridge → hall', JSON.stringify(w));

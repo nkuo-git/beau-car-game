@@ -6,7 +6,7 @@
 //   const M = buildMrt(V, { renderer });      buildNeihu 之後叫（要 V.neihu：資料、roadAt、hillH、inBox）；加進 V.group；街上擋人擋車的東西加進 V.colliders
 //   M.update(camera, dt)                       每一格：時間往前、列車的位置、車門、看板；遠的站不畫
 //   M.heightAt(x, z) → 高度 | null             站在捷運站的哪一層（月台、樓梯、大廳、天橋、出入口的樓梯；坐在車上＝車廂地板）；不在站裡＝null（town.src.js 的 walkWorld 接）
-//   M.at(x, z) → 站的號碼 | -1                 在哪一站的範圍裡（±50 × ±30 公尺）
+//   M.at(x, z) → 站的號碼 | -1                 在哪一站的範圍裡（含連廊和出入口）
 //   M.cols(si, lvl)                            那一層走路要擋的（1＝大廳、2＝月台；走進去 removeColliders('world')、加這個；下來再加回 V.colliders）
 //   M.movers                                   每一格換的碰撞物（月台門的門片、停著的列車的牆；坐車時＝那一節車廂的牆）；walker.setMovers
 //   M.step(dt, px, pz, py, walking)            走路的人在哪裡（每一格、walker.update 前面叫）→ 回傳 { shift: [dx, dz, dth] | null, lvl, si, ride, toast, chime, action }
@@ -162,8 +162,17 @@ function runP(L, t) { // t 秒以後走了多遠、速度
 
 // 出入口：哪一邊（s）、平台的頭在 u 幾（往 dir 的方向：5 公尺平台＋10.5 公尺樓梯下到街上）、樓梯那條帶子從 v 幾起（往外 4.6 公尺：樓梯＋電扶梯）
 // 第 80 批：照探針量的路（港墘在內湖路一段上面：兩邊的車道 v −19…17；文德在文德路上面：車道 v 0…16）重新擺；跟車站重疊的房子 neihu.js 拿掉（mrtKeepOut）
-function entDefs(nm) { return nm === '文德' ? [{ s: -1, uTop: -14, vTop: 13, dir: -1 }, { s: 1, uTop: 22, vTop: 19, dir: -1 }] : [{ s: 1, uTop: -14, vTop: 19.5, dir: -1 }, { s: -1, uTop: -14, vTop: 21.5, dir: -1 }]; }
-function entOf(e, i) { const dir = e.dir || 1, u0 = e.uTop, uS = u0 + 5 * dir, u1 = u0 + 15.5 * dir; return { ...e, dir, n: i + 1, u0, uS, u1, bu0: Math.min(u0, uS), bu1: Math.max(u0, uS), v0: e.vTop * e.s, v1: (e.vTop + 4.6) * e.s }; }
+function entDefs(nm) {
+  // 內湖地圖的出入口投影在站軸約 (60,-28)、(-23,18)。1 號口用沿街連廊接回天橋，
+  // 2 號口往西讓開售票機和路邊設施。樓梯的坡度、天橋的寬度保持不變。
+  return nm === '港墘'
+    ? [{ s: -1, uTop: 17, vTop: 25.7, dir: 1, walk: 27.5 }, { s: 1, uTop: -14, vTop: 19.5, dir: -1 }]
+    : [{ s: -1, uTop: -14, vTop: 13, dir: -1 }, { s: 1, uTop: 22, vTop: 19, dir: -1 }];
+}
+function entOf(e, i) {
+  const dir = e.dir, u0 = e.uTop, bridgeEnd = u0 + 5 * dir, uS = bridgeEnd + (e.walk || 0) * dir;
+  return { ...e, n: i + 1, u0, uS, u1: uS + 10.5 * dir, bridgeEnd, bu0: Math.min(u0, bridgeEnd), bu1: Math.max(u0, bridgeEnd), v0: e.vTop * e.s, v1: (e.vTop + 4.6) * e.s };
+}
 function trackOf(E) { // 軌道（折線）：累積長度、s → 位置和方向、投影
   const TP = E.P, cum = [0]; for (let i = 1; i < TP.length; i++) cum.push(cum[i - 1] + Math.hypot(TP[i][0] - TP[i - 1][0], TP[i][1] - TP[i - 1][1]));
   const LT = cum[cum.length - 1], AT = [0, 0, 1, 0];
@@ -176,8 +185,15 @@ function mrtKeepOut(N) {
   const E = N && N.elev && N.elev.find((e) => e.k === 'mrt'); if (!E || !N.stations || !N.stations.length) return [];
   const T = trackOf(E), out = [];
   for (const st of N.stations) { const q = T.at(T.proj(st.p[0], st.p[1])), S = { x: q[0], z: q[1], ux: q[2], uz: q[3] }, R = [];
-    R.push([-(PL + 2.5), PL + 2.5, -(PV1 + 1.8), PV1 + 1.8]);
-    for (const e of entDefs(st.nm).map(entOf)) { const ua = Math.min(e.u0, e.u1 + 1.8 * e.dir), ub = Math.max(e.u0, e.u1 + 1.8 * e.dir); R.push([ua - 1.2, ub + 1.2, Math.min(e.v0, e.v1) - 1.2, Math.max(e.v0, e.v1) + 1.2]); R.push([e.bu0 - 1, e.bu1 + 1, Math.min(e.s * CV, e.v0), Math.max(e.s * CV, e.v0)]); }
+    if (st.nm === '港墘') R.push([-GQ_HALF, GQ_HALF, -GQ_EDGE, GQ_EDGE]);
+    else R.push([-(PL + 2.5), PL + 2.5, -(PV1 + 1.8), PV1 + 1.8]);
+    for (const e of entDefs(st.nm).map(entOf)) { const ua = Math.min(e.u0, e.u1 + 1.8 * e.dir), ub = Math.max(e.u0, e.u1 + 1.8 * e.dir); R.push([ua - 1.2, ub + 1.2, Math.min(e.v0, e.v1) - 1.2, Math.max(e.v0, e.v1) + 1.2]); R.push([e.bu0 - 1, e.bu1 + 1, Math.min(e.s * CV, e.v0), Math.max(e.s * CV, e.v0)]);
+      // 站牌前的樹冠不要擋住出入口。
+      if (st.nm === '港墘') {
+        const front = e.u1 + 6 * e.dir;
+        R.push([Math.min(e.u1, front), Math.max(e.u1, front), Math.min(e.v0, e.v1) - 3, Math.max(e.v0, e.v1) + 3]);
+      }
+    }
     for (const [u0, u1, v0, v1] of R) out.push({ ...S, u0, u1, v0, v1, nm: st.nm }); }
   return out;
 }
@@ -194,6 +210,81 @@ function mrtHits(K, P) { // 這個多邊形（房子）碰到哪一個長方形�
     for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if (E4.some(([c, d]) => segX(a, b, c, d))) return true; }
   }
   return false;
+}
+
+// 港墘站外觀依 notes/land.md 的照片紀錄。長度沿用內湖地圖的站房，
+// 兩端延伸的是遮雨棚與設備區，車門、月台可走範圍和停車點不移動。
+const GQ_HALF = 46, GQ_EDGE = PV1 + 3, GQ_GLASS = [0.09, 0.46, 0.39];
+function gangqianShell(M, G, YP, ceil) {
+  const rim = [0.38, 0.44, 0.49], frame = [0.09, 0.17, 0.18], orange = [0.92, 0.22, 0.035];
+  const end = GQ_HALF - 1, edge = GQ_EDGE, sill = YP + 1.14;
+  // 橫跨軌道的彎板。上下兩面跟端面的厚度一起畫，從車道仰望也看得到拱肋。
+  function strip(u0, u1, a, b, h, top, bottom, lip) {
+    const p = (u, [v, y], d) => [u, y - d, v];
+    const [l, r] = a[0] < b[0] ? [a, b] : [b, a];
+    M.quad(p(u0, r, 0), p(u1, r, 0), p(u1, l, 0), p(u0, l, 0), top);
+    M.quad(p(u0, l, h), p(u1, l, h), p(u1, r, h), p(u0, r, h), bottom);
+    for (const u of [u0, u1]) M.quad(p(u, l, 0), p(u, r, 0), p(u, r, h), p(u, l, h), lip);
+  }
+  for (const s of [-1, 1]) {
+    const v = s * (PV1 + 0.24), x = s * end;
+    // 白色的側板包過原來的月台邊，端部留出兩線列車的淨空。
+    M.bx(-end, end, YP - 1.42, sill, v - 0.09, v + 0.09, WHITE, null, { ny: rim });
+    M.bx(-end, end, YP - 0.97, YP - 0.85, v - 0.11, v + 0.11, rim);
+    for (const d of [-1, 1]) {
+      const lo = d < 0 ? -end : PL, hi = d < 0 ? -PL : end;
+      const a = s > 0 ? PV0 : v, b = s > 0 ? v : -PV0;
+      M.bx(lo, hi, YP - 1.42, YP, a, b, CONC, null, { ny: rim });
+      G.vqV(v, lo, hi, sill, ceil, GQ_GLASS, s > 0);
+      M.bx(d * end - 0.13, d * end + 0.13, YP - 1.45, sill, a, b, WHITE);
+      G.vqU(d * end, a, b, sill, ceil + 1.1, GQ_GLASS, d < 0);
+      for (const off of [3.4, 5.2, 7, 8.8, 10.6]) {
+        M.bx(d * end - 0.09, d * end + 0.09, sill, ceil + 1.1, s * off - 0.055, s * off + 0.055, frame);
+      }
+      for (const y of [sill, ceil - 1.6, ceil, ceil + 1.1]) M.bx(d * end - 0.1, d * end + 0.1, y - 0.06, y + 0.06, a, b, rim);
+    }
+    // 翠綠玻璃帷幕、分格和窗楣。月台原有的透明窗仍能往外看。
+    G.vqV(v, -end, end, ceil, ceil + 1.13, GQ_GLASS, s > 0);
+    for (const y of [sill, ceil - 1.6, ceil, ceil + 1.13]) M.bx(-end, end, y - 0.065, y + 0.065, v - 0.30, v + 0.30, frame);
+    for (let u = -end; u <= end; u += 1.5) {
+      const w = u % 6 === 0 ? 0.075 : 0.036;
+      M.bx(u - w, u + w, sill, ceil + 1.13, v - 0.27, v + 0.27, rim);
+      if (u % 3 === 0) M.vqV(v + s * 0.095, u - 0.018, u + 0.018, YP - 1.42, sill, STEEL, s > 0);
+    }
+    M.bx(-end, end, ceil + 1.13, ceil + 2.33, v - 0.19, v + 0.19, WHITE);
+    M.bx(-end, end, ceil + 1.34, ceil + 1.67, v - 0.2, v + 0.2, rim);
+    // 兩片灰色金屬浪板，中間收攏，橘色鋼拱沿著板底。
+    const roof = (i) => { const t = i / 10; return [s * edge * (1 - t), ceil + 1.85 + 3.2 * Math.sin(t * Math.PI / 2) - 1.36 * t * t]; };
+    const ribs = [-45, -36, -24, -12, 0, 12, 24, 36, 45];
+    for (let i = 0; i < 10; i++) {
+      const a = roof(i), b = roof(i + 1);
+      strip(-GQ_HALF, GQ_HALF, a, b, 0.26, rim, ALU, WHITE);
+      for (const u of ribs) strip(u - 0.17, u + 0.17, [a[0], a[1] - 0.26], [b[0], b[1] - 0.26], 0.38, orange, orange, orange);
+    }
+    M.bx(-GQ_HALF, GQ_HALF, roof(0)[1] - 0.37, roof(0)[1], s * edge - 0.08, s * edge + 0.08, STEEL);
+    for (const u of ribs) {
+      // 避開既有的候車椅，橘柱落在窗框外，分岔撐住屋簷。
+      const post = s * 11.05;
+      M.bx(u - 0.22, u + 0.22, YP - 1.42, ceil + 1.96, post - 0.23, post + 0.23, orange);
+      M.bx(u - 0.32, u + 0.32, YP - 1.42, YP - 0.52, post - 0.32, post + 0.32, STEEL);
+      for (const [off, high] of [[13.1, 1.39], [8.1, 2.99]]) strip(u - 0.15, u + 0.15, [post, ceil - 0.82], [s * off, ceil + high], 0.34, orange, orange, orange);
+    }
+    // 兩端底下的托樑，向中間的高架軌道收攏。
+    for (const u of [-43, -34, -25, 25, 34, 43]) {
+      strip(u - 0.35, u + 0.35, [s * 3.1, YP - 1.66], [v, YP - 1.46], 0.57, CONC, rim, STEEL);
+    }
+    M.bx(-end, end, YP - 1.7, YP - 1.41, v - 0.28, v + 0.28, rim);
+    // 大廳端面和橋下輪廓。橫樑底部保留 5 公尺以上車道淨高。
+    for (const y of [YC + 0.65, YC + 2.5, CEIL1 + 0.1]) M.bx(s * CU - 0.18, s * CU + 0.18, y - 0.07, y + 0.07, -CV, CV, rim);
+    M.bx(s * CU - 0.22, s * CU + 0.22, YC - 0.78, YC + 0.61, -CV, CV, WHITE);
+    M.bx(x - 0.15, x + 0.15, ceil + 1.14, ceil + 1.63, -PV1, PV1, WHITE);
+    // 高架梁與大廳之間補上柱頭和包板。
+    M.bx(-CU, CU, CEIL1 + 0.2, YP - 1.42, s * 10.45 - 0.17, s * 10.45 + 0.17, WHITE);
+    for (const t of [-18, -9, 0, 9, 18]) {
+      if (s > 0) M.bx(t - 0.3, t + 0.3, YC - 0.85, YC - 0.5, -CV, CV, CONC, ['ny', 'pu', 'nu']);
+      M.bx(t - 0.33, t + 0.33, CEIL1 + 0.2, YP - 1.42, s * 9.9 - 0.4, s * 9.9 + 0.4, CONC);
+    }
+  }
 }
 
 function buildMrt(V, opt = {}) {
@@ -248,11 +339,13 @@ function buildMrt(V, opt = {}) {
     const S = stations[si], ux = S.ux, uz = S.uz, vx = -uz, vz = ux, rot = rotOf(ux, uz);
     const toW = (u, v) => [S.x + ux * u + vx * v, S.z + uz * u + vz * v];
     const sg = new THREE.Group(); sg.name = 'mrt-st-' + S.nm; sg.position.set(S.x, 0, S.z); sg.rotation.y = rot; group.add(sg); S.group = sg;
+    const gang = S.nm === '港墘', windowCol = gang ? GQ_GLASS : GLS, canopy = gang ? STEEL : ROOFC;
     const M = mesher(), G = mesher(), LI = mesher();
     const box = (u0, u1, v0, v1, y0, h, tag, extra) => { const [x, z] = toW((u0 + u1) / 2, (v0 + v1) / 2); const c = { t: 'box', x, z, hx: Math.abs(u1 - u0) / 2, hz: Math.abs(v1 - v0) / 2, rot, h, noCrush: true, ...extra }; if (y0 != null) c.y0 = y0; return c; };
     const cols1 = [], cols2 = []; S.cols = { 1: cols1, 2: cols2 };
-    // 出入口：哪一邊（s）、樓梯的頭在 u 幾（往 dir 的方向下去 13.5 公尺：3 公尺平台＋10.5 公尺樓梯）、樓梯那條帶子從 v 幾起（往外 3 公尺）；照探針量的：路、人行道、房子都避開
+    // 出入口、連廊和天橋的範圍與 mrtKeepOut 共用。
     S.ent = entDefs(S.nm).map(entOf);
+    S.reach = Math.max(50, ...S.ent.map((e) => Math.abs(e.u1) + 4));
     S.gates = S.ent.some((e) => e.bu1 > RAMP.u1) ? [GATE_U, 16] : [GATE_U]; // 閘門那幾排（出入口在兩頭的站：兩排，中間是付費區）
     // ==== 第 80 批：裝飾的圖（路線圖、海報、地上的線）：一張 1024² 一站一張 ====
     const dcv = mkCanvas(1024, 1024), dgx = dcv.getContext('2d'), DEC = decoAtlas(dgx, S), DCM = mesher(), dcuv = [];
@@ -293,8 +386,8 @@ function buildMrt(V, opt = {}) {
       // 後面的牆：每 6 公尺一格：下面有顏色的板子、咖啡色帶子；路線圖、海報、玻璃輪流
       for (let k = 0; k < 10; k++) { const t0 = -PL + k * 6, t1 = t0 + 6, tm = t0 + 3, kind = k === 2 || k === 7 ? 'map' : k === 4 || k === 5 ? 'ads' : 'glass';
         M.bx(t0, t1, YP, YP + 1.0, b - 0.08, b + 0.08, BAYC[(k + (sd > 0 ? 0 : 2)) % 4]); M.bx(t0, t1, YP + 1.0, YP + 1.12, b - 0.1, b + 0.1, BROWN);
-        if (kind === 'glass') G.vqV(b, t0, t1, YP + 1.12, CEIL2, GLS, sd > 0);
-        else { M.bx(t0, t1, YP + 1.12, YP + 2.75, b - 0.06, b + 0.06, WALL); G.vqV(b, t0, t1, YP + 2.75, CEIL2, GLS, sd > 0);
+        if (kind === 'glass') G.vqV(b, t0, t1, YP + 1.12, CEIL2, windowCol, sd > 0);
+        else { M.bx(t0, t1, YP + 1.12, YP + 2.75, b - 0.06, b + 0.06, WALL); G.vqV(b, t0, t1, YP + 2.75, CEIL2, windowCol, sd > 0);
           if (kind === 'map') decWall(tm, YP + 1.93, b - sd * 0.08, 5.4, 1.06, DEC.map, face);
           else for (const q of [-1, 1]) decWall(tm + q * 1.3, YP + 1.93, b - sd * 0.08, 1.05, 1.5, DEC.ads[(k * 2 + (q > 0 ? 1 : 0) + (sd > 0 ? 0 : 1)) % 4], face); }
       }
@@ -320,14 +413,20 @@ function buildMrt(V, opt = {}) {
       for (const lv of [5.5, 8.4]) LI.hq(-PL + 1, PL - 1, sd * lv - 0.15, sd * lv + 0.15, CEIL2 - 0.02, [1, 1, 1], false);
     }
     // 屋頂（第 80 批：斜的，有稜有角）：天花板白；上面兩片斜的屋頂（中間高）、兩頭斜下來、屋簷切角
-    { const EV = PV1 + 1.4, EU = PL + 1.6, RG = ROOF + 2.2, RU = PL - 2.0;
+    if (gang) gangqianShell(M, G, YP, CEIL2);
+    else { const EV = PV1 + 1.4, EU = PL + 1.6, RG = ROOF + 2.2, RU = PL - 2.0;
       M.bx(-EU + 0.4, EU - 0.4, CEIL2, ROOF, -(PV1 + 0.4), PV1 + 0.4, CONC, null, { ny: WHITE, py: ROOFC });
       for (const q of [-1, 1]) { M.quad([-EU, ROOF, q * EV], [EU, ROOF, q * EV], [RU, RG, 0], [-RU, RG, 0], ROOFC); // 長的兩片（梯形）
         M.tri([q * EU, ROOF, -EV], [q * EU, ROOF, EV], [q * RU, RG, 0], ROOFC); } // 兩頭的三角形
       for (const q of [-1, 1]) { M.quad([-EU, ROOF, q * EV], [EU, ROOF, q * EV], [EU - 0.5, ROOF - 0.55, q * (EV - 0.7)], [-EU + 0.5, ROOF - 0.55, q * (EV - 0.7)], BROWN); // 屋簷下面斜的咖啡色
         M.quad([q * EU, ROOF, -EV], [q * EU, ROOF, EV], [q * (EU - 0.5), ROOF - 0.55, EV - 0.7], [q * (EU - 0.5), ROOF - 0.55, -(EV - 0.7)], BROWN); }
       for (let t = -PL + 3; t <= PL - 3 + 0.01; t += 6) for (const q of [-1, 1]) M.quad([t - 0.05, YP - 0.6, q * (PV1 + 0.12)], [t + 0.05, YP - 0.6, q * (PV1 + 0.12)], [t + 0.75, ROOF - 0.5, q * (PV1 + 0.9)], [t + 0.65, ROOF - 0.5, q * (PV1 + 0.9)], WHITE); } // 外面斜的白色鰭片
-    for (let t = -PL + 6; t <= PL - 6; t += 12) M.bx(t - 0.25, t + 0.25, CEIL2 - 0.5, CEIL2, -PV1 - 0.6, PV1 + 0.6, ORA); // 橫樑
+    if (gang) {
+      for (const t of [-24, -12, 0, 12, 24]) {
+        M.bx(t - 0.14, t + 0.14, CEIL2, CEIL2 + 0.26, -11, 11, ORA);
+        for (const sd of [-1, 1]) M.bx(t - 0.08, t + 0.08, CEIL2 + 0.26, CEIL2 + 2.96, sd * 6 - 0.08, sd * 6 + 0.08, STEEL);
+      }
+    } else for (let t = -PL + 6; t <= PL - 6; t += 12) M.bx(t - 0.25, t + 0.25, CEIL2 - 0.5, CEIL2, -PV1 - 0.6, PV1 + 0.6, ORA); // 橫樑
     // 軌道旁邊（月台門裡面）：兩條軌道的導軌墩（深色）
     for (const tv of [-TRK_V, TRK_V]) for (const q of [-1.05, 1.05]) M.bx(-PL, PL, YT, YT + 0.12, tv + q - 0.22, tv + q + 0.22, DARK, ['py', 'pv', 'nv']);
     // ==== 大廳層 ====
@@ -338,9 +437,9 @@ function buildMrt(V, opt = {}) {
     for (const [t, q, k] of [[-6, 1, 0], [-2.5, 1, 1], [-6, -1, 2], [-2.5, -1, 3]]) decWall(t, YC + 1.7, q * (CV - 0.14), 1.4, 2.0, DEC.ads[k], q > 0 ? 'nv' : 'pv'); // 海報
     LI.hq(-CU + 2, CU - 2, -0.15, 0.15, CEIL1 - 0.02, [1, 1, 1], false); for (const t of [-14, 14]) LI.hq(t - 0.15, t + 0.15, -CV + 1, CV - 1, CEIL1 - 0.02, [1, 1, 1], false);
     // 四周的牆：下面白板、上面玻璃；天橋接進來的地方開口
-    const wallV = (sd) => { const v = sd * CV, gaps = S.ent.filter((e) => e.s === sd).map((e) => [e.bu0, e.bu1]).sort((p, q) => p[0] - q[0]); let u = -CU; for (const [g0, g1] of gaps) { if (g0 > u) { M.bx(u, g0, YC, YC + 0.6, v - 0.08, v + 0.08, WALL); G.vqV(v, u, g0, YC + 0.6, CEIL1, GLS, sd > 0); cols1.push(box(u, g0, v - 0.1, v + 0.1, YC - 0.3, CEIL1)); } M.bx(g0 - 0.1, g0, YC, CEIL1, v - 0.1, v + 0.1, WHITE); M.bx(g1, g1 + 0.1, YC, CEIL1, v - 0.1, v + 0.1, WHITE); u = g1; } if (u < CU) { M.bx(u, CU, YC, YC + 0.6, v - 0.08, v + 0.08, WALL); G.vqV(v, u, CU, YC + 0.6, CEIL1, GLS, sd > 0); cols1.push(box(u, CU, v - 0.1, v + 0.1, YC - 0.3, CEIL1)); } for (let t = -CU; t <= CU + 0.01; t += 5.5) if (!gaps.some(([g0, g1]) => t > g0 - 0.2 && t < g1 + 0.2)) M.bx(t - 0.08, t + 0.08, YC, CEIL1, v - 0.1, v + 0.1, WHITE); };
+    const wallV = (sd) => { const v = sd * CV, gaps = S.ent.filter((e) => e.s === sd).map((e) => [e.bu0, e.bu1]).sort((p, q) => p[0] - q[0]); let u = -CU; for (const [g0, g1] of gaps) { if (g0 > u) { M.bx(u, g0, YC, YC + 0.6, v - 0.08, v + 0.08, WALL); G.vqV(v, u, g0, YC + 0.6, CEIL1, windowCol, sd > 0); cols1.push(box(u, g0, v - 0.1, v + 0.1, YC - 0.3, CEIL1)); } M.bx(g0 - 0.1, g0, YC, CEIL1, v - 0.1, v + 0.1, WHITE); M.bx(g1, g1 + 0.1, YC, CEIL1, v - 0.1, v + 0.1, WHITE); u = g1; } if (u < CU) { M.bx(u, CU, YC, YC + 0.6, v - 0.08, v + 0.08, WALL); G.vqV(v, u, CU, YC + 0.6, CEIL1, windowCol, sd > 0); cols1.push(box(u, CU, v - 0.1, v + 0.1, YC - 0.3, CEIL1)); } for (let t = -CU; t <= CU + 0.01; t += 5.5) if (!gaps.some(([g0, g1]) => t > g0 - 0.2 && t < g1 + 0.2)) M.bx(t - 0.08, t + 0.08, YC, CEIL1, v - 0.1, v + 0.1, WHITE); };
     wallV(1); wallV(-1);
-    for (const su of [-1, 1]) { const u = su * CU; M.bx(u - 0.08, u + 0.08, YC, YC + 0.6, -CV, CV, WALL); G.vqU(u, -CV, CV, YC + 0.6, CEIL1, GLS, su < 0); cols1.push(box(u - 0.1, u + 0.1, -CV, CV, YC - 0.3, CEIL1)); for (let t = -CV; t <= CV + 0.01; t += 6) M.bx(u - 0.1, u + 0.1, YC, CEIL1, t - 0.08, t + 0.08, WHITE); }
+    for (const su of [-1, 1]) { const u = su * CU; M.bx(u - 0.08, u + 0.08, YC, YC + 0.6, -CV, CV, WALL); G.vqU(u, -CV, CV, YC + 0.6, CEIL1, windowCol, su < 0); cols1.push(box(u - 0.1, u + 0.1, -CV, CV, YC - 0.3, CEIL1)); for (let t = -CV; t <= CV + 0.01; t += 6) M.bx(u - 0.1, u + 0.1, YC, CEIL1, t - 0.08, t + 0.08, WHITE); }
     // 閘門（每排 9 個機身、8 個 0.65 的口，兩頭欄杆到牆）
     for (const GU of S.gates) { const n = 9, bw = 1.0, pw = 0.65, span = n * bw + (n - 1) * pw, v0 = -span / 2;
       for (let i = 0; i < n; i++) { const a = v0 + i * (bw + pw), b = a + bw; M.bx(GU - 0.2, GU + 0.2, YC, YC + 1.0, a, b, STEEL, null, { py: ALU }); M.hq(GU - 0.12, GU + 0.12, a + 0.3, a + 0.7, YC + 1.004, GREEN, true); cols1.push(box(GU - 0.22, GU + 0.22, a, b, YC - 0.3, YC + 1.1)); if (i < n - 1) { M.bx(GU - 0.02, GU + 0.02, YC + 0.45, YC + 0.95, b, b + pw, [0.6, 0.78, 0.86], ['pu', 'nu']); } }
@@ -356,12 +455,16 @@ function buildMrt(V, opt = {}) {
       const R2 = (a, b) => [Math.min(a, b), Math.max(a, b)];
       // 翼：地板、下面鋁板＋上面玻璃的牆、斜的屋頂（中間高）、柱子
       M.bx(b0, b1, YC - 0.4, YC, lo, hi, CONC, null, { py: TILE2 }); M.hq(b0 + 0.6, b1 - 0.6, lo, hi, YC + 0.004, [0.84, 0.80, 0.72], true); M.hq((b0 + b1) / 2 - 0.08, (b0 + b1) / 2 + 0.08, lo, hi, YC + 0.005, BROWN, true);
-      for (const uu of [b0, b1]) { M.bx(uu - 0.06, uu + 0.06, YC, YC + 1.0, lo, hi, ALU); G.vqU(uu, lo, hi, YC + 1.0, YC + 3.2, GLS, uu === b0); M.bx(uu - 0.08, uu + 0.08, YC + 3.2, YC + 3.35, lo, hi, BROWN); cols1.push(box(uu - 0.08, uu + 0.08, lo, hi, YC - 0.3, YC + 3.3)); }
-      { const um = (b0 + b1) / 2, ey = YC + 3.35, ry = YC + 4.5; for (const [ea, eb] of [[b0 - 0.5, um], [b1 + 0.5, um]]) M.quad([ea, ey, lo], [ea, ey, hi], [eb, ry, hi], [eb, ry, lo], ROOFC); M.hq(b0, b1, lo, hi, YC + 3.3, WHITE, false);
-        for (const vv of [lo, hi]) M.tri([b0 - 0.5, ey, vv], [b1 + 0.5, ey, vv], [um, ry, vv], ROOFC); }
+      for (const uu of [b0, b1]) { M.bx(uu - 0.06, uu + 0.06, YC, YC + 1.0, lo, hi, ALU); G.vqU(uu, lo, hi, YC + 1.0, YC + 3.2, windowCol, uu === b0); M.bx(uu - 0.08, uu + 0.08, YC + 3.2, YC + 3.35, lo, hi, BROWN); cols1.push(box(uu - 0.08, uu + 0.08, lo, hi, YC - 0.3, YC + 3.3)); }
+      { const um = (b0 + b1) / 2, ey = YC + 3.35, ry = YC + (gang ? 3.65 : 4.5); for (const [ea, eb] of [[b0 - 0.5, um], [b1 + 0.5, um]]) M.quad([ea, ey, lo], [ea, ey, hi], [eb, ry, hi], [eb, ry, lo], canopy); M.hq(b0, b1, lo, hi, YC + 3.3, WHITE, false);
+        for (const vv of [lo, hi]) M.tri([b0 - 0.5, ey, vv], [b1 + 0.5, ey, vv], [um, ry, vv], canopy); }
       for (let vv = lo + 0.2; vv <= hi - 0.19; vv += Math.max(2, (hi - lo - 0.4) / Math.max(1, Math.round((hi - lo) / 5)))) for (const uu of [b0, b1]) M.bx(uu - 0.09, uu + 0.09, YC, YC + 3.2, vv - 0.09, vv + 0.09, WHITE);
       for (const vv of [lo + (hi - lo) * 0.33, lo + (hi - lo) * 0.67]) LI.hq((b0 + b1) / 2 - 1.2, (b0 + b1) / 2 + 1.2, vv - 0.12, vv + 0.12, YC + 3.28, [1, 1, 1], false);
       { const um = (b0 + b1) / 2; for (const vm of [lo + (hi - lo) * 0.35, lo + (hi - lo) * 0.7]) { const [cx, cz] = toW(um, vm); if (Math.abs(vOut - vIn) > 4 && !onRoad(cx, cz, 0.8)) { M.prism(um, vm, 0.4, 0, YC - 0.4, CONC); colliders0.push(box(um - 0.4, um + 0.4, vm - 0.4, vm + 0.4, null, YC - 0.4)); } } }
+      if (gang) for (const u of [b0, b1]) {
+        for (const y of [YC - 0.45, YC + 0.97, YC + 2.57, YC + 3.32]) M.bx(u - 0.13, u + 0.13, y - 0.06, y + 0.06, lo, hi, STEEL);
+        for (let v = lo + 1.4; v < hi; v += 1.4) M.bx(u - 0.055, u + 0.055, YC + 1, YC + 3.2, v - 0.04, v + 0.04, DARK);
+      }
       // 出入口：平台（u0…uS）在 YC、樓梯 uS…u1 下到 0；樓梯在靠翼的那一邊（ST），往上的電扶梯在外面那一邊（ES）
       const va = Math.min(e.v0, e.v1), vb = Math.max(e.v0, e.v1), [p0, p1] = R2(e.u0, e.uS), [s0, s1] = R2(e.uS, e.u1), yAt = (u) => YC * (1 - (u - e.uS) / (e.u1 - e.uS));
       const ST = R2(e.v0, e.v0 + sd * 2.6), ES = R2(e.v0 + sd * 2.95, e.v0 + sd * 4.45), DV = R2(e.v0 + sd * 2.6, e.v0 + sd * 2.95);
@@ -369,32 +472,66 @@ function buildMrt(V, opt = {}) {
       M.stairs(e.uS, e.u1, YC, 0, ST[0], ST[1], 35, TILE2, CONC);
       M.slopeY(s0, s1, va, vb, yAt(s0) - 0.4, yAt(s1) - 0.4, CONC, false); // 樓梯的底（斜的）
       M.slopeY(s0, s1, DV[0], DV[1], yAt(s0) + 0.02, yAt(s1) + 0.02, CONC, true); // 中間的分隔
-      M.slopeY(s0, s1, ES[1], vb, yAt(s0) + 0.02, yAt(s1) + 0.02, CONC, true);
+      // 電扶梯外側的封邊。負 v 那側若也從 ES[1] 封到 vb，會蓋住整排樓梯。
+      const edge = sd > 0 ? [ES[1], vb] : [va, ES[0]];
+      M.slopeY(s0, s1, ...edge, yAt(s0) + 0.02, yAt(s1) + 0.02, CONC, true);
       escal(M, G, S, e.u1, e.uS, 0, YC, ES[0], ES[1]);
       // 盒子：下面鋁板、上面玻璃；屋頂斜的（平台上面 HT，樓梯上面斜下來到門口 RD）
       const HT = YC + 3.4, RD = 6.2, roofAt = (u) => { const f = clamp((u - e.uS) / (e.u1 - e.uS), 0, 1); return HT + (RD - HT) * f; }, bridgeSide = (vv) => Math.abs(vv - e.v0) < 1e-6, og = (vv) => vv + (vv > (va + vb) / 2 ? 0.03 : -0.03);
       e.roofAt = roofAt;
-      for (const vv of [va, vb]) { const pos = vv > 0;
+      for (const vv of [va, vb]) { const pos = gang ? vv === vb : vv > 0;
         M.slopeV(vv, s0, s1, yAt(s0), yAt(s1), 1.1, ALU, pos); // 樓梯旁邊斜的鋁板
-        const ra = roofAt(s0), rb = roofAt(s1), ya = yAt(s0) + 1.1, yb = yAt(s1) + 1.1, ov = og(vv); G.quad(pos ? [s0, ya, ov] : [s1, yb, ov], pos ? [s1, yb, ov] : [s0, ya, ov], pos ? [s1, rb, ov] : [s0, ra, ov], pos ? [s0, ra, ov] : [s1, rb, ov], GLS); // 玻璃到斜的屋頂
-        if (!bridgeSide(vv)) { M.bx(p0, p1, YC, YC + 1.1, vv - 0.06, vv + 0.06, ALU); G.vqV(og(vv), p0, p1, YC + 1.1, HT, GLS, pos); }
+        const ra = roofAt(s0), rb = roofAt(s1), ya = yAt(s0) + 1.1, yb = yAt(s1) + 1.1, ov = og(vv); G.quad(pos ? [s0, ya, ov] : [s1, yb, ov], pos ? [s1, yb, ov] : [s0, ya, ov], pos ? [s1, rb, ov] : [s0, ra, ov], pos ? [s0, ra, ov] : [s1, rb, ov], windowCol); // 玻璃到斜的屋頂
+        if (!bridgeSide(vv)) { M.bx(p0, p1, YC, YC + 1.1, vv - 0.06, vv + 0.06, ALU); G.vqV(og(vv), p0, p1, YC + 1.1, HT, windowCol, pos); }
         for (let k = 0; k <= 4; k++) { const uu = s0 + ((s1 - s0) * k) / 4; M.bx(uu - 0.07, uu + 0.07, Math.max(0, yAt(uu) - 0.4), roofAt(uu), vv - 0.08, vv + 0.08, WHITE); } } // 斜的白色框
-      M.bx(...R2(e.u0, e.u0 - 0.1 * dr), YC, YC + 1.1, va, vb, ALU); G.vqU(e.u0 - 0.05 * dr, va, vb, YC + 1.1, HT, GLS, dr < 0); // 平台外面那一頭
-      G.vqU(e.u1 + 0.05 * dr, va, vb, 2.7, RD, GLS, dr > 0); // 門口上面的玻璃
+      M.bx(...R2(e.u0, e.u0 - 0.1 * dr), YC, YC + 1.1, va, vb, ALU); G.vqU(e.u0 - 0.05 * dr, va, vb, YC + 1.1, HT, windowCol, dr < 0); // 平台外面那一頭
+      G.vqU(e.u1 + 0.05 * dr, va, vb, 2.7, RD, windowCol, dr > 0); // 門口上面的玻璃
       { const ea = e.u0 - 0.4 * dr, eb = e.u1 + 0.4 * dr, yE = RD + 0.2 - 0.4 * ((HT - RD) / Math.abs(e.u1 - e.uS)); // 屋頂：平台那一段平的、樓梯那一段斜的（往外凸 0.4，切角的邊）
-        M.bx(...R2(ea, e.uS), HT, HT + 0.2, va - 0.35, vb + 0.35, ROOFC, null, { ny: WHITE });
-        for (const [y0, y1, col, up] of [[HT + 0.2, yE, ROOFC, true], [HT, yE - 0.2, WHITE, false]]) M.slopeY(...(dr > 0 ? [e.uS, eb] : [eb, e.uS]), va - 0.35, vb + 0.35, ...(dr > 0 ? [y0, y1] : [y1, y0]), col, up);
+        M.bx(...R2(ea, e.uS), HT, HT + 0.2, va - 0.35, vb + 0.35, canopy, null, { ny: WHITE });
+        for (const [y0, y1, col, up] of [[HT + 0.2, yE, canopy, true], [HT, yE - 0.2, WHITE, false]]) M.slopeY(...(dr > 0 ? [e.uS, eb] : [eb, e.uS]), va - 0.35, vb + 0.35, ...(dr > 0 ? [y0, y1] : [y1, y0]), col, up);
         for (const vv of [va - 0.35, vb + 0.35]) M.slopeV(vv, ...(dr > 0 ? [e.uS, eb] : [eb, e.uS]), ...(dr > 0 ? [HT, yE - 0.2] : [yE - 0.2, HT]), 0.2, BROWN, vv > 0); }
       M.bx(...R2(e.u1, e.u1 + 1.8 * dr), 2.5, 2.7, va - 0.3, vb + 0.3, BROWN, null, { ny: WHITE }); // 門口外面的罩子（咖啡色）
       for (const vv of [va - 0.15, vb + 0.15]) M.prism(e.u1 + 1.5 * dr, vv, 0.11, 0, 2.5, ALU); // 門口的柱子
+      if (e.walk) {
+        // 靠道路那面只在天橋處開口，沿街的走廊跟平台同高。
+        const [a, b] = R2(e.bridgeEnd, e.uS), v = e.v0;
+        M.bx(a, b, YC, YC + 1.1, v - 0.06, v + 0.06, ALU);
+        G.vqV(og(v), a, b, YC + 1.1, HT, windowCol, v === vb);
+        cols1.push(box(a, b, v - 0.1, v + 0.1, YC - 0.3, HT));
+        for (let u = a + 1; u < b; u += 2) {
+          for (const vv of [va, vb]) M.bx(u - 0.06, u + 0.06, YC, HT, vv - 0.09, vv + 0.09, STEEL);
+          LI.hq(u - 0.08, u + 0.08, va + 1, vb - 1, HT - 0.02, WHITE, false);
+        }
+      }
       M.bx(...R2(e.u0 - 0.1 * dr, e.u0 + 0.9 * dr), 0, 0.5, va - 0.3, vb + 0.3, [0.66, 0.64, 0.60]); // 花崗岩的台座
-      M.bx(p0 - 0.1, p1 + 0.1, 0.5, YC - 0.4, va - 0.1, vb + 0.1, ALU); // 平台下面包起來
+      // 連廊底下留下人行道，實心底座僅包住天橋落點。
+      M.bx(b0 - 0.1, b1 + 0.1, 0.5, YC - 0.4, va - 0.1, vb + 0.1, ALU);
+      if (e.walk) {
+        for (let u = e.bridgeEnd + 8; u < e.uS; u += 9) {
+          const v = (va + vb) / 2;
+          M.prism(u, v, 0.48, 0, YC - 0.7, CONC);
+          M.bx(u - 0.55, u + 0.55, YC - 0.72, YC - 0.4, va, vb, STEEL);
+          colliders0.push(box(u - 0.48, u + 0.48, v - 0.48, v + 0.48, null, YC - 0.4));
+        }
+      }
+      if (gang) {
+        colliders0.push(box(b0 - 0.12, b1 + 0.12, va - 0.12, vb + 0.12, null, YC - 0.4));
+        M.bx(b0 - 0.12, b1 + 0.12, 0, 0.52, va - 0.12, vb + 0.12, DARK);
+        M.bx(...R2(e.u1, e.u1 + 1.84 * dr), 2.68, 3.46, va - 0.34, vb + 0.34, STEEL, null, { ny: WHITE });
+        M.bx(...R2(e.u1, e.u1 + 1.79 * dr), 2.46, 2.51, va - 0.32, vb + 0.32, DARK);
+        LI.hq(...R2(e.u1 + 0.5 * dr, e.u1 + 0.65 * dr), va + 0.1, vb - 0.1, 2.45, WHITE, false);
+        for (const vv of [va, vb]) {
+          for (let u = b0 + 1.5; u < b1; u += 1.5) M.vqV(og(vv) + (vv === vb ? 0.08 : -0.08), u - 0.025, u + 0.025, 0.52, YC - 0.4, DARK, vv === vb);
+          for (const y of [1.8, 3.2, 4.6]) M.bx(b0, b1, y, y + 0.04, vv - 0.12, vv + 0.12, DARK);
+          for (const d of [0, 0.9]) M.slopeV(vv + (vv === vb ? 0.09 : -0.09), s0, s1, yAt(s0) + d, yAt(s1) + d, 0.12, STEEL, vv === vb);
+        }
+      }
       for (const vv of [va, vb]) { const c = box(...R2(e.uS, e.u1), vv - 0.1, vv + 0.1, null, HT); colliders0.push(c); cols1.push(c);
-        if (!bridgeSide(vv)) { const c2 = box(...R2(e.u0 - 0.1 * dr, e.uS), vv - 0.1, vv + 0.1, null, HT); colliders0.push(c2); cols1.push(c2); } }
+        if (!bridgeSide(vv)) { const c2 = box(...R2(e.u0 - 0.1 * dr, e.uS), vv - 0.1, vv + 0.1, null, HT); if (!e.walk) colliders0.push(c2); cols1.push(c2); } }
       { const c = box(...R2(e.u0 - 0.15 * dr, e.u0), va, vb, null, HT); colliders0.push(c); cols1.push(c); }
       { const c = box(...R2(e.uS, e.u1), DV[0], DV[1], null, YC + 1.0); colliders0.push(c); cols1.push(c); } // 樓梯和電扶梯中間（不會從旁邊跳上去）
       for (const vv of [va - 0.15, vb + 0.15]) colliders0.push(box(...R2(e.u1 + 1.4 * dr, e.u1 + 1.6 * dr), vv - 0.12, vv + 0.12, null, 2.5));
-      e.sign = { u: e.u1 + 1.82 * dr, v: (va + vb) / 2, y: 2.2, w: 3.6, h: 0.6, face: dr > 0 ? 'pu' : 'nu' };
+      e.sign = gang ? { u: e.u1 + 1.86 * dr, v: (va + vb) / 2, y: 3.07, w: 5.14, h: 0.72, face: dr > 0 ? 'pu' : 'nu' } : { u: e.u1 + 1.82 * dr, v: (va + vb) / 2, y: 2.2, w: 3.6, h: 0.6, face: dr > 0 ? 'pu' : 'nu' };
       decWall(e.u1 + 0.02 * dr, 1.6, (ES[0] + ES[1]) / 2, 1.0, 0.5, DEC.escSign, dr > 0 ? 'pu' : 'nu'); // 電扶梯口的牌子
     }
     // ==== 柱子（街上）：月台邊 ±8.6、中間 0；車道上不放 ====
@@ -403,15 +540,32 @@ function buildMrt(V, opt = {}) {
     // 大廳的底、月台底下的樑
     M.hq(-CU, CU, -CV, CV, YC - 0.5, [0.6, 0.6, 0.58], false);
     // ==== 字：一張圖（站名、出口、大廳的牌子、往哪裡的月台）====
-    const cv = mkCanvas(1024, 512), g = cv.getContext('2d');
+    const cv = mkCanvas(1024, gang ? 1024 : 512), g = cv.getContext('2d');
     const rows = []; let ry = 0;
     const row = (h, draw) => { const r = { y: ry, h }; draw(r); rows.push(r); ry += h; return r; };
-    const uvOf = (r, x0 = 0, x1 = 1024) => [x0 / 1024, 1 - (r.y + r.h) / 512, x1 / 1024, 1 - r.y / 512];
+    const uvOf = (r, x0 = 0, x1 = 1024) => [x0 / 1024, 1 - (r.y + r.h) / cv.height, x1 / 1024, 1 - r.y / cv.height];
     const R = {};
     R.name = row(150, (r) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, r.y, 1024, r.h); g.fillStyle = '#8a5a2b'; g.fillRect(0, r.y, 1024, 14); g.fillRect(0, r.y + r.h - 14, 1024, 14); g.fillStyle = '#1b1c1e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${fit(g, S.nm, 96, 500)}px ${SANS}`; g.fillText(S.nm, 380, r.y + 76); g.font = `600 46px ${SANS}`; g.fillText(S.en, 760, r.y + 76); });
     R.hall = row(90, (r) => { g.fillStyle = '#8a5a2b'; g.fillRect(0, r.y, 1024, r.h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 60px ${SANS}`; g.fillText(`${S.nm}站`, 300, r.y + 45); g.font = `600 34px ${SANS}`; g.fillText(`${S.en} Station`, 760, r.y + 45); });
     const exitRow = (n) => row(80, (r) => { g.fillStyle = '#1f2326'; g.fillRect(0, r.y, 1024, r.h); g.fillStyle = '#8a5a2b'; g.fillRect(0, r.y, 110, r.h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 44px ${SANS}`; g.fillText('捷運', 55, r.y + 40); g.font = `700 48px ${SANS}`; g.textAlign = 'left'; g.fillText(`${S.nm}站　出口 ${n}`, 140, r.y + 40); g.textAlign = 'right'; g.font = `600 30px ${SANS}`; g.fillText(`${S.en} Exit ${n}`, 1000, r.y + 40); });
-    R.exit = [exitRow(1), exitRow(2)];
+    // 港墘的金色字牌和出口編號也放在原本的站牌圖集。
+    const goldPlate = (n) => row(144, ({ y }) => {
+      g.fillStyle = '#20292d'; g.fillRect(0, y, 1024, 144);
+      g.fillStyle = '#86512c'; g.fillRect(8, y + 8, 209, 128);
+      g.textBaseline = 'middle'; g.textAlign = 'center';
+      g.fillStyle = '#ffffff'; g.font = `bold 69px ${SANS}`; g.fillText('BR17', 112, y + 74, 189);
+      g.fillStyle = '#f8d68b'; g.font = `bold 93px ${SANS}`; g.fillText('港墘站', 392, y + 68);
+      g.font = `bold 45px ${SANS}`; g.fillText('Gangqian', n ? 683 : 755, y + 51);
+      g.font = `600 33px ${SANS}`; g.fillText('Station', n ? 683 : 755, y + 103);
+      if (n) {
+        g.fillStyle = '#ffcb42'; g.fillRect(818, y + 8, 198, 128);
+        g.fillStyle = '#1e2125'; g.font = `bold 38px ${SANS}`; g.fillText('出口', 866, y + 46);
+        g.font = `bold 31px ${SANS}`; g.fillText('EXIT', 866, y + 95);
+        g.font = `bold 111px ${SANS}`; g.fillText(String(n), 962, y + 76);
+      }
+    });
+    if (gang) R.street = goldPlate(0);
+    R.exit = gang ? [goldPlate(1), goldPlate(2)] : [exitRow(1), exitRow(2)];
     const wayRow = (dir) => row(80, (r) => { g.fillStyle = '#1f2326'; g.fillRect(0, r.y, 1024, r.h); g.fillStyle = '#8a5a2b'; g.fillRect(0, r.y, 1024, 8); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 50px ${SANS}`; g.fillText(`↑ ${dirLabel(si, dir)} 月台`, 40, r.y + 44); g.textAlign = 'right'; g.font = `600 28px ${SANS}`; g.fillText('文湖線 Wenhu Line', 990, r.y + 44); });
     R.way = { 1: wayRow(1), [-1]: wayRow(-1) };
     const tex = texOf(cv), SM = mesher();
@@ -424,6 +578,14 @@ function buildMrt(V, opt = {}) {
     for (const sd of [-1, 1]) plateUV(0, YP + 2.9, sd * (PV1 + 0.12), 9.6, 1.4, uvOf(R.name), sd > 0 ? 'pv' : 'nv'); // 站名：月台後面的牆外面
     for (const GU of S.gates) plateUV(GU + (GU < 0 ? 0.6 : -0.6), YC + 2.4, 0, 8.0, 0.7, uvOf(R.hall), GU < 0 ? 'nu' : 'pu'); // 大廳：閘門上面（從出入口走進來看得到）
     for (const sd of [-1, 1]) { plateUV(RAMP.u0 - 0.6, YC + 2.3, sd * 5.5, 4.4, 0.35, uvOf(R.way[sd]), 'nu'); if (S.gates.length > 1) plateUV(RAMP.u1 + 1.5, YC + 2.3, sd * 5.5, 4.4, 0.35, uvOf(R.way[sd]), 'pu'); } // 樓梯口上面：往哪裡的月台
+    if (gang) {
+      for (const sd of [-1, 1]) {
+        const u = sd * (GQ_HALF - 0.84);
+        for (const q of [-1, 1]) plateUV(u, YP - 0.13, q * 7, 6.74, 0.95, uvOf(R.street), sd > 0 ? 'pu' : 'nu');
+        plateUV(sd * (CU + 0.24), YC - 0.04, 0, 8, 1.13, uvOf(R.street), sd > 0 ? 'pu' : 'nu');
+      }
+      for (const e of S.ent) plateUV((e.bu0 + e.bu1) / 2, 3.94, e.v0 - 0.14 * e.s, 4.85, 0.68, uvOf(R.exit[e.n - 1]), e.s > 0 ? 'nv' : 'pv');
+    }
     for (const e of S.ent) plateUV(e.sign.u, e.sign.y, e.sign.v, e.sign.w, e.sign.h, uvOf(R.exit[e.n - 1]), e.sign.face);
     const sgeo = SM.geometry(); sgeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.flat(), 2));
     addMesh(sgeo, signMat(tex), sg, 'mrt-signs');
@@ -785,7 +947,7 @@ function buildMrt(V, opt = {}) {
     animals: () => Z.list.filter((a) => !a.free).map((a) => { const [u, v] = a.si >= 0 ? stations[a.si].loc(a.x, a.z) : [0, 0]; return { k: a.kind, si: a.si, lvl: a.lvl, sd: a.sd, st: a.st, x: +a.x.toFixed(2), z: +a.z.toFixed(2), y: +a.y.toFixed(2), u: +u.toFixed(2), v: +v.toFixed(2), hd: +a.hd.toFixed(2), ride: a.ride ? a.ride.key : null, ci: a.ride ? a.ride.ci : null, spot: !!a.spot, vis: !!(a.C && a.C.group.visible), built: !!a.C }; }), // 第 87 批：捷運站的小動物（測試）
     zoo: Z,
     trains: () => active.map((t) => ({ key: t.key, dir: t.dir, k: t.k, p: Math.round(t.p * 10) / 10, s: Math.round(t.s * 10) / 10, x: t.cars[0].x, z: t.cars[0].z, stop: t.si, si: t.si, open: t.open, v: t.v, tau: Math.round(t.tau * 10) / 10, cars: t.cars.map((c) => ({ x: c.x, z: c.z, th: c.th, ux: c.ux, uz: c.uz })) })),
-    at(x, z) { for (let i = 0; i < stations.length; i++) { const [u, v] = stations[i].loc(x, z); if (Math.abs(u) < 50 && Math.abs(v) < 32) return i; } return -1; },
+    at(x, z) { for (let i = 0; i < stations.length; i++) { const [u, v] = stations[i].loc(x, z); if (Math.abs(u) < stations[i].reach && Math.abs(v) < 32) return i; } return -1; },
     loc: (si, x, z) => stations[si].loc(x, z), toW: (si, u, v) => stations[si].toW(u, v),
     cols: (si, lvl) => (si >= 0 && stations[si].cols[lvl]) || [],
     dirLabel,
@@ -797,7 +959,7 @@ function buildMrt(V, opt = {}) {
       if (Math.abs(u) <= CU + 0.3 && av <= CV + 0.3) cand.push(YC);
       for (const e of S.ent) { const vlo = Math.min(e.v0, e.v1) - 0.3, vhi = Math.max(e.v0, e.v1) + 0.3, bl = Math.min(e.s * CV, e.v0) - 0.3, bh = Math.max(e.s * CV, e.v0) + 0.3, inB = u >= e.bu0 - 0.3 && u <= e.bu1 + 0.3;
         if (inB && v >= bl && v <= bh) cand.push(YC); // 天橋
-        if (v >= vlo && v <= vhi) { if (inB) cand.push(YC); const f = (u - e.uS) / (e.u1 - e.uS); if (f > 0 && f <= 1.03) { cand.push(Math.max(0, YC * (1 - f))); stair = true; } } } // 平台、樓梯（往 dir 下去）
+        if (v >= vlo && v <= vhi) { if (u >= Math.min(e.u0, e.uS) - 0.3 && u <= Math.max(e.u0, e.uS) + 0.3) cand.push(YC); const f = (u - e.uS) / (e.u1 - e.uS); if (f > 0 && f <= 1.03) { cand.push(Math.max(0, YC * (1 - f))); stair = true; } } } // 平台、樓梯（往 dir 下去）
       if (!cand.length) return null; let best = cand[0]; for (const c of cand) if (Math.abs(c - P.py) < Math.abs(best - P.py)) best = c;
       if (!stair && Math.abs(P.py) < Math.abs(best - P.py)) return null; // 第 94 批（Nick「走到捷運站下方時會突然被傳送到捷運站上裡出不去」）：站的下面也是街（以前只有樓上的高度可以選）
       return best;
