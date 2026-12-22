@@ -1007,6 +1007,16 @@ function createLook(o) {
     half,
     pref: lookCaps(R).pref, // 沒有設定過：電腦模擬的（測試）＝順，手機＝漂亮（第 39 批：最真實不管手機，太重），電腦畫得了半精度＝最真實
     set, treeK, stats: st,
+    // 超高切回高時還在畫影子。已拆掉的車身零件不能留在影子和材質清單裡。
+    forgetCarPart(root, keepMaterials = false) {
+      root?.traverse(o => {
+        SHAD.delete(o);
+        if (!keepMaterials && o.material) {
+          SSIDE.delete(o.material);
+          MATS.delete(o.material);
+        }
+      });
+    },
     get rain() { return LV > 0 ? rainK * (1 - cave) : 0; }, get wet() { return LV > 0 ? wetK : 0; }, rainAt, _trialK: trialK, setRain(k, snap = true) { rainOv = k == null ? null : clamp(+k, 0, 1); if (rainOv != null && snap) { rainK = wetK = rainOv; timeStep(); } }, // 第 47 批：鏡頭這裡的雨（隧道裡＝0）、路多濕；setRain(k) 測試固定（snap：路馬上一樣濕），null＝照時鐘
     get hour() { return hourNow(); }, hourAt, setHour(h) { hourOv = h == null ? null : clamp(+h, 0, 24) % 24; timeStep(); lampN = 0; }, get night() { return TD.lamp; }, get sun() { return TD.elev; }, // 第 30 批：一天的時間
     _tex: () => TEX, _td: () => TD,

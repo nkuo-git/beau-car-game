@@ -619,9 +619,16 @@ async function loadCar(key, look = CARS[key].state) {
       const ultra = lv === 2 && lookCaps(renderer).half;
       if (ultra === !!undo) return;
       if (ultra) undo = detailAV12(car);
-      else { undo(); undo = null; }
+      else {
+        LOOK?.forgetCarPart(car.body.getObjectByName('av12-ultra'));
+        undo();
+        undo = null;
+      }
       spec.wheels.style = ultra ? av12Rim : C.spec.wheels.style;
-      if (look.rimStyle === 'stock') car.setRim('stock', true);
+      if (look.rimStyle === 'stock') {
+        for (const wheel of car.wheels) LOOK?.forgetCarPart(wheel.getObjectByName('rimface'), true);
+        car.setRim('stock', true);
+      }
     };
     car.setAV12Quality(LOOK ? LOOK.level : lookPref());
   }
