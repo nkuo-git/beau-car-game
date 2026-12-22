@@ -103,7 +103,7 @@
   } else checkAppUpdate();
 
   // ---- 從萬能軟體搬進度過來 ----
-  // 格式（萬能軟體那邊的「搬家」要照這個做，見 CLAUDE.md）：base64url( UTF-8 JSON {"v":1,"from":"carid-pwa","keys":{"carid.tune":"…", …}} )
+  // 格式（萬能軟體那邊的「搬家」要照這個做，見 AGENTS.md）：base64url( UTF-8 JSON {"v":1,"from":"carid-pwa","keys":{"carid.tune":"…", …}} )
   //   keys 的值＝萬能軟體 localStorage 裡原封不動的字串；只認 IMPORT_KEYS 這幾個，其他的不管；一定要有 carid.tune（而且是存檔 JSON）
   // 進來的路：App 的外殼收到 beaucargame://import?save=… → window.beauImport(save)；測試用：網址 #import=…
   // 先問「要把萬能軟體裡的進度搬過來嗎？」→ 搬過來：清掉這裡的這幾個 key、寫進去、重新載入；不要：什麼都不改

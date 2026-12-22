@@ -1,6 +1,6 @@
-# 大便龍的改車遊戲 — 給 AI 助手的說明（Codex、Claude 都讀這份；每次開工先讀）
+# 大便龍的改車遊戲 — 給 Codex 的說明（每次開工先讀）
 
-共用的說明都在這裡；Claude 才有的東西在 CLAUDE.md。比較長的資料放在 `notes/`，要用的時候再讀：
+這個專案**只用 Codex Cloud 維護**（2026-12-22 起；不用 Claude、不用誰的電腦）：每個改動都開 PR 到 GitHub，家長在 GitHub 上合併（下面「怎麼交出改動」）。比較長的資料放在 `notes/`，要用的時候再讀：
 - `notes/status.md`：每一版做了什麼、還沒做的、已知問題（很長，用搜尋）
 - `notes/tests.md`：每個測試測什麼、main 上應該幾個 ok
 - `notes/versions.md`：試做頁每一版是什麼
@@ -16,13 +16,21 @@
 
 ## Nick 和工作規則（一定要照做）
 - Nick 是小孩，用繁體中文寫；**回答也用繁體中文**，字要簡單、白話、短。帳號是家長的。
-- **任何畫面（UI）的改動：先做 mock 給 Nick 看，他說好才做。** mock 做成一個 HTML 檔放在 `docs/mock/<名字>.html`，push 到 main 以後給 Nick 網址 https://nkuo-git.github.io/beau-car-game/mock/<名字>.html （Claude 也可以用設計畫布，見 CLAUDE.md）。
-- **遊戲的改動先放試做頁**（下面「試做頁」），Nick 玩過、說「上線」（或類似的話）才放到網站／手機。手機上的版本永遠是正常的錢（不是試做頁那種用不完的錢）。
+- **任何畫面（UI）的改動：先做 mock 給 Nick 看，他說好才做。** mock 做成一個 HTML 檔放在 `docs/mock/<名字>.html`，開 PR；PR 說明寫合併以後的網址 https://nkuo-git.github.io/beau-car-game/mock/<名字>.html 給 Nick 看。
+- **遊戲的改動先放試玩頁**（下面「試玩頁」），Nick 玩過、說「上線」（或類似的話）才放到網站／手機。
 - **不會自己更新**：新版只跳一條「有新版本，要更新嗎／更新」，按了才換；App 有新版本跳「App 有新版本／下載安裝」。不要改成自動更新。
-- **用量**：Nick 2026-10-04 的規定「以後如果當周token limit已超過70% 請先停下所有工作 讓我決定是否要繼續」。**只要看到任何用量／速率限制的提示，就先停下來問 Nick**（Codex 可以用 `/status` 看用量）。
+- **用量**：Nick 2026-10-04 的規定「以後如果當周token limit已超過70% 請先停下所有工作 讓我決定是否要繼續」。**只要看到任何用量／速率限制的提示，就先停下來問 Nick**。
 - 看起來像一長串「cccccb…」的訊息是不小心按到 YubiKey，**不要理它、也不要重複那串字**。
 - 秘密（密碼、金鑰、token）**永遠不要**放進 repo、記憶、聊天。
-- Commit 訊息：繁體中文、短。程式、文件、commit 裡都不寫 AI 或模型的名字（Claude 另外要加的兩行在 CLAUDE.md）。
+- Commit 訊息：繁體中文、短。程式、文件、commit 裡都不寫 AI 或模型的名字。
+
+## 怎麼交出改動（Codex Cloud → GitHub PR）
+- 每個工作從最新的 main 開一個新分支，**不要直接改 main**。改完 commit，開 PR。
+- PR 標題、說明用繁體中文、簡單的話：改了什麼、跑了哪些測試（幾個 ok）、**合併以後去哪裡看**（試玩頁或 mock 的網址）。
+- main 只透過 PR 合併：家長在 GitHub 網頁或手機的 GitHub App 按 Merge。合併以後 GitHub Pages 大約一兩分鐘發好。
+- GitHub 會在每個 PR 自己跑「測試」workflow（`.github/workflows/test.yml`：build、快的測試、照這個 PR 重新 build 網站再跑 site-test）。**沒過就修好**，不要叫人合併沒過的 PR。
+- 一個 PR 只做一件事；同時有好幾個 PR 時，都要從最新的 main 開，合併前有衝突就先更新分支。
+- 工作的時候沒有網路是正常的：遊戲和測試只用 repo 和 `node_modules` 裡的檔案。
 
 ## 內容規則（一定要守）
 - 卡通暴力而已：**沒有血**、沒有血腥；被打、被撞的人倒下去會再站起來。
@@ -65,18 +73,15 @@ src/                 遊戲原始碼（平的一層，腳本都用自己的資�
   CARS-CONTRACT.md   做新車的規則
 docs/                網站（產生出來的，有 commit：GitHub Pages 從 main 的 /docs 發佈）
 android/             APK 的殼（WebView）；.github/workflows/android.yml 編 APK、發 Release
+.github/workflows/test.yml  每個 PR 自己跑的測試
+scripts/codex-setup.sh      Codex Cloud 環境的 install script（npm ci＋Chromium）；test.yml 也用
 notes/               每一塊的工作記錄（英文，舊的；檔名對到 src/）；status.md、tests.md、versions.md 是從說明搬出去的（繁體中文）
 ```
 
 ## 安裝
-- Node 20.11 以上（建議 22；腳本用 `import.meta.dirname` 找自己的資料夾）。
-```
-npm ci                      # 在 repo 最上層；three（遊戲、測試）、playwright（測試）、@gltf-transform、meshoptimizer（只有車身產生器用）
-```
-- 測試要 Chromium（`src/pw.mjs` 會自己找）：
-  - **Claude 雲端的機器**：已經裝好 Playwright 和 Chromium（`/opt/node22/lib/node_modules/playwright`、`/opt/pw-browsers/chromium`），pw.mjs 優先用它們。**不要跑 `playwright install`**。
-  - **別的地方（Codex、自己的電腦）**：`npm ci` 以後跑一次 `npx playwright install chromium`。要用別的 Chromium：設環境變數 `PW_CHROMIUM=<執行檔路徑>`。
-  - **Windows**：`run-tests.sh` 用 Git Bash 跑（或一個一個 `node xxx-test.mjs`）。Windows 上還沒完整跑過一輪：第一次跑壞了，先修測試的環境問題（路徑、shell），**不要改遊戲**。
+- **Codex Cloud 的環境**：install script 填 `bash scripts/codex-setup.sh`（`npm ci`＋`npx playwright install --with-deps chromium`）。下載 Chromium 要連 `cdn.playwright.dev`、`playwright.download.prss.microsoft.com`：環境的網路設定擋住的話，加到允許的網域。
+- 要自己裝：Node 20.11 以上（建議 22；腳本用 `import.meta.dirname` 找自己的資料夾），在 repo 最上層 `npm ci`（three、playwright、@gltf-transform、meshoptimizer），再 `npx playwright install --with-deps chromium`。
+- 要用別的 Chromium：設環境變數 `PW_CHROMIUM=<執行檔路徑>`（`src/pw.mjs`）。
 
 ## Build
 - 試做頁：`cd src && node build-art.mjs --yaris && node make-free.mjs` → `src/art/garage.html`、`garage-free.html`、`car-*.txt`（`src/art/` 不進 git）。
@@ -87,25 +92,26 @@ npm ci                      # 在 repo 最上層；three（遊戲、測試）、
 ## 版本號
 - 標題旁：`0.<APK 版號>.<內容版號>`。APK 版號＝「編 APK」workflow 的 run number（Release `apk-N`），網頁版（不在 App 裡）是 0。內容版號＝`docs/version.json`。
 - 內容 1 ＝ 跟萬能軟體 0.9.37／內容 38 一樣的遊戲（main 第一次）。
-- 試做頁有自己的版本；下一個試做頁是 v114（v113 ＝ 幽靈排行榜的朋友＝內容 51）。每一版是什麼在 `notes/versions.md`；做了新的一版，在那裡的清單最前面加上去。
+- 試玩頁直接用下一個內容版號（`docs/version.json` +1）。以前在 Claude 的試做頁有自己的版本（最後是 v113＝內容 51），紀錄在 `notes/versions.md`；`notes/status.md` 裡的「試做頁 vN」「artifact」都是那時候的。
 
-## 試做頁（Nick 先玩，說「上線」才放到正式的）
-- **試玩頁 `docs/try/`（Codex、Claude 都可以用）**：`node src/build-site.mjs <下一個內容版號> --try` → `docs/try/`（版號＝`docs/version.json` +1）。commit 改到的 `src/` 和 `docs/try/`，push 到 main；GitHub Pages 發好以後跟 Nick 說：用手機瀏覽器打開 https://nkuo-git.github.io/beau-car-game/try/ 。
-  - 標題寫「試玩」、不裝 Service Worker；正式網站（`docs/` 其他的檔）和 App 都不變。
-  - 跟 Claude 的試做頁不一樣：**錢是正常的**（不是用不完）；跟正式網站同網域，**同一個瀏覽器裡用同一份存檔**（App 的存檔是分開的）。改到存檔的東西要特別小心：舊存檔一定要讀得進來。
-- **Claude 的試做頁（artifact，錢用不完）**：只有在 Claude 裡才能發，說明在 CLAUDE.md。
-- 發之前：build、跑會碰到的測試。發之後跟 Nick 說改了什麼（簡單的話）。
+## 試玩頁（Nick 先玩，說「上線」才放到正式的）
+- `node src/build-site.mjs <下一個內容版號> --try` → `docs/try/`（版號＝`docs/version.json` +1）。把改到的 `src/` 和 `docs/try/` 放進同一個 PR；PR 說明寫「合併以後用手機瀏覽器打開 https://nkuo-git.github.io/beau-car-game/try/ 玩」。
+- 標題寫「試玩」、不裝 Service Worker；正式網站（`docs/` 其他的檔）和 App 都不變。
+- **錢是正常的**（以前 Claude 的試做頁錢用不完，現在沒有了）；跟正式網站同網域，**同一個瀏覽器裡用同一份存檔**（App 的存檔分開）。改到存檔的東西要特別小心：舊存檔一定要讀得進來。
+- 做之前：build、跑會碰到的測試。PR 說明裡跟 Nick 說改了什麼（簡單的話）。
 
 ## 上線（Nick 說「上線」以後）
-1. 試做頁的改動在 main 上（分支就 merge 進 main）。
+1. 確定要上線的試玩頁 PR 已經合併進 main；從最新的 main 開新分支。
 2. `node src/build-site.mjs <上一版+1>`，跑測試（全部，或至少 test-b1、test-app-b1、site-test 和改到的那幾個）。
-3. commit `src/` 和 `docs/`，push main → GitHub Pages 發佈。手機的 App 下次打開會跳「有新版本，要更新嗎」。
-4. 改到 `android/` 才會編新的 APK（workflow 只看 android/** 和 workflow 檔）。
+3. commit `src/` 和 `docs/`，開 PR（標題「上線：內容 N」）。家長合併以後 GitHub Pages 發佈；手機的 App 下次打開會跳「有新版本，要更新嗎」。
+4. 改到 `android/` 才會編新的 APK（合併到 main 以後 workflow 才跑；workflow 只看 android/** 和 workflow 檔）。
+5. 在 `notes/status.md` 記下這一版（接在最後一個版本那段後面、「還沒做」前面），一起放進 PR。
 
 ## 測試（`cd src`；很重：一次只跑一個，跑完才跑下一個，不要背景同時跑兩個瀏覽器測試）
 - `./run-tests.sh [名字…]` 會一個一個跑，記錄在 `out/logs/`；全部大約 50 分鐘。單獨跑：`node <名字>.mjs <輸出路徑>`。
+- GitHub 在每個 PR 自己跑一部分（`test.yml`）；其他的在 Codex Cloud 的工作裡跑。
 - **每個測試測什麼、怎麼跑、main 上應該幾個 ok：看 `notes/tests.md`**。改到哪一塊就跑那一塊的測試；上線前至少跑 test-b1、test-app-b1、site-test 和改到的。
-- 新的測試要瀏覽器：`import pw, { PW_CHROME } from './pw.mjs'`，再 `pw.chromium.launch({ executablePath: PW_CHROME, … })`。**不要寫死** `/opt/...` 的路徑，也不要用 `new URL(import.meta.url).pathname`（Windows 上會壞），用 `import.meta.dirname`。
+- 新的測試要瀏覽器：`import pw, { PW_CHROME } from './pw.mjs'`，再 `pw.chromium.launch({ executablePath: PW_CHROME, … })`。**不要寫死**瀏覽器的路徑；腳本找自己的資料夾用 `import.meta.dirname`（不要用 `new URL(import.meta.url).pathname`）。
 - test-app-b1／b4 給萬能軟體的 repo（有 tune.html）也可以跑，就是測萬能軟體的改車頁。
 - **不可以為了變綠燈把測試改鬆**；找出原因修好。新加或改的測試要真的有在測東西。
 - 已知偶爾會不穩：world-test 第 7 段 challenge 的 🏁 按鈕「Element is not visible」（名單重畫中；重跑會過，內容 39 上線時一次）；world-test 9e（坐朋友的車）偶爾 B 那邊 A 的位置太舊（`hopWhy` stale）或「選位子」沒出現（重跑會過，內容 35 上線時兩次）；test-b3 第 3 段找不到走路中的小孩（重跑會過；第 6 段的 `X.kid` 現在也會叫坐下中的小孩站起來）；world-test 爬山一起比「before the start the car stays put」偶爾會因為 A 那邊載入卡 2 秒而油門踩到出發以後（重跑會過）；機器人開車偶爾撞到人，測試會把星星清掉並記下次數（不算錯）；viaduct-test 第 9a 段（路上剛好沒有跑車）、第 10e～10g 段（國道警察停的位置、第二台警車）偶爾不過，重跑會過（第 95 批兩次，v106 那版也跑過一次都過）；mrt-test 第 2 段閘門偶爾被大廳的小動物擋住（第 95 批連兩次，重跑過）；test-app-b1（和 test-b1）第 10 段「back on the garage page … saved on the phone as park.tower」偶爾不過：`save()` 300 毫秒以後才寫 localStorage，軟體畫圖太慢的時候按「直接回車庫」等 1.5 秒還是舊的格子（內容 49 一次，重跑過）；world-test 9e「選位子」出現了又馬上不見（內容 49 連兩次、內容 50 也連兩次）：其實不是不見，是**下一格才出來**：walker.update 在 seatsStep 前面跑，`setAction2` 的字下一格才放上按鈕，藏著的按鈕還留著上次的字，測試只看字和 `seat.act2` 就早一格按＝「Element is not visible」；內容 50 起等按鈕真的出來（`act2On`：沒藏、字對、`walker.action2` 對）再按。test-b1／test-app-b1 第 6 段走進房子：門口前面 1 公尺剛好站著一隻路過的變色龍（r 0.45），機器人直直走過去，兩個一起往旁邊讓、被擠到牆邊進不去（內容 50 網站版連三次；遊戲沒壞，人會繞過去）→ 內容 50 起挑門口前面沒有人、小動物的門，走過去以前也先等門口沒人（`H.doorBusy`，最多 10 秒；`N.MOV` 只有你旁邊 4 公尺的人，不能拿來看門口）。
@@ -153,8 +159,8 @@ npm ci                      # 在 repo 最上層；three（遊戲、測試）、
 - 圖示：萬能軟體的橘色車＋右下角格子旗徽章（蓋掉保桿上的貼紙字），深色底（`src/site/make-icons.py`）。
 
 ## 現在的狀態
-- 最新：**內容 51（2026-12-01 上線）＝試做頁 v113**（幽靈排行榜的朋友）。
-- 每一版做了什麼、怎麼做的、還沒做的、已知問題、價錢：**`notes/status.md`**（很長，用搜尋找你要改的那一塊；**改一個東西之前先找它在那裡的紀錄**）。舊的在上面、新的在下面：做完一批，接在最後一個試做頁那段後面、「還沒做」前面。
+- 最新：**內容 51（2026-12-01 上線）＝試做頁 v113**（幽靈排行榜的朋友）。2026-12-22 起改成只用 Codex Cloud 維護。
+- 每一版做了什麼、怎麼做的、還沒做的、已知問題、價錢：**`notes/status.md`**（很長，用搜尋找你要改的那一塊；**改一個東西之前先找它在那裡的紀錄**）。舊的在上面、新的在下面：做完一批，接在最後一個版本那段後面、「還沒做」前面。
 
 ## 筆記（notes/）
 以前每一塊的工作記錄（英文）：pets（寵物、🚓 抓／不抓，第 95 批）、mart（超商買東西、後車廂，第 81 批）、mrt（捷運站、搭捷運，第 78 批）、dyno（馬力機，第 77 批）、walk（走路）、npc（車流行人）、houses（房子）、city-garage（村子、車庫、升降機）、crash（撞爛，現在關掉）、char（角色）、fullscreen、police、guns、park（越野車場）、monster（怪獸卡車）、int（警察＋槍接進遊戲、第 3 批整合）、circuit（賽車場）、drift（甩尾）、neihu（內湖 v1）、land（內湖地標、路牌）、orbay（越野車車庫）、crush（輾扁）、mountain（山）、hills（其他的山、隧道、海邊；試做頁 v46）、look（畫質：最真實／漂亮／順；試做頁 v47；日夜、燈、大燈）、music（背景音樂；試做頁 v50）、online（鬼影排行榜）、room（房間、一起開車、一起比賽、參觀車庫；內容 11 起換成 world）、world（大家的世界、找人比賽、車庫街）、bigmap（大地圖、撞前車）、tower（圓形玻璃塔車庫、電梯、6 個家；內容 16）、cars（10 台新車、駕駛座、跳燈、轉手機開車；內容 16）、fixes（已知問題 5–12 的修法：越野車車庫、輾扁長回來、電線、內湖車流行人、橫拿手機的按鈕）。裡面的 `old-scratch/…` 路徑是舊暫存資料夾，不在 repo。

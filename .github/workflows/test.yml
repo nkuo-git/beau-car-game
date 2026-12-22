@@ -1,0 +1,57 @@
+name: 測試
+
+# 每個 PR 都在 GitHub 上自己跑一次（不用誰的電腦）：build 試做頁、幾個快的測試、照這個 PR 重新 build 網站再測。
+# 完整的測試（全部大約 50 分鐘）在 Codex Cloud 的工作裡跑，見 AGENTS.md「測試」。
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 裝套件和 Chromium
+        run: bash scripts/codex-setup.sh
+
+      - name: Build 試做頁
+        working-directory: src
+        run: node build-art.mjs --yaris && node make-free.mjs
+
+      - name: 不用瀏覽器的測試
+        working-directory: src
+        run: |
+          for t in free-test top-test bump-test sound-test animal-test; do
+            echo "::group::$t"
+            node "$t.mjs"
+            echo "::endgroup::"
+          done
+
+      - name: 網站（照這個 PR 重新 build 一份再測）
+        working-directory: src
+        run: |
+          V=$(( $(node -p "require('../docs/version.json').build") + 1 ))
+          node build-site.mjs "$V" ../out/site-build
+          node site-test.mjs ../out/site-build ../out/site/site
+
+      - name: 沒過的話留下截圖
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-out
+          path: out/
+          retention-days: 7
