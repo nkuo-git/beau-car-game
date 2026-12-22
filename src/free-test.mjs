@@ -1,4 +1,4 @@
-// 試做頁「不用錢」：art/garage-free.html 載入 → 錢 9999999 萬、花了不會少、買得起最貴的車（JESKO）；art/garage.html 照舊（存檔的錢）
+// 試做頁錢用不完且所有車都能選。一般頁保留存檔裡的金額和車輛。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +32,18 @@ for (const [pg, free] of [['garage-free.html', true], ['garage.html', false]]) {
   console.log(pg, JSON.stringify(r), errs.length ? 'errors: ' + errs.join(' | ') : '');
   if (free) check(r.m0 === 9999999 && r.m1 === 9999999 && r.m2 === 9999999 && r.top <= r.m0 && /億/.test(r.w0) && !errs.length, `trial page: money ${r.w0}, never goes down, can buy the most expensive car (${r.top} 萬)`);
   else check(r.m0 === 470 && r.m1 === 70 && r.m2 === 0 && !errs.length, 'normal build: money from the save (470), spending works');
+  const cars = await p.evaluate(() => {
+    const buttons = [...document.querySelectorAll('#cars [data-car]')];
+    const owned = window.__G().owned;
+    const all = buttons.every((button) => owned.has(button.dataset.car) && button.textContent.includes('你的車'));
+    const count = owned.size;
+    document.getElementById('restart').click();
+    document.getElementById('restart').click();
+    return { all, count, total: buttons.length, afterReset: window.__G().owned.size };
+  });
+  const expected = free ? cars.total : 1;
+  check(cars.total > 1 && cars.all === free && cars.count === expected && cars.afterReset === expected && !errs.length,
+    `${pg}: ${cars.count}/${cars.total} cars available with an existing save, ${cars.afterReset} after reset`);
   await ctx.close();
 }
 await b.close(); srv.close();
