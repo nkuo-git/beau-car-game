@@ -148,14 +148,6 @@ const dens = (P, h) => { const out = []; for (let k = 0; k < P.length; k++) { co
 const rrect = (z0, y0, z1, y1, r, n = 6) => { const P = []; for (const [cz, cy, a0] of [[z1 - r, y0 + r, -PI / 2], [z1 - r, y1 - r, 0], [z0 + r, y1 - r, PI / 2], [z0 + r, y0 + r, PI]]) for (let k = 0; k <= n; k++) { const a = a0 + (k / n) * (PI / 2); P.push([cz + r * Math.cos(a), cy + r * Math.sin(a)]); } return P; }; // 圓角長方形（逆時針）
 const mirrorLoop = (L) => L.map(([z, y]) => [-z, y]).reverse();
 const circ = (zc, yc, r, n = 48) => { const P = []; for (let k = 0; k < n; k++) { const a = (k / n) * 2 * PI; P.push([zc + r * Math.cos(a), yc + r * Math.sin(a)]); } return P; };
-// 車尾那一片上的洞：四顆圓尾燈（外面大、裡面小）、保桿上的倒車燈（左）／後霧燈（右）
-const TL = [[0.64, 0.805, 0.088, 0], [0.45, 0.787, 0.071, 1]]; // z, y, 半徑, 燈罩的花樣
-const REV = dens(rrect(0.175, 0.487, 0.33, 0.54, 0.008), 0.01);
-const CAP_HOLES = [...TL.flatMap(([z, y, r]) => [circ(z, y, r), circ(-z, y, r)]), REV, mirrorLoop(REV)];
-// 車頭那一片上的洞：中間大開口、兩邊角上小白燈、下面兩邊的進氣口
-const MOUTH = dens(rrect(-0.365, 0.27, 0.365, 0.49, 0.035), 0.02);
-const SMALL = dens(rrect(0.52, 0.455, 0.635, 0.52, 0.012), 0.012);
-const LOWER = dens([[0.43, 0.30], [0.715, 0.30], [0.73, 0.37], [0.715, 0.40], [0.43, 0.40]], 0.015);
 // ---- 漆的貼圖：上面 1024 行＝車身格子（u＝站、v＝剖面），下面 256 行＝車尾那一片（u＝z、v＝y）----
 const TXW = 2048, TXH = 1280, LH = 1024, VLR = (LH - 1) / (TXH - 1), CZ = 1.70, CY0 = 0.28, CY1 = 0.93;
 const capUV = (z, y) => [0.5 + z / CZ, (LH + ((y - CY0) / (CY1 - CY0)) * (TXH - 1 - LH)) / (TXH - 1)];
@@ -290,7 +282,7 @@ function paintMaps(THREE, G, X, U, M, color, bake = false) {
   return bake ? { map: T(alb, true), normalMap: T(nrm, false) } : { map: T(alb, true), normalMap: T(nrm, false), roughnessMap: T(rgh, false) };
 }
 // 車牌：自己編的號碼，白底黑字，字、邊、螺絲是凸的（同 GC8 第 54 批）
-function plateTex(THREE, TXT) {
+function plateTex(THREE, TXT, trial) {
   const W = 512, H = 256, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const hc = mk(), h = hc.getContext('2d'), cc = mk(), c = cc.getContext('2d');
   const font = 'bold 170px "Liberation Sans", "DejaVu Sans", sans-serif';
@@ -302,7 +294,8 @@ function plateTex(THREE, TXT) {
     for (const x of [W * 0.2, W * 0.8]) { g.fillStyle = scr; g.beginPath(); g.arc(x, H * 0.155, 11, 0, 2 * PI); g.fill(); } };
   draw(h, '#000', '#fff', '#fff');
   const grd = c.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#f1f0eb'); grd.addColorStop(1, '#dddbd3');
-  draw(c, grd, '#151515', '#8d9094');
+  if (trial) draw(c, '#080910', '#e8e9f0', '#acafb8');
+  else draw(c, grd, '#151515', '#8d9094');
   for (const x of [W * 0.2, W * 0.8]) { c.strokeStyle = '#3a3c40'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 7, H * 0.155); c.lineTo(x + 7, H * 0.155); c.stroke(); }
   const src = (() => { const b = mk(), g = b.getContext('2d'); g.filter = 'blur(1.6px)'; g.drawImage(hc, 0, 0); return g.getImageData(0, 0, W, H).data; })();
   const nc = mk(), nx = nc.getContext('2d'), nd = nx.createImageData(W, H), N = nd.data, K = 3.2, hv = (x, y) => src[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4] / 255;
@@ -314,7 +307,7 @@ function plateTex(THREE, TXT) {
   return m;
 }
 // 圓尾燈的燈罩貼圖（768×256＝三格）：0 外面那顆（紅、一圈一圈的菲涅耳紋、中間亮一點）、1 裡面那顆（外圈紅、中間橘）、2 一片紅＋小稜鏡（後霧燈、第三煞車燈）
-function tailTex(THREE) {
+function tailTex(THREE, trial) {
   const W = 768, H = 256, R = 118, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const cv = mk(), c = cv.getContext('2d'), hc = mk(), h = hc.getContext('2d'), I = c.createImageData(W, H), HI = h.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const cell = Math.floor(x / 256), dx = x + 0.5 - (cell * 256 + 128), dy = y + 0.5 - 128, r = Math.hypot(dx, dy) / R, o = (y * W + x) * 4;
@@ -322,6 +315,12 @@ function tailTex(THREE) {
     if (cell < 2) { const ring = ((r * 13) % 1); ht = ring; // 一圈一圈（約 3 公釐一圈）
       if (cell === 0) { col = r < 0.42 ? [214, 30, 38] : r < 0.47 ? [150, 8, 16] : [188, 14, 24]; if (r > 0.97) col = [120, 6, 12]; }
       else { col = r < 0.50 ? [240, 150, 40] : r < 0.56 ? [120, 30, 10] : [188, 14, 24]; if (r > 0.97) col = [120, 6, 12]; if (r < 0.5) ht = ((r * 18) % 1); }
+      if (trial) {
+        // 深紅外圈、透亮的中央燈芯，內側燈保留琥珀色。
+        const core = cell === 1 && r < .44;
+        const gain = (1 - .55 * Math.min(1, r) ** 4) * (1 + .11 * Math.cos(32 * Math.atan2(dy, dx)));
+        col = (core ? [252,161,86] : r < .38 ? [235,34,32] : [188,4,14]).map(v => v * gain);
+      }
       const k = 0.9 + 0.1 * Math.sin(ring * 2 * PI); col = col.map((v) => Math.min(255, v * k));
     } else { const gx = ((x + 0.5) % 6) / 6 - 0.5, gy = ((y + 0.5) % 6) / 6 - 0.5; ht = 1 - 2 * Math.max(Math.abs(gx), Math.abs(gy)); col = Math.max(Math.abs(gx), Math.abs(gy)) > 0.44 ? [160, 10, 18] : [200, 18, 28]; }
     I.data[o] = col[0]; I.data[o + 1] = col[1]; I.data[o + 2] = col[2]; I.data[o + 3] = 255; HI.data[o] = HI.data[o + 1] = HI.data[o + 2] = ht * 255; HI.data[o + 3] = 255; }
@@ -364,7 +363,17 @@ function materials(THREE, color) {
 }
 // ---- 主體 ----
 function build(THREE, opt = {}) {
-  const t0 = performance.now(), color = opt.color ?? 0x1d4fc9, Mt = materials(THREE, color), plateM = plateTex(THREE, 'BEA-3434'), tailM = tailTex(THREE), g = new THREE.Group(); g.name = 'car2';
+  // 試玩版依模型車的低角度環拍調整，洞口和燈罩共用同一圈座標。
+  const trial = !!opt.trial;
+  const TL = trial ? [[.636,.795,.101,0],[.442,.779,.079,1]]
+    : [[.64,.805,.088,0],[.45,.787,.071,1]]; // z、y、半徑、燈罩花樣
+  const REV = dens(trial ? rrect(.194,.455,.33,.548,.012) : rrect(.175,.487,.33,.54,.008), .01);
+  const CAP_HOLES = [...TL.flatMap(([z, y, r]) => [circ(z, y, r), circ(-z, y, r)]), REV, mirrorLoop(REV)];
+  const MOUTH = dens(trial ? rrect(-.376,.252,.376,.514,.024) : rrect(-.365,.27,.365,.49,.035), .02);
+  const SMALL = dens(trial ? rrect(.492,.445,.647,.524,.013) : rrect(.52,.455,.635,.52,.012), .012);
+  const LOWER = dens(trial ? [[.424,.275],[.727,.275],[.739,.326],[.699,.41],[.424,.41]]
+    : [[.43,.30],[.715,.30],[.73,.37],[.715,.40],[.43,.40]], .015);
+  const t0 = performance.now(), color = opt.color ?? 0x1d4fc9, Mt = materials(THREE, color), plateM = plateTex(THREE, trial ? 'BEAU 34' : 'BEA-3434', trial), tailM = tailTex(THREE, trial), g = new THREE.Group(); g.name = 'car2';
   const paint2 = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04 }); paint2.userData.slot = 'paint'; // 另外加的鈑件（尾翼、後視鏡）：沒有車身的貼圖
   const crease = (geo, a = 0.7) => { const B = window.__BGU; return B && B.toCreasedNormals ? B.toCreasedNormals(geo, a) : geo; };
   const darkDS = Mt.dark.clone(); darkDS.side = THREE.DoubleSide;
@@ -574,6 +583,15 @@ function build(THREE, opt = {}) {
   { const bm = meshMat.clone(); bm.map = meshTex.clone(); bm.map.repeat.set(27, 21); bm.map.needsUpdate = true; bodyMesh.material.push(bm); }
   lampBox(HOLES[3], -0.07, shrinkMid(0.6), null, () => {}, null, 0, undefined, true);
   { const RG = ring(HOLES[3]), xs = (z, y) => { let s = 0, w = 0; for (const v of RG) { const q = 1 / ((v.z - z) ** 2 + (v.y - y) ** 2 + 1e-6); s += v.x * q; w += q; } return s / w; };
+    if (trial) {
+      // 中央紅色小飾片，沿用遊戲自製造型。
+      const red = Mt.trim.clone(); red.color.setHex(0xc31a29);
+      const x = xs(0,.656);
+      for (const [w,h,dx,mat] of [[.062,.047,-.014,Mt.chrome],[.054,.038,-.01,red]]) {
+        const badge = new THREE.BoxGeometry(.005, h, w);
+        badge.rotateX(.18); badge.translate(x + dx,.656,0); addMesh(badge, mat, 'grilleTab');
+      }
+    }
     const nm = new THREE.MeshStandardMaterial({ map: hexFlat(18), transparent: true, alphaTest: 0.5, color: 0x0c0c0d, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }); nm.userData.slot = 'netF';
     const span = (y) => { let lo = 9, hi = -9; for (let k = 0; k < GRILLE.length; k++) { const [z1, y1] = GRILLE[k], [z2, y2] = GRILLE[(k + 1) % GRILLE.length]; if (y1 !== y2 && (y1 - y) * (y2 - y) <= 0) { const z = z1 + ((y - y1) / (y2 - y1)) * (z2 - z1); lo = Math.min(lo, z); hi = Math.max(hi, z); } } return [Math.max(0, lo), hi]; };
     const ys = GRILLE.map((p) => p[1]), ya = Math.min(...ys) + 0.0005, yb = Math.max(...ys) - 0.0005, nz = 40, ny = 12, pp = [], uu = [], ii = [];
@@ -587,7 +605,7 @@ function build(THREE, opt = {}) {
   { const last = G[nx - 1], xf = last[0].x, half = last.map((v) => [v.z, v.y]), outer = half.concat(half.slice(1, -1).reverse().map(([z, y]) => [-z, y]));
     const SL = mirrorLoop(SMALL), LL = mirrorLoop(LOWER);
     noseGeo = flatPlate([outer, MOUTH, SMALL, SL, LOWER, LL], xf, 0.02, Mt.paint, 'noseCap', noseUV).geometry;
-    const icM = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.6, metalness: 0.4 }); icM.userData.slot = 'trim';
+    const icM = new THREE.MeshStandardMaterial({ color: trial ? 0x101216 : 0x2a2c30, roughness: 0.6, metalness: 0.4 }); icM.userData.slot = 'trim';
     const mp = pocket(MOUTH, xf, 1, 0.07, 0.94, darkDS, null, 'mouth'); flatPlate([mp.bk], mp.x1, 0.03, icM, 'intercooler', null, 1);
     flatPlate([MOUTH], xf - 0.02, 0.03, meshMat, 'mouthNet', (z, y) => [-z * 6.25, y * 6.25]);
     for (const L of [SMALL, SL]) { const p = pocket(L, xf, 1, 0.022, 0.85, lgM, frostM, 'small', (z, y) => [z / 0.096, y / 0.096]); const b = new THREE.SphereGeometry(0.007, 12, 8); b.translate(xf - 0.012, p.cy, p.cz); addMesh(b, Mt.bulb, 'smallBulb');
@@ -599,13 +617,14 @@ function build(THREE, opt = {}) {
     const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 8 }); sg.rotateX(PI / 2); sg.translate(0, 0.152, 0); addMesh(crease(sg), Mt.trim, 'splitter'); }
   // 車尾：四顆圓尾燈（燈罩往外鼓 6 公釐、一圈黑框）、倒車燈（左，透明）、後霧燈（右，紅）、第三煞車燈（上緣中間）、車牌
   for (const [z0, yc, r, cell] of TL) for (const zc of [z0, -z0]) {
+    const dome = trial ? .024 : .006;
     const K = 6, S = 48, pp = [], uu = [], ii = [];
-    pp.push(XB + SHF - 0.006, yc, zc); uu.push(...cellUV(cell, 0, 0, r));
-    for (let k = 1; k <= K; k++) { const rho = (r * k) / K; for (let s = 0; s < S; s++) { const a = (s / S) * 2 * PI, dz = rho * Math.cos(a), dy = rho * Math.sin(a); pp.push(XB + SHF - 0.006 * (1 - (rho / r) ** 2), yc + dy, zc + dz); uu.push(...cellUV(cell, dz, dy, r)); } }
+    pp.push(XB + SHF - dome, yc, zc); uu.push(...cellUV(cell, 0, 0, r));
+    for (let k = 1; k <= K; k++) { const rho = (r * k) / K; for (let s = 0; s < S; s++) { const a = (s / S) * 2 * PI, dz = rho * Math.cos(a), dy = rho * Math.sin(a); pp.push(XB + SHF - dome * (1 - (rho / r) ** 2), yc + dy, zc + dz); uu.push(...cellUV(cell, dz, dy, r)); } }
     for (let s = 0; s < S; s++) ii.push(0, 1 + s, 1 + ((s + 1) % S));
     for (let k = 1; k < K; k++) for (let s = 0; s < S; s++) { const a = 1 + (k - 1) * S + s, b = 1 + (k - 1) * S + ((s + 1) % S); ii.push(a, a + S, b, b, a + S, b + S); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(uu, 2)); lg.setIndex(ii); addMesh(faceX(lg, -1), tailM, 'tailLens');
-    const bz = new THREE.TorusGeometry(r + 0.0005, 0.0032, 8, 48); bz.rotateY(PI / 2); bz.translate(XB + SHF - 0.0012, yc, zc); addMesh(bz, Mt.trim, 'tailBezel'); }
+    const bz = new THREE.TorusGeometry(r + 0.0005, trial ? .005 : .0032, 8, 48); bz.rotateY(PI / 2); bz.translate(XB + SHF - 0.0012, yc, zc); addMesh(bz, Mt.trim, 'tailBezel'); }
   { const RL = mirrorLoop(REV);
     pocket(REV, XB, -1, 0.012, 0.9, darkDS, null, 'fog'); flatPlate([REV], XB - 0.002, 0.01, tailM, 'fogLens', (z, y) => cellUV(2, z - 0.2525, y - 0.5135, 0.08), -1);
     const p = pocket(RL, XB, -1, 0.022, 0.85, lgM, revM, 'rev'); const b = new THREE.SphereGeometry(0.008, 12, 8); b.translate(XB + 0.012, p.cy, p.cz); addMesh(b, Mt.bulb, 'revBulb');
@@ -615,6 +634,16 @@ function build(THREE, opt = {}) {
     const sl = new THREE.BoxGeometry(0.004, 0.012, 0.22, 1, 1, 12), su = sl.attributes.uv; for (let k = 0; k < su.count; k++) su.setXY(k, ...cellUV(2, (su.getX(k) - 0.5) * 0.12, (su.getY(k) - 0.5) * 0.04, 0.08)); sl.translate(XB + SHF - 0.011, 0.889, 0); addMesh(sl, tailM, 'stop3Lens'); }
   { const fr = new THREE.BoxGeometry(0.012, 0.165, 0.345, 1, 4, 16); fr.translate(XB - 0.004, 0.4375, 0); addMesh(fr, Mt.dark, 'plateFrame');
     const pl = new THREE.BoxGeometry(0.006, 0.15, 0.33, 1, 8, 16); pl.translate(XB - 0.011, 0.4375, 0); addMesh(pl, plateM, 'plate'); }
+  if (trial) {
+    // 行李廂中央的銀色圓飾片與兩側葉子板的小銘牌，不描繪真實廠徽。
+    const satin = Mt.trim.clone(); satin.color.setHex(0xbac5ce);
+    const center = new THREE.SphereGeometry(1, 24, 12);
+    center.scale(.007, .032, .039); center.translate(XB + SHF - .002, .803, 0);
+    addMesh(center, satin, 'deckMedallion');
+    const tag = new THREE.SphereGeometry(1, 16, 8);
+    tag.scale(.039, .019, .008); tag.translate(.84, .67, sideZ(.84,.67));
+    both(tag, satin, 'fenderTag');
+  }
   // 後視鏡（影片：車窗前下角一塊三角座（車身色）＋圓圓的殼；同 GC8，往後 21 公分）
   for (const s of [1, -1]) {
     const tri = new THREE.Shape(); tri.moveTo(0.585, 0.935); tri.lineTo(0.415, 0.935); tri.quadraticCurveTo(0.44, 0.985, 0.48, 1.015); tri.closePath();
@@ -704,27 +733,40 @@ function build(THREE, opt = {}) {
       else if (x < R0) { const w = ss((R0 - x) / (R0 - R1)), r = RR + RX - x, t = z / r; o[0] = x + w * (RX + RR - r * Math.cos(t) - x); o[2] = z + w * (r * Math.sin(t) - z); }
       else { o[0] = x; o[2] = z; }
       return o; };
+    if (trial) {
+      // 車門中段的水平折線在輪拱前收掉。輪心、側窗與底盤不移動。
+      deformAll((x,y,z,o) => {
+        const side = ss((Math.abs(z) - .76) / .065);
+        const door = ss((x + .995) / .24) * ss((.91 - x) / .17);
+        const line = .50 - .018 * x;
+        const ridge = .006 * Math.exp(-(((y - line) / .036) ** 2));
+        const inset = .010 * Math.exp(-(((y - line + .098) / .083) ** 2));
+        o[0] = x; o[1] = y; o[2] = z + Math.sign(z) * side * door * (ridge - inset);
+      }, () => true);
+    }
     deformAll(bend, (x) => x > F0 || x < R0); }
   // 排氣管（左後，影片：一支大的、橢圓的不鏽鋼尾管）：彎完才加
   { const z = -0.437, y = 0.215, L = 0.20, xe = -2.335, tm = new THREE.MeshStandardMaterial({ color: 0xd0d2d5, roughness: 0.18, metalness: 1, side: THREE.DoubleSide }); tm.userData.slot = 'bright';
-    const tip = new THREE.CylinderGeometry(0.05, 0.05, L, 40, 1, true); tip.rotateZ(PI / 2); tip.scale(1, 0.82, 1); tip.translate(xe + L / 2, y, z); addMesh(tip, tm, 'exhaust');
-    const lip = new THREE.TorusGeometry(0.047, 0.0045, 10, 40); lip.rotateY(PI / 2); lip.scale(1, 0.82, 1); lip.translate(xe, y, z); addMesh(lip, tm, 'exhaustLip');
+    // 尾管外緣、內壁及底片共用橢圓比例，底盤的排氣管維持原位。
+    const sy = trial ? .902 : .82, sz = trial ? 1.6 : 1;
+    const tip = new THREE.CylinderGeometry(0.05, 0.05, L, 40, 1, true); tip.rotateZ(PI / 2); tip.scale(1, sy, sz); tip.translate(xe + L / 2, y, z); addMesh(tip, tm, 'exhaust');
+    const lip = new THREE.TorusGeometry(0.047, 0.0045, 10, 40); lip.rotateY(PI / 2); lip.scale(1, sy, sz); lip.translate(xe, y, z); addMesh(lip, tm, 'exhaustLip');
     const soot = new THREE.MeshStandardMaterial({ color: 0x1e1c1a, roughness: 0.9 }); soot.userData.slot = 'dark';
-    const sl = new THREE.CylinderGeometry(0.0465, 0.0465, 0.15, 32, 1, true); sl.rotateZ(PI / 2); sl.scale(1, 0.82, 1); sl.translate(xe + 0.08, y, z); addMesh(inward(sl), soot, 'exhaustSoot');
-    const inn = new THREE.CircleGeometry(0.047, 32); inn.rotateY(-PI / 2); inn.scale(1, 0.82, 1); inn.translate(xe + 0.155, y, z); addMesh(inn, Mt.dark, 'exhaustIn'); }
+    const sl = new THREE.CylinderGeometry(0.0465, 0.0465, 0.15, 32, 1, true); sl.rotateZ(PI / 2); sl.scale(1, sy, sz); sl.translate(xe + 0.08, y, z); addMesh(inward(sl), soot, 'exhaustSoot');
+    const inn = new THREE.CircleGeometry(0.047, 32); inn.rotateY(-PI / 2); inn.scale(1, sy, sz); inn.translate(xe + 0.155, y, z); addMesh(inn, Mt.dark, 'exhaustIn'); }
   // 尾翼（影片：兩支車身色的立柱，上面圓圓的、比翼片高；中間車身色的主翼＋上面後半一片黑色的副翼）：彎完才加（不彎）
-  { const ZO = 0.665, LT = 0.062, ZL = ZO - LT / 2, yb = (x) => hoodY(x, ZL) - 0.012;
+  { const ZO = trial ? .734 : .665, LT = trial ? .079 : .062, ZL = ZO - LT / 2, yb = (x) => hoodY(x, ZL) - 0.012;
     for (const s of [1, -1]) { const ls = new THREE.Shape(); // 立柱的側面 (x, y)：細細的、往後一點點，上面接到圓頭裡面
       ls.moveTo(-1.93, yb(-1.93)); ls.quadraticCurveTo(-1.945, 1.10, -1.968, 1.20); ls.lineTo(-2.138, 1.20); ls.quadraticCurveTo(-2.112, 1.10, -2.10, yb(-2.10)); ls.closePath();
       const lg = new THREE.ExtrudeGeometry(ls, { depth: LT - 0.014, curveSegments: 14, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 4 }); lg.translate(0, 0, s * ZL - (LT - 0.014) / 2); addMesh(crease(lg), paint2, 'wingLeg');
-      const kn = new THREE.CapsuleGeometry(0.048, 0.17, 10, 28); kn.rotateZ(PI / 2); kn.scale(1, 0.95, 0.85); kn.rotateZ(-0.06); kn.translate(-2.045, 1.212, s * (ZO - 0.041)); addMesh(kn, paint2, 'wingKnob'); } // 立柱上面圓圓的頭（影片：比翼片高）
+      const kn = new THREE.CapsuleGeometry(trial ? .065 : .048, trial ? .194 : .17, 10, 28); kn.rotateZ(PI / 2); kn.scale(1, 0.95, 0.85); kn.rotateZ(-0.06); kn.translate(-2.045, 1.212, s * (ZO - 0.041)); addMesh(kn, paint2, 'wingKnob'); } // 立柱上面圓圓的頭（影片：比翼片高）
     const af = new THREE.Shape(); // 主翼剖面（x 往車頭）：前緣圓、後緣薄；弦長 25 公分
     af.moveTo(0.125, 0.0); af.bezierCurveTo(0.128, 0.016, 0.10, 0.026, 0.05, 0.028); af.bezierCurveTo(-0.03, 0.029, -0.10, 0.024, -0.125, 0.018); af.lineTo(-0.126, 0.008); af.bezierCurveTo(-0.08, 0.0, -0.02, -0.006, 0.05, -0.007); af.bezierCurveTo(0.10, -0.008, 0.122, -0.005, 0.125, 0.0);
     const zi = ZO - LT + 0.006, wg = new THREE.ExtrudeGeometry(af, { depth: 2 * zi, curveSegments: 16, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 });
-    wg.translate(0, 0, -zi); wg.rotateZ(-0.06); wg.translate(-2.045, 1.168, 0); addMesh(crease(wg), paint2, 'wing');
+    wg.translate(0, 0, -zi); if (trial) wg.scale(1.12, 1.45, 1); wg.rotateZ(-0.06); wg.translate(-2.045, 1.168, 0); addMesh(crease(wg), paint2, 'wing');
     const fl = new THREE.Shape(); fl.moveTo(0.08, 0.0); fl.bezierCurveTo(0.08, 0.008, 0.05, 0.012, 0.0, 0.012); fl.lineTo(-0.08, 0.008); fl.lineTo(-0.081, 0.0); fl.bezierCurveTo(-0.02, -0.004, 0.05, -0.004, 0.08, 0.0); // 副翼（黑）
     const zf = ZO - LT + 0.004, fg = new THREE.ExtrudeGeometry(fl, { depth: 2 * zf, curveSegments: 10, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 });
-    fg.translate(0, 0, -zf); fg.rotateZ(-0.30); fg.translate(-2.105, 1.198, 0); const fm = Mt.trim.clone(); fm.color.set(0x0e0f11); fm.roughness = 0.35; addMesh(crease(fg), fm, 'wingFlap'); }
+    fg.translate(0, 0, -zf); if (trial) fg.scale(1.2, 1.45, 1); fg.rotateZ(-0.30); fg.translate(-2.105, trial ? 1.212 : 1.198, 0); const fm = Mt.trim.clone(); fm.color.set(0x0e0f11); fm.roughness = 0.35; addMesh(crease(fg), fm, 'wingFlap'); }
   // ---- 輪子 ----
   if (!opt.bake) for (const [xa, s] of [[XF, 1], [XF, -1], [XR, 1], [XR, -1]]) { const w = wheel(THREE, Mt); w.position.set(xa, RW, TRACK * s); if (s < 0) w.rotation.y = PI; g.add(w); }
   let tris = 0; g.traverse((o) => { if (o.isMesh) { const gg = o.geometry; tris += (gg.index ? gg.index.count : gg.attributes.position.count) / 3; } });
