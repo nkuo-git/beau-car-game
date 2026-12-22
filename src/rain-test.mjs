@@ -45,7 +45,7 @@ const save = (n, u) => fs.writeFileSync(`${prefix}-${n}.jpg`, Buffer.from(u.spli
 const SAVE = { v: 2, cur: 'gtr', scene: 'room', money: 500, owned: ['gc8', 'gtr'], parts: {}, tyres: {}, wins: {}, cars: {}, park: { mid: 'gtr', tower: Array(40).fill(null) } };
 await p.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.clear(); localStorage.setItem('carid.tune', s); }, JSON.stringify(SAVE));
 
-// ---- 0 試做頁：出門 15 秒就下雨----
+// ---- 0 試做頁：出門不強制下雨 ----
 { const fr = fs.readFileSync(path.join(dir, 'art/garage-free.html'), 'utf8'), nm = fs.readFileSync(path.join(dir, 'art/garage.html'), 'utf8');
   check(/const TRIAL_FREE = true;/.test(fr) && !fr.includes('trialRain') && !nm.includes('trialRain') && /const TRIAL_FREE = false;/.test(nm), 'trial page: free mode no longer forces rain on departure'); }
 
@@ -53,7 +53,16 @@ await p.goto(base, { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.getElementById('status').hidden, null, { timeout: 300000 });
 await p.evaluate(() => { window.scrollTo(0, 0); document.getElementById('driveOut').click(); });
 await p.waitForFunction(() => window.__D().on && window.__D().walker && window.__D().walker.mode === 'walk');
-const g1 = await p.evaluate(() => { const W = window.__D().walker; let ok = false; for (let k = 0; k < 600 && !ok; k++) { ok = W.getIn((W.cars.find((c) => c.key === 'gtr') || W.cars[0])); if (!ok) window.__dstep(1); } for (let i = 0; i < 200 && !(window.__D().drv && window.__D().walker.mode === 'off'); i++) window.__dstep(1); return { ok, mode: window.__D().walker.mode }; });
+const g1 = await p.evaluate(() => {
+  const W = window.__D().walker;
+  window.__dstep(30); // 等上車的鎖定時間過去
+  const ok = W.getIn(W.cars.find((c) => c.key === 'gtr') || W.cars[0]);
+  for (let i = 0; i < 600 && W.mode !== 'off'; i++) window.__dstep(1);
+  const d = window.__D().drv;
+  if (!ok || !d || W.mode !== 'off') throw new Error('上車未完成 ' + W.mode);
+  if (!d.engine) { d.setInput({ throttle: 1 }); window.__dstep(3); d.setInput(null); window.__dstep(80); }
+  return { ok, mode: W.mode, engine: !!d.engine };
+});
 console.log('out', el(), JSON.stringify(g1));
 await p.evaluate(() => { window.__hold = true; window.__noDraw = true; });
 await p.evaluate(() => {
