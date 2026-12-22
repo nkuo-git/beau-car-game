@@ -739,13 +739,16 @@ revBtn.addEventListener('click', () => {
   if (engineAudio.muted) setSound(true); // 按了就是想聽
   engineAudio.resume();
   const key = cur, idle = 0.13, T0 = 0.7, T1 = T0 + 1.3, END = 4.8;
+  const av12 = key === 'aventador';
   rev = { v: engineAudio.voice(key, { parts: partsOf(key) }), S, t0: performance.now(), rpm: idle, last: performance.now() };
   revBtn.setAttribute('aria-pressed', 'true');
   const tick = (now) => {
     if (!rev) return;
     const t = (now - rev.t0) / 1000, dt = Math.min(0.05, (now - rev.last) / 1000); rev.last = now;
-    const thr = t >= T0 && t < T1 ? 1 : 0;
-    if (thr) { rev.rpm += (1.04 - rev.rpm) * Math.min(1, dt * 3.2); if (rev.rpm > 1) rev.rpm = 0.985 + Math.random() * 0.02; }
+    // AV12 試聽先輕點油門，等轉速回落再深踩。開車時完全跟著玩家踩的油門。
+    let thr = t >= T0 && t < T1 ? 1 : 0;
+    if (av12) thr = t >= T0 && t < 1.04 ? 0.58 : t >= 1.68 && t < 2.56 ? 1 : 0;
+    if (thr) { rev.rpm += (idle + 0.91 * thr - rev.rpm) * Math.min(1, dt * 3.2); if (rev.rpm > 1) rev.rpm = 0.985 + Math.random() * 0.02; }
     else rev.rpm += (idle - rev.rpm) * Math.min(1, dt * (rev.rpm > 0.5 ? 1.5 : 2.2));
     rev.v.set({ rpm: rev.rpm, throttle: thr }); rev.S.cabin?.userData.setGauges(rev.rpm, 0); // 坐在車裡看得到轉速表跳
     rev.th = (rev.th || 0) + (thr - (rev.th || 0)) * Math.min(1, dt * 6); // 踩油門車身往一邊側一點（引擎扭力），轉速越高抖越快

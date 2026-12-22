@@ -56,19 +56,30 @@ for (const car of ['gc8', 'aventador']) {
 // ---- 第 97 批（Nick「lamborghini AV12 低轉速時聲浪要低沉越高轉越高亢越大聲」）：全油門每個轉速的音量、頻譜重心 ----
 function fft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
   for (let len = 2; len <= n; len <<= 1) { const ang = (-2 * Math.PI) / len; for (let i = 0; i < n; i += len) for (let k = 0; k < len / 2; k++) { const c = Math.cos(ang * k), s = Math.sin(ang * k), ur = re[i + k], ui = im[i + k], j = i + k + len / 2, vr = re[j] * c - im[j] * s, vi = re[j] * s + im[j] * c; re[i + k] = ur + vr; im[i + k] = ui + vi; re[j] = ur - vr; im[j] = ui - vi; } } }
-function tone(car, rpm) {
+function tone(car, rpm, throttle = 1) {
   const v = S.SND_core(S.SND_profile(car, []), sr, 7), N = 4096, buf = new Float32Array(1024), P = new Float64Array(N / 2); let e = 0, n = 0;
-  for (let i = 0; i < 30; i++) { v.set(rpm, 1, 30); v.render(buf, 1024); }
-  for (let k = 0; k < 8; k++) { const x = new Float32Array(N); for (let o = 0; o < N; o += 1024) { v.set(rpm, 1, 30); v.render(buf, 1024); x.set(buf, o); }
+  for (let i = 0; i < 30; i++) { v.set(rpm, throttle, 30); v.render(buf, 1024); }
+  for (let k = 0; k < 8; k++) { const x = new Float32Array(N); for (let o = 0; o < N; o += 1024) { v.set(rpm, throttle, 30); v.render(buf, 1024); x.set(buf, o); }
     for (const y of x) { e += y * y; n++; }
     const re = Float64Array.from(x, (y, i) => y * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N))), im = new Float64Array(N); fft(re, im); for (let i = 0; i < N / 2; i++) P[i] += re[i] * re[i] + im[i] * im[i]; }
   let tot = 0, cen = 0; for (let i = 1; i < N / 2; i++) { tot += P[i]; cen += P[i] * ((i * sr) / N); }
-  return { rpm, db: +(10 * Math.log10(e / n)).toFixed(1), hz: Math.round(cen / tot) };
+  let peak = 1;
+  for (let i = 2; i < P.length; i++) if (P[i] > P[peak]) peak = i;
+  const half = Math.round(peak / 2);
+  const halfDb = 10 * Math.log10((P[half - 1] + P[half] + P[half + 1]) / tot);
+  return { rpm, halfDb: +halfDb.toFixed(1), peakHz: Math.round(peak * sr / N), db: +(10 * Math.log10(e / n)).toFixed(1), hz: Math.round(cen / tot) };
 }
 const av = [0.2, 0.3, 0.45, 0.6, 0.75, 0.9, 0.98].map((r) => tone('aventador', r));
 console.log('   aventador', JSON.stringify(av));
 const ups = av.slice(1).map((q, i) => q.db - av[i].db);
 check(ups.every((d) => d > -0.6) && av[6].db - av[0].db > 5.5, `AV12 full throttle gets louder with the revs (${av.map((q) => q.db).join(' → ')} dB)`);
 check(av[0].hz < 500 && av[1].hz < 500 && av[6].hz > 1800 && av[4].hz > av[2].hz + 800, `AV12 low revs are deep (${av[0].hz} / ${av[1].hz} Hz), high revs bright (${av.slice(3).map((q) => q.hz).join(' / ')} Hz)`);
+// 車庫和開車傳入 0.13 怠速。四行程 V12 每轉點火 6 次，8200 轉的主音應在 820 Hz 附近。
+const idle = tone('aventador', 0.13, 0), high = tone('aventador', 8200 / 8500);
+check(Math.abs(idle.peakHz - 90) < 8 && Math.abs(high.peakHz - 820) < 10 && high.halfDb > -12,
+  `AV12 主音從怠速 ${idle.peakHz} Hz 升到 8200 轉 ${high.peakHz} Hz，單排氣缸的半頻佔比 ${high.halfDb} dB`);
+const [pull, lift, coast] = run('aventador', [[1, 0.75, 1], [0.6, 0.75, 0], [0.8, 0.75, 0]]);
+check(pull.db > lift.db && pull.db - coast.db > 5 && pull.db - coast.db < 12 && coast.info.over > 0.5,
+  `AV12 轉速不變時收油，排氣聲漸弱 ${pull.db} → ${lift.db} → ${coast.db} dB`);
 console.log(fails.length ? `\n${fails.length} FAILED:\n- ${fails.join('\n- ')}` : '\nALL OK');
 process.exit(fails.length ? 1 : 0);

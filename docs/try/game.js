@@ -5245,7 +5245,10 @@ function SND_core(P, sr, seed) {
     rF = 0.32 + (P.rise - 0.32) * shp; sF = 0.1 + (P.decay - 0.1) * shp;
     gI = 1 + (P.idleGain - 1) * idl;
     if (TN) { const u = cl((rn - TN.r[0]) / (TN.r[1] - TN.r[0]), 0, 1), w = u * u * (3 - 2 * u);
-      tnC = op(TN.f[0] * Math.pow(TN.f[1] / TN.f[0], w)); tnB = TN.bass[0] + (TN.bass[1] - TN.bass[0]) * w; tnK = TN.treb[0] + (TN.treb[1] - TN.treb[0]) * w; tnG = Math.pow(10, tnLev(rn) / 20); }
+      tnC = op(TN.f[0] * Math.pow(TN.f[1] / TN.f[0], w)); tnB = TN.bass[0] + (TN.bass[1] - TN.bass[0]) * w; tnK = TN.treb[0] + (TN.treb[1] - TN.treb[0]) * w;
+      tnK *= 0.42 + 0.58 * thr; // 排氣閥跟著平滑過的油門開，收油後高音先退
+      tnG = Math.pow(10, tnLev(rn) / 20);
+    }
     vr = P.vari * (1 + 1.2 * idl); jit = P.jit * (1 + idl);
     raspA = P.rasp * (0.2 + 0.8 * ldA) * (fuelCut ? 0.6 : 1);
     flowA = P.flow * (0.12 + 0.88 * ldA) * (0.15 + 0.85 * Math.min(rn, 1)) * (fuelCut ? 0.75 : 1);
@@ -5500,7 +5503,11 @@ function SND_core(P, sr, seed) {
   }
   return {
     set(r, th, s, l, g) {
-      if (r === r && r != null) tR = cl(r, 0, 1.2);
+      if (r === r && r != null) {
+        tR = cl(r, 0, 1.2);
+        // 傳進來的怠速固定 0.13。AV12 在這裡換成約 900 轉，到 0.2 就跟轉速表一致。
+        if (TN && tR > P.idle && tR < 0.2) tR = P.idle + (0.2 - P.idle) * Math.max(0, tR - 0.13) / 0.07;
+      }
       if (th === th && th != null) tT = cl(th, 0, 1);
       if (s === s && s != null) tS = s < 0 ? -1 : Math.min(s, 150);
       if (l === l && l != null) tL = cl(l || 1, 0.2, 1.2);
@@ -5630,20 +5637,25 @@ Object.assign(SND_CARS, {
     pops: { ...SND_CARS.yaris.pops, lift: 0, shift: 0 }, motor: { ...SND_CARS.p918.motor, lvl: 0.06, lvlR: 0 } },
   chiron: { ...SND_CARS.jesko, name: '8.0 W16 四渦輪', red: 6700, fire: Array.from({ length: 16 }, (_, i) => i * 45), bank: Array.from({ length: 16 }, (_, i) => i % 2), width: 70,
     turbo: { ...SND_CARS.jesko.turbo, n: 4, whoosh: 1.0, whistle: 0.25 }, pops: { ...SND_CARS.jesko.pops, lift: 0.2, shift: 0.3, lvl: 0.7 } },
-  // 第 92 批（Nick 2026-11-15「把 aventador 聲浪改成影片這樣」：影片是 V12 裝了直通、拿掉觸媒的排氣在馬力機上催）：
-  //   60 度 V12 平均點火、兩排稍微不一樣大（低低的「轟」）、排氣管幾乎沒有消音（共鳴少、高音多、沙沙的破音大）、更大聲；
-  //   放油門、換檔「啪啪砰」大很多（直通排氣）；單離合器換檔頓一下（cut 長、不是雙離合的「啵」）
-  aventador: { ...SND_CARS.sp3, name: '6.5 V12 自然進氣', red: 8500, idle: 0.105, gain: 1.0, idleGain: 1.3,
-    fire: SND_V12, bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], cylAmp: [1, 0.96, 1.03, 0.97, 1.01, 0.95, 1, 0.97, 1.04, 0.96, 1.01, 0.98],
-    width: 84, rise: 0.05, decay: 0.8, vari: 0.06, jit: 0.7, wob: 0.01,
-    grp: [{ ms: 1.9, fb: -0.48, lp: 6500, gain: 1 }, { ms: 2.05, fb: -0.48, lp: 6300, gain: 0.95 }],
-    pipe: [{ ms: 6.2, fb: -0.18, lp: 7000 }, { ms: 3.6, fb: -0.14, lp: 8000 }],
-    lp: 10000, eq: [[240, 1.0, 3], [1650, 1.3, 5], [3300, 1.5, 5]], hp: 85, drive: 2.1, rasp: 0.7, raspHz: 3000,
-    intake: { lvl: 0.4, f: 560, q: 1.3, f2: 2200, mix2: 0.6, tone: 0.45, hiss: 0.15 },
-    pops: { lift: 1.0, shift: 1.0, lvl: 1.4, rate: 16, dur: 1.2, als: 0, crack: 0.6, burp: 0.9 },
-    over: 0.7, burble: 11, dct: false, cut: 0.16,
-    // 第 97 批（Nick「低轉速時聲浪要低沉越高轉越高亢越大聲」）：見 SND_core 的 P.tone
-    tone: { r: [0.15, 0.95], f: [550, 2800], bass: [1.5, 1.0], treb: [0.35, 1.7], lev: [[0.13, -3.4], [0.15, -4.1], [0.18, -2.1], [0.2, -2.1], [0.23, -3.3], [0.26, -4.6], [0.28, -5.3], [0.31, -4.9], [0.33, -3.7], [0.36, -1.6], [0.38, -0.6], [0.41, -0.5], [0.43, -1.5], [0.46, -1.5], [0.48, -1.4], [0.51, -0.3], [0.53, 0.1], [0.56, 1.1], [0.58, 1], [0.61, 1.9], [0.63, 2.1], [0.66, 1.2], [0.68, 0.9], [0.71, -0.1], [0.73, -0.3], [0.76, 1.3], [0.78, 0.6], [0.81, 0.1], [0.83, -0.1], [0.86, -0.9], [0.88, -0.6], [0.91, -0.1], [0.93, 0.2], [0.96, 0.9], [0.98, 0.8]] } },
+  // AV12 兩排各六缸，每 60 度點火。怠速約 900 轉，主音 90 Hz，兩排的音量差讓半頻和倍頻都聽得到。
+  // 高轉加強單排六缸的聲音，約 8100 轉時同時有 405 和 810 Hz，收油時短促回火。
+  aventador: { ...SND_CARS.sp3, name: '6.5 V12 自然進氣', red: 8500, idle: 0.106, gain: 1, idleGain: 1.6,
+    fire: SND_V12, bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], cylAmp: [1.22, 1, 0.78, 0.98, 1.24, 1.02, 0.77, 1, 1.23, 0.99, 0.79, 1.01],
+    width: 78, rise: 0.055, decay: 0.82, vari: 0.05, jit: 0.55, wob: 0.014,
+    grp: [{ ms: 1.84, fb: -0.31, lp: 6100, gain: 1 }, { ms: 2.03, fb: -0.32, lp: 5800, gain: 0.57, gainHi: 0.28 }],
+    pipe: [{ ms: 5.55, fb: -0.24, lp: 5000 }, { ms: 2.7, fb: -0.21, lp: 5650 }],
+    lp: 7600, eq: [[402, 3, 7], [1260, 6, 7], [3050, 1.3, 9.5]], hp: 62, drive: 1.87, rasp: 0.48, raspHz: 3000, flow: 0.32,
+    intake: { lvl: 0.46, f: 790, q: 1.6, f2: 2150, mix2: 0.52, tone: 0.85, hiss: 0.09 },
+    pops: { lift: 0.62, shift: 0.55, lvl: 0.82, rate: 11, dur: 0.54, als: 0, crack: 0.4, burp: 0.6 },
+    over: 0.78, burble: 4, dct: false, cut: 0.15,
+    // 依全油門每 2.5% 轉速量出的音量補償，避免掃過排氣管共鳴時忽大忽小。
+    tone: { r: [0.3, 0.79], f: [390, 1550], bass: [1.45, 1], treb: [0.37, 2.64], lev: [
+      [0.125, -0.4], [0.15, -1.1], [0.175, -1.7], [0.2, 0], [0.225, 0.4], [0.25, 0.8], [0.275, 0.5],
+      [0.3, -0.3], [0.325, -0.2], [0.35, 0.8], [0.375, 1.8], [0.4, 2.3], [0.425, 2.4], [0.45, 1.4],
+      [0.475, 0], [0.5, -1], [0.525, -1.6], [0.55, -0.9], [0.575, -0.6], [0.6, -0.4], [0.625, -0.6],
+      [0.65, -0.6], [0.675, -0.6], [0.7, -1.2], [0.725, -1.3], [0.75, -2], [0.775, -2.5], [0.8, -2.5],
+      [0.825, -1.7], [0.85, 1], [0.875, 0], [0.9, 0.8], [0.925, -0.5], [0.95, -0.5], [0.975, -0.1],
+      [1, -0.5]] } },
   senna: { ...SND_CARS.jesko, name: '4.0 V8 平面曲軸雙渦輪', red: 8250 },
   laferrari: { ...SND_CARS.sp3, name: '6.3 V12＋電動馬達', red: 9250, motor: SND_CARS.p918.motor },
   huayra: { ...SND_CARS.sp3, name: '6.0 V12 雙渦輪', red: 6000, fire: SND_V12, lp: 5000, turbo: { ...SND_CARS.jesko.turbo, whoosh: 0.9, bov: 'atmo', bovLvl: 1.1 } },
@@ -6069,7 +6081,7 @@ function createEngineAudio(opt = {}) {
       if (S.gone) return h;
       const ctx = ensureCtx(); if (!ctx) return h;
       wake(); clearTimeout(S.idleT);
-      const hi = o.key === 'aventador', sf = hi ? 1.3 : 1, wk = hi ? 1.45 : 1; // 第 98 批（Nick「去查AV12發動的聲音」）：AV12 的起動馬達尖、急（嘰聲高、大聲），V12 壓縮很密
+      const hi = o.key === 'aventador', sf = hi ? 1.26 : 1, wk = hi ? 0.82 : 1; // AV12 的起動齒輪約 900～1350 Hz，V12 壓縮很密
       let ncyl = 4; try { const P = SND_profile(o.key || 'supra', []); ncyl = Array.isArray(P.fire) && P.fire.length ? P.fire.length : 4; } catch { /* 照 4 缸 */ }
       const dur = Math.max(0.3, Math.min(2, num(o.dur, 0.85))), t0 = ctx.currentTime + 0.01, tm = t0 + 0.09, keep = [];
       const out = ctx.createGain(); out.gain.value = 0.4 * Math.max(0, num(o.gain, 1)); out.connect(S.inp); keep.push(out); // 0.4：轉的時候比怠速大約 10 dB（量過：1.0 的時候大 18 dB，太吵）
@@ -6082,14 +6094,14 @@ function createEngineAudio(opt = {}) {
       const mot = ctx.createGain(), mod = ctx.createGain(); mot.gain.setValueAtTime(0, tm); mot.gain.linearRampToValueAtTime(1, tm + 0.08); mod.gain.value = 0.6; mod.connect(mot); mot.connect(out); keep.push(mot, mod);
       const saw = ctx.createOscillator(), lp = ctx.createBiquadFilter(), sg = ctx.createGain(); saw.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 1000; lp.Q.value = 0.8; sg.gain.value = 0.26;
       saw.connect(lp); lp.connect(sg); sg.connect(mod); keep.push(saw, lp, sg);
-      const wh = ctx.createOscillator(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(); wh.type = 'square'; wf.type = 'bandpass'; wf.frequency.value = 1500 * wk; wf.Q.value = 3; wg.gain.value = hi ? 0.08 : 0.035; // 齒輪的嘰聲
+      const wh = ctx.createOscillator(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(); wh.type = 'square'; wf.type = 'bandpass'; wf.frequency.value = 1500 * wk; wf.Q.value = 3; wg.gain.value = hi ? 0.055 : 0.035; // 齒輪的嘰聲
       wh.connect(wf); wf.connect(wg); wg.connect(mod); keep.push(wh, wf, wg);
       const ns = ctx.createBufferSource(), nb = ctx.createBiquadFilter(), ng = ctx.createGain(); ns.buffer = noiseBuf(ctx); ns.loop = true; nb.type = 'bandpass'; nb.frequency.value = 700; nb.Q.value = 0.8; ng.gain.value = 0.05;
       ns.connect(nb); nb.connect(ng); ng.connect(mod); keep.push(ns, nb, ng);
       const thump = ctx.createOscillator(), tg = ctx.createGain(); thump.type = 'sine'; thump.frequency.value = 52; tg.gain.value = 0; thump.connect(tg); tg.connect(out); keep.push(thump, tg); // 每次壓縮低低的「嗯」
       saw.frequency.setValueAtTime(70 * sf, tm); wh.frequency.setValueAtTime(1100 * wk, tm); saw.frequency.linearRampToValueAtTime(118 * sf, tm + 0.1); wh.frequency.linearRampToValueAtTime(1650 * wk, tm + 0.1);
-      // 曲軸約 200→250 rpm：一秒壓縮 rpm/60 × 缸數/2 次（3.5～16）
-      const fc = (k) => Math.max(3.5, Math.min(16, ((200 + 60 * k) / 60) * (ncyl / 2)));
+      // 曲軸約 200→250 rpm：一秒壓縮 rpm/60 × 缸數/2 次（AV12 約 20～26，其他最多 16）
+      const fc = (k) => Math.max(3.5, Math.min(hi ? 26 : 16, ((200 + 60 * k) / 60) * (ncyl / 2)));
       const end = t0 + dur;
       for (let t = tm + 0.12, k = 0; t < end - 0.02; k++) {
         const T = 1 / fc((t - tm) / dur), tp = t + T * 0.3;
@@ -49409,13 +49421,16 @@ revBtn.addEventListener('click', () => {
   if (engineAudio.muted) setSound(true); // 按了就是想聽
   engineAudio.resume();
   const key = cur, idle = 0.13, T0 = 0.7, T1 = T0 + 1.3, END = 4.8;
+  const av12 = key === 'aventador';
   rev = { v: engineAudio.voice(key, { parts: partsOf(key) }), S, t0: performance.now(), rpm: idle, last: performance.now() };
   revBtn.setAttribute('aria-pressed', 'true');
   const tick = (now) => {
     if (!rev) return;
     const t = (now - rev.t0) / 1000, dt = Math.min(0.05, (now - rev.last) / 1000); rev.last = now;
-    const thr = t >= T0 && t < T1 ? 1 : 0;
-    if (thr) { rev.rpm += (1.04 - rev.rpm) * Math.min(1, dt * 3.2); if (rev.rpm > 1) rev.rpm = 0.985 + Math.random() * 0.02; }
+    // AV12 試聽先輕點油門，等轉速回落再深踩。開車時完全跟著玩家踩的油門。
+    let thr = t >= T0 && t < T1 ? 1 : 0;
+    if (av12) thr = t >= T0 && t < 1.04 ? 0.58 : t >= 1.68 && t < 2.56 ? 1 : 0;
+    if (thr) { rev.rpm += (idle + 0.91 * thr - rev.rpm) * Math.min(1, dt * 3.2); if (rev.rpm > 1) rev.rpm = 0.985 + Math.random() * 0.02; }
     else rev.rpm += (idle - rev.rpm) * Math.min(1, dt * (rev.rpm > 0.5 ? 1.5 : 2.2));
     rev.v.set({ rpm: rev.rpm, throttle: thr }); rev.S.cabin?.userData.setGauges(rev.rpm, 0); // 坐在車裡看得到轉速表跳
     rev.th = (rev.th || 0) + (thr - (rev.th || 0)) * Math.min(1, dt * 6); // 踩油門車身往一邊側一點（引擎扭力），轉速越高抖越快
@@ -57071,7 +57086,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 62; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 63; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
