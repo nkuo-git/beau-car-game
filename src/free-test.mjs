@@ -1,4 +1,4 @@
-// 試做頁錢用不完且所有車都能選。一般頁保留存檔裡的金額和車輛。
+// 試做頁錢用不完、所有車都能選、按目的地直接移動。一般頁保留存檔和導航。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,9 @@ const srv = http.createServer((req, res) => {
     const a = 'const RACE = { on: false, frame: raceFrame };';
     let html = fs.readFileSync(path.join(dir, 'art', page), 'utf8').replaceAll('https://cdn.jsdelivr.net/npm/three@0.186.1/', '/three/');
     if (html.split(a).length !== 2) throw new Error('hook anchor');
-    html = html.replace(a, `${a} window.__G = () => GAME; window.__wallet = () => document.getElementById('cash').textContent; window.__PERF = PERF;`);
+    html = html.replace(a, `${a} window.__G = () => GAME; window.__wallet = () => document.getElementById('cash').textContent; window.__PERF = PERF;
+      window.__trip = () => ({ walker, drv, cur, BIGMAP, tripDest, places: VIL?.places });
+      window.__step = (n) => { for (let i = 0; i < n && DRIVE.on; i++) driveStep(1 / 60); };`);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">${html}</body></html>`); return;
   }
   const f = u.startsWith('/three/') ? path.join(three, u.slice(7)) : path.join(dir, 'art', u);
@@ -44,6 +46,51 @@ for (const [pg, free] of [['garage-free.html', true], ['garage.html', false]]) {
   const expected = free ? cars.total : 1;
   check(cars.total > 1 && cars.all === free && cars.count === expected && cars.afterReset === expected && !errs.length,
     `${pg}: ${cars.count}/${cars.total} cars available with an existing save, ${cars.afterReset} after reset`);
+  await p.waitForFunction(() => document.getElementById('status').hidden, null, { timeout: 300000 });
+  await p.evaluate(() => document.getElementById('driveOut').click());
+  await p.waitForFunction(() => window.__trip().walker?.mode === 'walk', null, { timeout: 300000 });
+  const travel = await p.evaluate(() => {
+    const trip = window.__trip, step = window.__step;
+    const { walker: w, places, cur } = trip();
+    const near = (a, b, margin = 1) => Math.hypot(a.x - b.x, a.z - b.z) < margin;
+    const menu = (k) => document.querySelector('#dests [data-d="' + k + '"]').click();
+    function map(k) {
+      document.querySelector(w.mode === 'walk' ? '.wk-map' : '.dv-map').click();
+      const m = trip().BIGMAP;
+      if (!m?.isOpen || !m.pick(k)) return false;
+      m.el.querySelector('.bm-go').click();
+      return !m.isOpen;
+    }
+    step(30);
+    const start = w.telemetry();
+    const home = near(start, places.garage.spawn, 10);
+    const walkMap = map('neihu');
+    step(2);
+    const walked = near(w.telemetry(), places.neihu.spawn, 3);
+    const route = trip().tripDest;
+    menu('garage'); step(30);
+    const back = near(w.telemetry(), start, 2);
+    if (!w.getIn(w.cars.find(c => c.key === cur))) throw new Error('無法上車');
+    for (let i = 0; i < 600 && w.mode !== 'off'; i++) step(1);
+    step(5);
+    const d = trip().drv, carStart = d.telemetry();
+    menu('highway');
+    const fast = near(d.telemetry(), places.highway.spawn);
+    const highwayRoute = trip().tripDest;
+    step(3);
+    const driveMap = map('mountain');
+    step(3);
+    const end = d.telemetry();
+    return { home, walkMap, walked, route, back, fast, highwayRoute, driveMap,
+      mountain: near(end, places.mountain.spawn, 3), stayed: near(end, carStart), dest: trip().tripDest,
+      stopped: Math.abs(end.v) < 0.1, same: cur === trip().cur && trip().drv === d && w.mode === 'off' };
+  });
+  console.log(pg, travel, errs);
+  check(travel.home && travel.walkMap && travel.back && travel.walked === free && travel.route === (free ? null : 'neihu') && !errs.length,
+    pg + ' 走路選大地圖的內湖，再從選單回車庫');
+  check(travel.fast === free && travel.highwayRoute === (free ? null : 'highway') && travel.driveMap && travel.mountain === free &&
+    travel.stayed !== free && travel.dest === (free ? null : 'mountain') && travel.stopped && travel.same && !errs.length,
+    pg + ' 開車選快速道路和山頂，試玩直接移動，正常頁只導航');
   await ctx.close();
 }
 await b.close(); srv.close();
