@@ -32,10 +32,28 @@ js = js.slice(0, js.indexOf(TAIL));
 const HEAD = /^\/\/ 大便龍的萬能軟體 — 改車.*\n\/\/ 這個檔是產生出來的.*\n/;
 if (!HEAD.test(js)) throw new Error('tune.js 開頭的說明不一樣了（build-app.mjs 改過了？）');
 js = js.replace(HEAD, '// 大便龍的改車遊戲（3D 車庫＋開車出門的小村莊、賽車場、越野車場、內湖）\n// 這個檔是產生出來的，不要直接改：原始碼在 beau-car-game 的 src/（node src/build-site.mjs <版號>）\n');
-js += '\n' + read('site/site.js').replace('__V__', V).replace('__TRY__', String(TRY));
-js += '\n' + read('site/cloud.js'); // 第 12 批：登入＋雲端存檔
-js += '\n' + read('site/online.js'); // 連線第 1 步：鬼影車排行榜（用 cloud.js 的 window.beauCloud）
-js += '\n' + read('site/world.js'); // 大家的世界（一起開車、找人比賽、封鎖）、參觀車庫（用 online.js 的 window.beauNetUI）
+const site = read('site/site.js').replace('__V__', V).replace('__TRY__', String(TRY));
+if (TRY) {
+  const freeFlag = 'const TRIAL_FREE = false;';
+  const accountFeatures = '  // ---- 有新版本的那一條';
+  if (js.split(freeFlag).length !== 2 || site.split(accountFeatures).length !== 2) {
+    throw new Error('試玩頁找不到金錢或網站功能的打包位置');
+  }
+  // 試玩和正式網站同網域。遊戲模組的所有存檔和設定都放在獨立的鍵。
+  const trialStorage = `const localStorage = {
+  getItem: (key) => window.localStorage.getItem('beau.try.' + key),
+  setItem: (key, value) => window.localStorage.setItem('beau.try.' + key, value),
+};
+`;
+  js = trialStorage + js.replace(freeFlag, 'const TRIAL_FREE = true;');
+  // 試玩只顯示版號。帳號、連線、搬進度和更新功能留在正式網站。
+  js += '\n' + site.slice(0, site.indexOf(accountFeatures)) + '}\n';
+} else {
+  js += '\n' + site;
+  js += '\n' + read('site/cloud.js'); // 登入＋雲端存檔
+  js += '\n' + read('site/online.js'); // 鬼影車排行榜
+  js += '\n' + read('site/world.js'); // 大家的世界和參觀車庫
+}
 
 // 3. game.css
 let css = fs.readFileSync(path.join(tmp, 'tune.css'), 'utf8');
