@@ -65,7 +65,9 @@ function tone(car, rpm, throttle = 1) {
   let tot = 0, cen = 0; for (let i = 1; i < N / 2; i++) { tot += P[i]; cen += P[i] * ((i * sr) / N); }
   let peak = 1;
   for (let i = 2; i < P.length; i++) if (P[i] > P[peak]) peak = i;
-  return { rpm, peakHz: Math.round(peak * sr / N), db: +(10 * Math.log10(e / n)).toFixed(1), hz: Math.round(cen / tot) };
+  const half = Math.round(peak / 2);
+  const halfDb = 10 * Math.log10((P[half - 1] + P[half] + P[half + 1]) / tot);
+  return { rpm, halfDb: +halfDb.toFixed(1), peakHz: Math.round(peak * sr / N), db: +(10 * Math.log10(e / n)).toFixed(1), hz: Math.round(cen / tot) };
 }
 const av = [0.2, 0.3, 0.45, 0.6, 0.75, 0.9, 0.98].map((r) => tone('aventador', r));
 console.log('   aventador', JSON.stringify(av));
@@ -74,8 +76,8 @@ check(ups.every((d) => d > -0.6) && av[6].db - av[0].db > 5.5, `AV12 full thrott
 check(av[0].hz < 500 && av[1].hz < 500 && av[6].hz > 1800 && av[4].hz > av[2].hz + 800, `AV12 low revs are deep (${av[0].hz} / ${av[1].hz} Hz), high revs bright (${av.slice(3).map((q) => q.hz).join(' / ')} Hz)`);
 // 車庫和開車傳入 0.13 怠速。四行程 V12 每轉點火 6 次，8200 轉的主音應在 820 Hz 附近。
 const idle = tone('aventador', 0.13, 0), high = tone('aventador', 8200 / 8500);
-check(Math.abs(idle.peakHz - 90) < 8 && Math.abs(high.peakHz - 820) < 10,
-  `AV12 主音從怠速 ${idle.peakHz} Hz 升到 8200 轉 ${high.peakHz} Hz`);
+check(Math.abs(idle.peakHz - 90) < 8 && Math.abs(high.peakHz - 820) < 10 && high.halfDb > -12,
+  `AV12 主音從怠速 ${idle.peakHz} Hz 升到 8200 轉 ${high.peakHz} Hz，單排氣缸的半頻佔比 ${high.halfDb} dB`);
 const [pull, lift, coast] = run('aventador', [[1, 0.75, 1], [0.6, 0.75, 0], [0.8, 0.75, 0]]);
 check(pull.db > lift.db && pull.db - coast.db > 5 && pull.db - coast.db < 12 && coast.info.over > 0.5,
   `AV12 轉速不變時收油，排氣聲漸弱 ${pull.db} → ${lift.db} → ${coast.db} dB`);
