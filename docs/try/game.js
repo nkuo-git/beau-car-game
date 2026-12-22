@@ -50813,7 +50813,29 @@ function setDest(d) {
   destBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === d)));
   destOpen(false);
 }
-destBtns.forEach((b) => b.addEventListener('click', () => { if (DRIVE.on) setDest(b.dataset.d); }));
+// 試玩只在玩家按「去哪裡」或大地圖「去這裡」時移動。出門、改完車等自動設定的路線不搬人。
+function chooseDestination(key, mapName) {
+  if (!DRIVE.on) return;
+  const walking = mapWalking(), player = walking ? walker : drv;
+  const place = VIL.places[key];
+  if (!TRIAL_FREE || !place?.spawn) {
+    setDest(key);
+    if (mapName) player?.toast(`去${mapName}：跟著左上角的箭頭`, 2200);
+    return;
+  }
+  if (mapMode() !== MAP_BIG || EL.ride || DYNO.on || boarding || ciMenuEl) return;
+  // 人回到大廳、車停在門外，避開停著車的電梯。店家用停車區，spawn 是離店的出口。
+  let pose = place.park || place.spawn;
+  if (key === 'garage') pose = walking ? garWorld(SPAWN) : { x: place.apron.x, z: place.apron.z, heading: place.door.heading + Math.PI };
+  if (walking && MRTS.lvl) mrtDown();
+  if (TRAMP.on) rampReset();
+  if (GAR.floor) { GAR.setFloor(0); liftChanged(); }
+  hillStop(); HILL.prev = -1;
+  setDest(null);
+  player.teleport(pose);
+  if (!walking) tripPose[cur] = { ...pose, f: 0 };
+}
+destBtns.forEach((b) => b.addEventListener('click', () => chooseDestination(b.dataset.d)));
 // 修 11：手機橫拿全螢幕開車的時候「去哪裡」收成一顆（garage.css .dtog）：按了打開，選了、開走了就收起來
 // Nick 2026-10-10「按鈕不用總是全部顯示 可以效法目的地選單那樣 點了再列出來 再點一次就收起來」：去哪裡、⋯（聲音、全螢幕、換視角）
 //   平常收起來（garage.css）；停著打開的，開走了（超過 4 m/s）就收；開著的時候打開的，8 秒後收（FOLD：−1 開走就收、> 0 還有幾秒）
@@ -53333,8 +53355,8 @@ function bigMake() {
     me: () => { if (mapWalking()) { const t = walker.telemetry(); return { x: t.x, z: t.z, h: t.heading }; } const t = drv?.telemetry(); return t ? { x: t.x, z: t.z, h: t.heading } : null; },
     route: () => (mapWalking() ? walker.route : drv?.route),
     dots: () => [police?.markers, MAPT.race ? MAPT.marks : null, NET.on ? NET_GST.dots : null, NET.on ? NET.marks : null], // 朋友的家（第 21 批）、一起開車的朋友（名字寫在點旁邊）
-    dest: () => tripDest,
-    onGo: (k, name) => { setDest(k); (mapWalking() ? walker : drv)?.toast(`去${name}：跟著左上角的箭頭`, 2200); },
+    dest: () => TRIAL_FREE ? null : tripDest, // 試玩也能移到已經在導航的地方
+    onGo: chooseDestination,
     onOpen: () => { document.body.classList.add('bigmap'); if (mapWalking()) walker.setInput({ x: 0, y: 0 }); else drv?.setInput({ throttle: 0, brake: 0.5, steer: 0 }); }, // 車子自己慢慢停
     onClose: () => { document.body.classList.remove('bigmap'); walker?.setInput(null); if (!ciRace && !orRace) drv?.setInput(null); },
   });
@@ -57049,7 +57071,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 61; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 62; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
