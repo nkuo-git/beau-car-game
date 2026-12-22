@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 const dir = import.meta.dirname;
 const [repo, V] = process.argv.slice(2);
+const trial = process.argv.includes('--try');
 if (!repo || !/^\d+$/.test(V || '')) throw new Error('用法：node build-app.mjs <repo 資料夾> <內容版號>');
 // 車：[key, 車身 glb, 車庫試做頁用的檔名（會換成 tune/<key>.glb）, 內嵌的 js]
 const CARS = [
@@ -49,7 +50,8 @@ fs.mkdirSync(path.join(repo, 'tune'), { recursive: true });
 // 網址後面接車身檔的雜湊（不是內容版號）：車身沒改就不用重新下載（每台 1–2 MB，手機流量）
 const sizes = {}, hashes = {}, lodSizes = {};
 for (const [key, glb] of CARS) {
-  const b = fs.readFileSync(path.join(dir, glb)); fs.writeFileSync(path.join(repo, 'tune', key + '.glb'), b);
+  const modelFile = trial && key === 'gc8' ? '../docs/try/tune/gc8.glb' : glb;
+  const b = fs.readFileSync(path.join(dir, modelFile)); fs.writeFileSync(path.join(repo, 'tune', key + '.glb'), b);
   sizes[key] = b.length; hashes[key] = crypto.createHash('sha1').update(b).digest('hex').slice(0, 8);
   if (NOLOD.includes(key)) continue; // 第 4 批：越野車沒有輕量車
   // 輕量車：tune/<key>-lod.glb（一台 200～250 KB），網址一樣接雜湊

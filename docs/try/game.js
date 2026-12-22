@@ -48234,7 +48234,7 @@ view(38);
 
 // 兩台車：各自的模型檔、名字、選項、預設值；改過的選項各自記住，切回來還是一樣
 const PAINT_COMMON = [['#f2f3f5', '白'], ['#141518', '黑'], ['#c3c8ce', '銀'], ['#d0202a', '紅'], ['#f4c21b', '黃'], ['#5b2d9e', '紫'], ['#1e8f4e', '綠']];
-const SIZES = {"supra":1304976,"gtr":2991120,"sp3":1379416,"jesko":1696900,"yaris":1544848,"gc8":2659380,"p918":1745044,"rx7":1428492,"chiron":1783564,"ae86":1340704,"aventador":1777496,"altis":1599208,"senna":1650428,"huayra":1724012,"laferrari":1775872,"civic":1742452,"evo":1619536,"monster":138756,"jp4":1325416,"k2":1070412,"p8":1657880,"z2":422064,"n4":342112,"mtb":1536,"road":1548};
+const SIZES = {"supra":1304976,"gtr":2991120,"sp3":1379416,"jesko":1696900,"yaris":1544848,"gc8":2810316,"p918":1745044,"rx7":1428492,"chiron":1783564,"ae86":1340704,"aventador":1777496,"altis":1599208,"senna":1650428,"huayra":1724012,"laferrari":1775872,"civic":1742452,"evo":1619536,"monster":138756,"jp4":1325416,"k2":1070412,"p8":1657880,"z2":422064,"n4":342112,"mtb":1536,"road":1548};
 const CARS = {
   supra: {
     file: '../tune/supra.glb?h=f69628b4', size: SIZES.supra, spec: SUPRA_SPEC, btn: ['SUPRA', '橘 · 玩命關頭'], name: 'SUPRA 直六', sub: '玩命關頭那台 · 3D 試做版',
@@ -48262,7 +48262,7 @@ const CARS = {
   sp3: { file: '../tune/sp3.glb?h=dc0369f5', size: SIZES.sp3, spec: SP3_SPEC, btn: ['SP3', '經典超跑 · 紅'], ...SP3_GARAGE },
   jesko: { file: '../tune/jesko.glb?h=218ad737', size: SIZES.jesko, spec: JESKO_SPEC, btn: ['JESKO', '火箭超跑 · 白'], ...JESKO_GARAGE },
   yaris: { file: '../tune/yaris.glb?h=97cc1c84', size: SIZES.yaris, spec: YARIS_SPEC, btn: ['YARIS', '小鋼砲 · 白'], ...YARIS_GARAGE },
-  gc8: { file: '../tune/gc8.glb?h=fbea3fa4', size: SIZES.gc8, spec: GC8_SPEC, btn: ['GC8', '雙門拉力 · 藍'], ...GC8_GARAGE },
+  gc8: { file: 'tune/gc8.glb?h=53519d41', size: SIZES.gc8, spec: GC8_SPEC, btn: ['GC8', '雙門拉力 · 藍'], ...GC8_GARAGE },
   p918: { file: '../tune/p918.glb?h=67c1216a', size: SIZES.p918, spec: P918_SPEC, btn: ['918', '油電超跑 · 灰'], ...P918_GARAGE },
   // 2026-10-17 新的 10 台車（照 Wikimedia 照片做的；車名是自己編的，不能用真的牌子）
   rx7: { file: '../tune/rx7.glb?h=535a2751', size: SIZES.rx7, spec: RX7_SPEC, btn: ['R7', '轉子跑車 · 紅'], ...RX7_GARAGE },
@@ -56321,7 +56321,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 53; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 54; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

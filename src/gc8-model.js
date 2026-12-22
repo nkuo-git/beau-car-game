@@ -106,7 +106,17 @@ const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i
 const nearPoly = (P, x, y) => { let best = null, bd = 1e9; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9; let t = ((x - a[0]) * vx + (y - a[1]) * vy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const px = a[0] + vx * t, py = a[1] + vy * t, d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = [px, py]; } } return best; };
 const ARCH_R = 0.35; // 輪胎上面的縫約 4 公分（照片）
 // 要挖掉的洞：回傳 { cut(v) 在洞裡?, snap(v) 把邊上的點推到洞的邊 }
-const HOLES = [
+// 開口和燈殼共用同一份輪廓，試玩車身獨立建立，不改動原版的座標。
+const trialFace = {
+  HEAD: [[.36,.714],[.48,.723],[.68,.73],[.754,.723],[.785,.708],[.799,.68],[.795,.63],[.779,.597],[.738,.591],[.37,.592],[.322,.599],[.312,.61],[.338,.689]],
+  GRILLE: [[0,.721],[.296,.716],[.316,.705],[.307,.68],[.276,.62],[.248,.604],[0,.602]],
+  TAIL: [[.375,.809],[.58,.81],[.706,.805],[.765,.79],[.808,.76],[.826,.72],[.83,.676],[.82,.648],[.786,.63],[.38,.63],[.36,.64],[.36,.774]],
+  MOUTH: [[0,.502],[.29,.499],[.318,.49],[.33,.466],[.346,.317],[.336,.289],[0,.288]],
+  FOG: [[.416,.472],[.535,.471],[.565,.465],[.581,.446],[.59,.412],[.59,.35],[.578,.324],[.55,.306],[.423,.304],[.398,.315],[.384,.341],[.378,.43],[.391,.458]],
+  TURN: [[.611,.495],[.732,.492],[.767,.478],[.77,.434],[.743,.413],[.613,.414]],
+  DUCT: [[.625,.393],[.75,.387],[.735,.366],[.696,.329],[.638,.321],[.625,.332]],
+};
+const openings = ({ HEAD, TAIL, GRILLE, TURN, DUCT }) => [
   { name: 'archF', cut: (v) => v.z > 0.55 && v.idx > 1.4 && v.idx < 7.4 && Math.hypot(v.x - XF, v.y - RW) < ARCH_R, snap: (v) => { const a = Math.atan2(v.y - RW, v.x - XF); v.x = XF + ARCH_R * Math.cos(a); v.y = RW + ARCH_R * Math.sin(a); } },
   { name: 'archR', cut: (v) => v.z > 0.55 && v.idx > 1.4 && v.idx < 7.4 && Math.hypot(v.x - XR, v.y - RW) < ARCH_R, snap: (v) => { const a = Math.atan2(v.y - RW, v.x - XR); v.x = XR + ARCH_R * Math.cos(a); v.y = RW + ARCH_R * Math.sin(a); } },
   { name: 'head', cut: (v) => v.x > 1.98 && inPoly(HEAD, v.z, v.y), snap: (v) => { const p = nearPoly(HEAD, v.z, v.y); v.z = p[0]; v.y = p[1]; } },
@@ -116,6 +126,8 @@ const HOLES = [
   { name: 'turn', cut: (v) => v.x > 2.10 && v.idx < 7.5 && inPoly(TURN, v.z, v.y), snap: (v) => { const p = nearPoly(TURN, v.z, v.y); v.z = p[0]; v.y = p[1]; } },
   { name: 'duct', cut: (v) => v.x > 2.10 && v.idx < 7.5 && inPoly(DUCT, v.z, v.y), snap: (v) => { const p = nearPoly(DUCT, v.z, v.y); v.z = p[0]; v.y = p[1]; } },
 ];
+const stockFace = { HEAD, TAIL, GRILLE, TURN, DUCT, MOUTH, FOG };
+const HOLES = openings(stockFace);
 // 一圈（z, y）每一段切到不超過 h 公尺（彎成圓弧的時候邊才會跟著彎）
 const dens = (P, h) => { const out = []; for (let k = 0; k < P.length; k++) { const a = P[k], b = P[(k + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / h)); for (let s = 0; s < n; s++) out.push([a[0] + ((b[0] - a[0]) * s) / n, a[1] + ((b[1] - a[1]) * s) / n]); } return out; };
 // ---- 貼圖（門縫、亮片）----
@@ -294,6 +306,9 @@ function materials(THREE, color) {
 }
 // ---- 主體 ----
 function build(THREE, opt = {}) {
+  const face = opt.trial ? trialFace : stockFace;
+  const { HEAD, GRILLE, MOUTH, FOG } = face;
+  const HOLES = openings(face);
   const t0 = performance.now(), color = opt.color ?? 0x1c3fb0, Mt = materials(THREE, color), plateM = plateTex(THREE), g = new THREE.Group(); g.name = 'car2';
   const paint2 = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04 }); paint2.userData.slot = 'paint'; // 另外加的鈑件（尾翼、後視鏡、進氣口）：沒有車身的貼圖
   const crease = (geo, a = 0.7) => { const B = window.__BGU; return B && B.toCreasedNormals ? B.toCreasedNormals(geo, a) : geo; }; // 擠出來的東西：圓角那邊平滑、真的角還是尖的
@@ -481,6 +496,13 @@ function build(THREE, opt = {}) {
     const lv = document.createElement('canvas'); lv.width = 512; lv.height = 128; const l2 = lv.getContext('2d'); l2.fillStyle = 'rgba(13,15,17,0.05)'; l2.fillRect(0, 0, 512, 128); l2.fillStyle = 'rgba(120,124,128,0.3)';
     for (let i = 1; i < 13; i++) l2.fillRect(Math.round((i * 512) / 13), 0, 2, 128);
     for (const v of [0.3, 0.55, 0.8]) l2.fillRect(0, Math.round(128 * (1 - v)), 512, 1.5);
+    if (opt.trial) {
+      // 透明燈罩周邊的黑膠和一道薄亮邊，讓燈罩和後面的反光片有層次。
+      l2.strokeStyle = 'rgba(16,20,25,0.65)'; l2.lineWidth = 7;
+      l2.strokeRect(2, 2, 508, 124);
+      l2.strokeStyle = 'rgba(215,232,244,0.65)'; l2.lineWidth = 2;
+      l2.strokeRect(7, 7, 498, 114);
+    }
     // 霧白（角燈、下面那條）：直的圓凹槽（像玻璃的直紋，24 條）
     const fv = document.createElement('canvas'); fv.width = 256; fv.height = 4; const f2 = fv.getContext('2d'), FI = f2.createImageData(256, 4);
     for (let x = 0; x < 256; x++) { const t = ((x + 0.5) * 24) / 256 % 1, tx = (t - 0.5) * 1.3, l = Math.hypot(tx, 1); for (let y = 0; y < 4; y++) { const o = (y * 256 + x) * 4; FI.data[o] = 127.5 + (tx / l) * 127; FI.data[o + 1] = 127.5; FI.data[o + 2] = 127.5 + (1 / l) * 127; FI.data[o + 3] = 255; } }
@@ -518,24 +540,38 @@ function build(THREE, opt = {}) {
   { const S = 128, K = 4, cs = S / K, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; }, ca = mk(), cn = mk(), ga = ca.getContext('2d'), gn = cn.getContext('2d'), IA = ga.createImageData(S, S), IN = gn.createImageData(S, S);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4, dx = ((x + 0.5) % cs) / cs - 0.5, dy = 0.5 - ((y + 0.5) % cs) / cs, edge = Math.max(Math.abs(dx), Math.abs(dy)) > 0.44; // dy 往上
       const tx = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * 0.42 : 0, ty = Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy) * 0.42, l = Math.hypot(tx, ty, 1);
-      const b = edge ? 200 : 255; IA.data[o] = IA.data[o + 1] = IA.data[o + 2] = b; IA.data[o + 3] = 255; IN.data[o] = 127.5 + (tx / l) * 127; IN.data[o + 1] = 127.5 + (ty / l) * 127; IN.data[o + 2] = 127.5 + (1 / l) * 127; IN.data[o + 3] = 255; }
+      const b = opt.trial ? (edge ? 104 : 174) : (edge ? 200 : 255); IA.data[o] = IA.data[o + 1] = IA.data[o + 2] = b; IA.data[o + 3] = 255; IN.data[o] = 127.5 + (tx / l) * 127; IN.data[o + 1] = 127.5 + (ty / l) * 127; IN.data[o + 2] = 127.5 + (1 / l) * 127; IN.data[o + 3] = 255; }
     ga.putImageData(IA, 0, 0); gn.putImageData(IN, 0, 0);
     const T = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.012, 1 / 0.012); t.anisotropy = 8; return t; };
     Mt.lensAmber.map = T(ca, true); Mt.lensAmber.normalMap = T(cn, false); Mt.lensAmber.needsUpdate = true; }
+  if (opt.trial) edgeTube(HOLES[6], Mt.trim, .004, 'turnBezel');
   lampBox(HOLES[6], -0.03, shrink(0.85), Mt.lensAmber, (cx, d, cy) => { const c = chord(ring(HOLES[6]), cy); if (c) bar(c, 0.9, 0.04, 0.004, cy, 0.016, Mt.chrome, 'turnRefl'); }, null, 0.006);
   { const R6 = ring(HOLES[6]), p = R6.reduce((m, v) => (Math.hypot(v.z - 0.643, v.y - 0.478) < Math.hypot(m.z - 0.643, m.y - 0.478) ? v : m)), sc = new THREE.CylinderGeometry(0.0034, 0.0034, 0.003, 16); // 燈罩裡面那頭上角的小螺絲（照片）
     sc.rotateZ(PI / 2); sc.translate(p.x + 0.0025, 0.478, 0.643); both(sc, Mt.chrome, 'turnScrew'); }
-  { const slat = new THREE.MeshStandardMaterial({ color: 0xd98a2e, roughness: 0.45, metalness: 0.05 }); slat.userData.slot = 'trim'; // 導風口：6 片斜斜的橘色塑膠百葉（照片；以前 3 條透明橘色的棒子）
+  { const slat = new THREE.MeshStandardMaterial({ color: opt.trial ? 0x803316 : 0xd98a2e, roughness: 0.45, metalness: 0.05 }); slat.userData.slot = 'trim'; // 導風口：6 片斜斜的橘色塑膠百葉（照片；以前 3 條透明橘色的棒子）
     lampBox(HOLES[7], -0.035, shrink(0.85), null, () => { const R7 = ring(HOLES[7]); for (let k = 0; k < 6; k++) { const yk = 0.3435 + k * 0.0078, c = chord(R7, yk); if (!c) continue;
       const g2 = new THREE.BoxGeometry(c.L * 0.93, 0.0035, 0.016); g2.rotateX(-0.45); g2.rotateY(c.r); g2.translate((c.a.x + c.b.x) / 2 - 0.012, yk, (c.a.z + c.b.z) / 2); both(g2, slat, 'ductSlat'); } }); }
   // 尾燈：一片燈罩，上面紅、下面一條透明（照片）＋橫的紋路；裡面一格一格的反光
   // 尾燈：一片燈罩，上面紅、下面一條透明（照片）；第 55 批：紅色裡面兩塊暗一點的長方形（反光片）、透明那條裡面一個圓角的倒車燈框，整片細細的小稜鏡（以前一條一條橫線）
   const tailMat = (() => { const W = 512, H = 128, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, cv = mk(W, H), c2 = cv.getContext('2d');
-    c2.fillStyle = '#c80c18'; c2.fillRect(0, 0, W, H);
+    const redLens = c2.createLinearGradient(0, 0, 0, 74);
+    redLens.addColorStop(0, '#6e0711');
+    redLens.addColorStop(0.25, '#dc1825');
+    redLens.addColorStop(0.78, '#ad0a16');
+    redLens.addColorStop(1, '#840810');
+    c2.fillStyle = opt.trial ? redLens : '#c80c18'; c2.fillRect(0, 0, W, H);
     c2.fillStyle = '#9a0811'; for (const [y0, y1] of [[12, 32], [40, 60]]) { c2.beginPath(); c2.roundRect(34, y0, 270, y1 - y0, 4); c2.fill(); } // 反光片（裡面那半邊）
     c2.fillStyle = '#5e0a10'; c2.fillRect(0, 70, W, 4); // 紅跟透明中間的線
     const gr = c2.createLinearGradient(0, 74, 0, H); gr.addColorStop(0, '#d9dcde'); gr.addColorStop(1, '#c3c7ca'); c2.fillStyle = gr; c2.fillRect(0, 74, W, H - 74); // 照片：下面一條透明（銀白），沒有橘色
     c2.strokeStyle = '#8e9296'; c2.lineWidth = 3; c2.beginPath(); c2.roundRect(22, 84, 190, 34, 7); c2.stroke(); c2.fillStyle = '#e6e8ea'; c2.beginPath(); c2.roundRect(26, 88, 182, 26, 5); c2.fill(); // 倒車燈的框
+    if (opt.trial) {
+      // 透明帶在外側收進紅殼，留深紅色的圓角和下緣。
+      c2.fillStyle = redLens;
+      c2.beginPath(); c2.moveTo(0, 70); c2.lineTo(W, 70); c2.lineTo(W, H);
+      c2.lineTo(0, H); c2.lineTo(0, 118); c2.lineTo(430, 118);
+      c2.quadraticCurveTo(406, 81, 320, 81); c2.lineTo(0, 81); c2.fill();
+      c2.fillStyle = '#550711'; c2.fillRect(0, 77, 320, 4);
+    }
     c2.fillStyle = 'rgba(0,0,0,0.07)'; for (let x = 0; x < W; x += 6) c2.fillRect(x, 0, 1, H); for (let y = 0; y < H; y += 5) c2.fillRect(0, y, W, 1); // 小稜鏡的細格子
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const nc = mk(W, H), n2 = nc.getContext('2d'), img = n2.createImageData(W, H);
@@ -544,7 +580,7 @@ function build(THREE, opt = {}) {
     n2.putImageData(img, 0, 0); const nt = new THREE.CanvasTexture(nc);
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: t, normalMap: nt, roughness: 0.08, transmission: 0.45, ior: 1.5, thickness: 0.02, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, side: THREE.DoubleSide }); m.userData.slot = 'tail'; return m; })();
   lampBox(HOLES[3], 0.10, shrink(0.6), tailMat, (xf, d) => {
-    for (let k = 0; k < 7; k++) for (let m = 0; m < 2; m++) { const cube = new THREE.BoxGeometry(0.02, 0.05, 0.05); cube.translate(xf + d - 0.005, 0.68 + m * 0.075, 0.46 + k * 0.05); both(cube, Mt.chrome, 'reflCube'); } }, (z, y) => [(z - 0.43) / 0.40, (y - 0.63) / 0.18], 0.008);
+    for (let k = 0; k < 7; k++) for (let m = 0; m < 2; m++) { const cube = new THREE.BoxGeometry(0.02, 0.05, 0.05); cube.translate(xf + d - 0.005, 0.68 + m * 0.075, 0.46 + k * 0.05); both(cube, Mt.chrome, 'reflCube'); } }, (z, y) => [opt.trial ? (z - .36) / .47 : (z - 0.43) / 0.40, (y - 0.63) / 0.18], 0.008);
   // 水箱罩、下面的進氣口：凹進去＋黑網子＋邊框
   const meshTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c2 = cv.getContext('2d'); c2.clearRect(0, 0, 256, 256); c2.strokeStyle = '#000'; c2.lineWidth = 7; for (let y = 0; y < 256; y += 32) for (let x = 0; x < 256; x += 32) { const ox = (y / 32) % 2 ? 16 : 0; c2.beginPath(); for (let k = 0; k < 6; k++) { const a = k * PI / 3 + PI / 6; c2[k ? 'lineTo' : 'moveTo'](x + ox + 16 + 16 * Math.cos(a), y + 16 + 16 * Math.sin(a)); } c2.closePath(); c2.stroke(); } const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
   const hexFlat = (lw) => { const W = 256, H = 148, R = W / 3, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.strokeStyle = '#000'; c.lineWidth = lw; c.lineJoin = 'round'; // 平頂的六角網（一張圖＝兩行），長的那邊在 u；lw：網的粗細（圖的像素）
@@ -555,7 +591,17 @@ function build(THREE, opt = {}) {
   lampBox(HOLES[4], -0.07, shrinkMid(0.6), null, () => {}, null, 0, undefined, true); // 水箱罩：殼
   { // 水箱罩的網子（照片）：扁扁的六角形（平的那邊在上下，一格約 6.7×2.7 公分），在洞後面 2.5 公分；洞的邊一圈黑色粗框
     const RG = ring(HOLES[4]), xs = (z, y) => { let s = 0, w = 0; for (const v of RG) { const q = 1 / ((v.z - z) ** 2 + (v.y - y) ** 2 + 1e-6); s += v.x * q; w += q; } return s / w; };
-    const ht = hexFlat(18);
+    if (opt.trial) {
+      // 粉紅搪瓷飾片和銀邊，不使用廠徽。
+      const enamel = Mt.trim.clone(); enamel.color.setHex(0xb51f4a);
+      const x = xs(0, .662);
+      for (const [dx, ry, rz, mat] of [[-.012,.034,.04,Mt.chrome],[-.007,.029,.035,enamel]]) {
+        const disc = new THREE.SphereGeometry(1, 24, 12);
+        disc.scale(.012, ry, rz); disc.translate(x + dx, .662, 0);
+        addMesh(disc, mat, 'grilleMedallion');
+      }
+    }
+    const ht = hexFlat(opt.trial ? 13 : 18);
     const nm = new THREE.MeshStandardMaterial({ map: ht, transparent: true, alphaTest: 0.5, color: 0x0c0c0d, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }); nm.userData.slot = 'netF';
     const span = (y) => { let lo = 9, hi = -9; for (let k = 0; k < GRILLE.length; k++) { const [z1, y1] = GRILLE[k], [z2, y2] = GRILLE[(k + 1) % GRILLE.length]; if (y1 !== y2 && (y1 - y) * (y2 - y) <= 0) { const z = z1 + ((y - y1) / (y2 - y1)) * (z2 - z1); lo = Math.min(lo, z); hi = Math.max(hi, z); } } return [Math.max(0, lo), hi]; };
     const ys = GRILLE.map((p) => p[1]), ya = Math.min(...ys) + 0.0005, yb = Math.max(...ys) - 0.0005, nz = 40, ny = 12, pp = [], uu = [], ii = [];
@@ -578,9 +624,43 @@ function build(THREE, opt = {}) {
         flat([sh2], xf - 0.008, 0.025, coverMat, 'fogCover');
         const wp = [], wi = [], n = F.length; for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; wp.push(xf, F[k][1], F[k][0], xf - 0.012, sh2[k][1], sh2[k][0]); wi.push(k * 2, k2 * 2, k * 2 + 1, k * 2 + 1, k2 * 2, k2 * 2 + 1); }
         const fw = new THREE.BufferGeometry(); fw.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); fw.setIndex(wi); fw.computeVertexNormals(); addMesh(fw, dmf, 'fogGap'); } }
-    { const pf = new THREE.BoxGeometry(0.012, 0.175, 0.345, 1, 8, 16); pf.translate(xf - 0.026, 0.385, 0); addMesh(pf, Mt.dark, 'plateFrameF'); const pl = new THREE.BoxGeometry(0.006, 0.165, 0.33, 1, 8, 16); pl.translate(xf - 0.016, 0.385, 0); addMesh(pl, plateM, 'plateF'); } // 前面的車牌（第 54 批：有號碼，以前空白）
+    if (opt.trial) {
+      // 霧燈蓋、行李廂上的 BEAU 斜體字。用細長方柱拼筆畫，跟著鈑金一起彎。
+      const strokes = [
+        [[0,0],[0,5],[3,5],[4,4],[4,3],[3,2.5],[0,2.5]],
+        [[3,2.5],[4,2],[4,1],[3,0],[0,0]],
+        [[10,5],[6,5],[6,0],[10,0]], [[6,2.5],[9,2.5]],
+        [[12,0],[13,5],[15,5],[16,0]], [[12.5,2],[15.5,2]],
+        [[18,5],[18,1],[19,0],[21,0],[22,1],[22,5]],
+      ];
+      const silver = Mt.trim.clone(); silver.color.setHex(0xd8dbe0);
+      const letters = (x, y, z, unit, dir) => {
+        for (const line of strokes) for (let i = 1; i < line.length; i++) {
+          const [u,v] = line[i-1], [a,b] = line[i];
+          const dx = a - u + .25 * (b - v), dy = b - v;
+          const bar = new THREE.BoxGeometry(unit * (Math.hypot(dx,dy) + .55), unit * .88, .002);
+          bar.rotateZ(Math.atan2(dy,dx)); bar.rotateY(dir * PI / 2);
+          bar.translate(x, y + unit * (b + v) / 2, z - dir * unit * ((a + u) / 2 - 11 + .25 * (b + v - 5) / 2));
+          addMesh(bar, silver, 'beau');
+        }
+      };
+      for (const side of [-1, 1]) letters(xf - .005, .399, side * .483, .006, 1);
+      // 依行李廂中心線高度找字的貼合位置。
+      const deckX = y => {
+        const i = G.findIndex(row => row[M-1].y >= y);
+        const a = G[i-1][M-1], b = G[i][M-1];
+        return a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
+      };
+      letters(deckX(.689) - .004, .689, 0, .011, -1);
+    }
+    // 試玩保桿下緣會往下拉，先壓低前車牌高度抵銷變形。
+    { const pf = new THREE.BoxGeometry(0.012, opt.trial ? .128 : .175, 0.345, 1, 8, 16); pf.translate(xf - 0.026, 0.385, 0); addMesh(pf, Mt.dark, 'plateFrameF'); const pl = new THREE.BoxGeometry(0.006, opt.trial ? .12 : .165, 0.33, 1, 8, 16); pl.translate(xf - 0.016, 0.385, 0); addMesh(pl, plateM, 'plateF'); } // 前面的車牌（第 54 批：有號碼，以前空白）
     { const lip = new THREE.BoxGeometry(0.06, 0.018, 1.22, 1, 1, 48); lip.translate(xf - 0.01, 0.262, 0); const lu = lip.attributes.uv; for (let k = 0; k < lu.count; k++) lu.setXY(k, 0.5, 0.01); addMesh(lip, Mt.paint, 'lip'); } // 下面一條唇：車身色（照片），uv 對到漆的貼圖沒有縫的地方（切 48 段，跟著彎）
-    flat([hole], xf - 0.02, 0.03, meshMat, 'mouthNet', (z, y) => [-z * 6.25, y * 6.25]);
+    if (opt.trial) {
+      const rail = new THREE.BoxGeometry(.024, .016, .67, 1, 1, 24);
+      rail.translate(xf - .036, .39, 0); addMesh(rail, Mt.paint, 'intakeRail');
+    }
+    flat([hole], xf - (opt.trial ? .064 : .02), 0.03, meshMat, 'mouthNet', (z, y) => [-z * 6.25, y * 6.25]);
     const H = hole, n = H.length, cy = H.reduce((a, p) => a + p[1], 0) / n, wp = [], wi = [], bk = []; // 殼：牆（洞的邊 → 往裡 12 公分、縮小一點）＋底
     for (let k = 0; k < n; k++) { const [z, y] = H[k], bz = z * 0.85, by = cy + (y - cy) * 0.85, k2 = (k + 1) % n; wp.push(xf, y, z, xf - 0.12, by, bz); wi.push(k * 2, k2 * 2, k * 2 + 1, k * 2 + 1, k2 * 2, k2 * 2 + 1); bk.push([bz, by]); }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setIndex(wi); wg.computeVertexNormals(); const dm2 = Mt.dark.clone(); dm2.side = THREE.DoubleSide; addMesh(wg, dm2, 'mouthWall');
@@ -623,7 +703,8 @@ function build(THREE, opt = {}) {
   // 前面整條直邊開一個大嘴巴：裡面黑（盒子）＋5 片直的隔片（車身色）＋後面一片網子；嘴巴一圈車身色的圓唇
   { const xr = 1.23, xf = 1.47, B = 0.33, R0 = 0.012, rr = 0.085, rf = 0.05, a = xr + R0, b = xf - R0, w = B - R0, zE = w - rf;
     const s = new THREE.Shape(); s.moveTo(a + rr, -w); s.lineTo(b - rf, -w); s.absarc(b - rf, -w + rf, rf, -PI / 2, 0, false); s.lineTo(b, w - rf); s.absarc(b - rf, w - rf, rf, 0, PI / 2, false); s.lineTo(a + rr, w); s.absarc(a + rr, w - rr, rr, PI / 2, PI, false); s.lineTo(a, -w + rr); s.absarc(a + rr, -w + rr, rr, PI, 1.5 * PI, false);
-    const Hf = (x, z) => 0.026 + 0.024 * Math.min(1, Math.max(0, (x - xr) / (xf - xr))) + 0.007 * (1 - (z / B) ** 2); // 上面離引擎蓋：後 2.6、前 5.0 公分＋中間鼓 0.7（照片側面：比以前低約 1.3 公分）
+    const frontRise = opt.trial ? 0.043 : 0.024; // 試玩：把進氣口前緣提高，從低角度也看得到開口深度。
+    const Hf = (x, z) => 0.026 + frontRise * Math.min(1, Math.max(0, (x - xr) / (xf - xr))) + 0.007 * (1 - (z / B) ** 2);
     const slF = 1.0, amF = Math.atan2(1, slF); // 前面的嘴巴往前斜（照片：從上面看得到嘴巴裡面黑黑的一條）
     const out = (H, nx) => { const sl = nx >= 0 ? 0.25 * (1 - nx * nx) + slF * nx ** 8 : 0.25 + 1.75 * nx * nx, Rb = 0.012 + 0.018 * Math.max(0, -nx), am = Math.atan2(1, sl), Q = []; // sl：牆往外斜（前 0、旁邊 0.25、後面 2.0：照片後面是慢慢長出來的）；Rb：上面的圓邊
       for (let k = 1; k <= 4; k++) { const al = (k / 4) * am; Q.push([Rb * Math.sin(al), H - Rb * (1 - Math.cos(al))]); }
@@ -694,15 +775,23 @@ function build(THREE, opt = {}) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, L), Mt.trim); arm.position.set(x + nx * 0.016, y + ny * 0.016, zc); arm.rotation.z = a; arm.castShadow = true; g.add(arm);
       const bl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.008, L - 0.04), Mt.rubber); bl.position.set(x + nx * 0.006, y + ny * 0.006, zc - 0.01); bl.rotation.z = a; g.add(bl); } }
   // 尾翼（照片）：一整片：翼片橫過整個行李廂蓋，兩頭往下接寬寬薄薄、往後斜的腳（腳在最外面），腳底一塊座；第三煞車燈在行李廂蓋前面（後擋風玻璃下面）
-  { const ZW = 0.705, LT = 0.045; // 翼片半寬（＝腳的外面）、腳的厚度
+  { const ZW = 0.705, LT = opt.trial ? .067 : .045; // 翼片半寬（＝腳的外面）、腳的厚度
     const af = new THREE.Shape(); // 翼片剖面（x 往車頭、y 往上）：前緣圓、後緣薄
     af.moveTo(0.114, 0.004); af.bezierCurveTo(0.12, 0.022, 0.09, 0.031, 0.04, 0.032); af.bezierCurveTo(-0.03, 0.033, -0.09, 0.029, -0.114, 0.025); af.lineTo(-0.116, 0.013); af.bezierCurveTo(-0.08, 0.004, -0.02, -0.006, 0.05, -0.008); af.bezierCurveTo(0.095, -0.009, 0.112, -0.004, 0.114, 0.004);
     const bg = new THREE.ExtrudeGeometry(af, { depth: 2 * ZW - 0.008, curveSegments: 16, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 3 });
-    bg.translate(0, 0, -ZW + 0.004); bg.scale(1, 1.3, 1); bg.rotateZ(-0.09); bg.translate(-1.965, 1.232, 0); addMesh(crease(bg), paint2, 'wing'); // 後面翹一點
+    bg.translate(0, 0, -ZW + 0.004); bg.scale(1, opt.trial ? 1.65 : 1.3, 1); bg.rotateZ(-0.09); bg.translate(-1.965, 1.232, 0); addMesh(crease(bg), paint2, 'wing'); // 後面翹一點
     const yb = (x) => topY(x, ZW - 0.03) - 0.012; // 腳底貼著行李廂蓋
     const xr0 = -2.05, xf0 = -1.878, xr1 = -1.975, xf1 = -1.735; // 腳：上緣（翼片下面）後、前；下緣（腳底）後、前 → 往後斜、下面比較寬
     for (const s of [1, -1]) { const zl = s * (ZW - LT / 2);
-      const ls = new THREE.Shape(); ls.moveTo(xr1, yb(xr1)); ls.lineTo(xf1, yb(xf1)); ls.quadraticCurveTo(-1.835, 1.10, xf0, 1.236); ls.lineTo(xr0, 1.242); ls.quadraticCurveTo(-2.03, 1.06, xr1, yb(xr1));
+      const ls = new THREE.Shape(); ls.moveTo(xr1, yb(xr1)); ls.lineTo(xf1, yb(xf1));
+      if (opt.trial) {
+        // 支架中段向外鼓起，上方往前收。
+        ls.bezierCurveTo(-1.85, 1.035, -1.924, 1.075, -1.867, 1.24);
+        ls.lineTo(-2.062, 1.25);
+        ls.bezierCurveTo(-2.136, 1.07, -2.09, 1.025, xr1, yb(xr1));
+      } else {
+        ls.quadraticCurveTo(-1.835, 1.10, xf0, 1.236); ls.lineTo(xr0, 1.242); ls.quadraticCurveTo(-2.03, 1.06, xr1, yb(xr1));
+      }
       const lg = new THREE.ExtrudeGeometry(ls, { depth: LT - 0.012, curveSegments: 12, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 3 }); lg.translate(0, 0, zl - (LT - 0.012) / 2); addMesh(crease(lg), paint2, 'wingLeg');
       const fa = -1.995, fb = -1.565, fp = new THREE.Shape(); fp.moveTo(fa, yb(fa) - 0.004); fp.lineTo(fb, yb(fb) - 0.004); fp.lineTo(fb - 0.02, yb(fb) + 0.032); fp.lineTo(fa + 0.025, yb(fa) + 0.036); fp.closePath();
       const fg2 = new THREE.ExtrudeGeometry(fp, { depth: 0.044, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 }); fg2.translate(0, 0, zl - 0.022); addMesh(crease(fg2), paint2, 'wingFoot'); }
@@ -798,6 +887,16 @@ function build(THREE, opt = {}) {
       return o; };
     // 保桿正面鼓起來（照片：側面看保桿是圓的，中間高度往前凸 3.5 公分，上下收回去）：先鼓、再彎
     const bulge = (x, y, z, o) => { const t = (y - 0.40) / 0.17, by = Math.abs(t) < 1 ? (1 - t * t) ** 2 : 0, bz = 1 - ss((Math.abs(z) - 0.35) / 0.40); o[0] = x + 0.035 * by * bz * ss((x - 2.06) / 0.075); o[1] = y; o[2] = z; return o; };
+    if (opt.trial) {
+      // 從前輪拱以外逐漸加深保桿，縮回引擎蓋前緣，燈殼和開口一起移動。
+      deformAll((x, y, z, o) => {
+        const w = ss((x - 1.67) / .405);
+        const corner = ss((Math.abs(z) - .48) / .36);
+        o[0] = x + w * (.034 - .084 * ss((y - .52) / .23) - .043 * corner);
+        o[1] = y - w * (.082 * ss((.57 - y) / .32) + .024 * ss((y - .61) / .17));
+        o[2] = z;
+      }, x => x > 1.67);
+    }
     deformAll(bulge, (x) => x > 2.06); deformAll(bend, (x) => x > F0 || x < R0); }
   // ---- 輪子 ----
   const wheelInfo = [];
