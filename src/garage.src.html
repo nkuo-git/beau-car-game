@@ -608,8 +608,23 @@ async function loadCar(key, look = CARS[key].state) {
   const C = CARS[key];
   if (!glbs[key]) glbs[key] = await fetchCar(C);
   const gltf = await new GLTFLoader().parseAsync(glbs[key].slice(0), '');
-  const car = buildCar({ ...C.spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
+  // 只為玩家的 AV12 加細。每台車有自己的輪框設定，不改對手和車行共用的規格。
+  const av = key === 'aventador' && look === C.state;
+  const spec = av ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
+  const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
+  if (av) {
+    let undo = null;
+    car.setAV12Quality = lv => {
+      const ultra = lv === 2 && lookCaps(renderer).half;
+      if (ultra === !!undo) return;
+      if (ultra) undo = detailAV12(car);
+      else { undo(); undo = null; }
+      spec.wheels.style = ultra ? av12Rim : C.spec.wheels.style;
+      if (look.rimStyle === 'stock') car.setRim('stock', true);
+    };
+    car.setAV12Quality(LOOK ? LOOK.level : lookPref());
+  }
   car.body.position.y = +look.height;
   const cab = buildCabin(key, C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
   if (cab.children.length) {

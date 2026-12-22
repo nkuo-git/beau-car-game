@@ -1,12 +1,19 @@
-// AV12 試玩細節。以公尺為單位，沿著原車的折線配置燈座、網格和導流片。
+// AV12 超高畫質。以公尺為單位，沿著原車的折線配置燈座、網格和導流片。
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
-import { r34Panorama, r34Contact } from './r34-detail.js';
+import { carPanorama, carContact } from './car-detail.js';
 
 export function detailAV12(car) {
-  const {body, paint, glass, mats} = car;
-  const map = r34Panorama();
-  r34Contact(car);
+  const {paint, glass, mats} = car;
+  const body = new THREE.Group();
+  body.name = 'av12-ultra';
+  car.body.add(body);
+  const map = carPanorama();
+  const shadow = carContact(car);
+  const originals = [paint,glass,mats.chrome,mats.alu,mats.rotor].map(m=>[m,m.envMap,m.envMapIntensity]);
+  const glassColor = glass.color.clone();
+  const caliperCoat = mats.caliper.clearcoat;
+  const {clearcoat,clearcoatRoughness,roughness} = mats.carbon;
   for (const m of [paint,glass,mats.chrome,mats.alu,mats.rotor]) m.envMap = map;
   paint.envMapIntensity = 1.45;
   glass.envMapIntensity = 1.25;
@@ -26,7 +33,7 @@ export function detailAV12(car) {
       paint.clearcoatRoughness = .05;
     }
   };
-  car.setFinish();
+  car.setFinish(paint.userData.finish);
 
   const dark=[], alloy=[], mesh=[], led=[], red=[], lens=[];
   const vec = (x,y,z) => new THREE.Vector3(x,y,z);
@@ -223,6 +230,31 @@ export function detailAV12(car) {
     [led,new THREE.MeshBasicMaterial({color:new THREE.Color(3.2,3.8,4.6)})],
     [red,new THREE.MeshBasicMaterial({color:new THREE.Color(1.28,.001,.006)})]
   ]) body.add(new THREE.Mesh(rimMerge(pieces),material));
+
+  // 只釋放這次建立的材質和貼圖，保留玩家選的烤漆、輪框顏色及車況。
+  for (const [m] of originals) m.needsUpdate = true;
+  return () => {
+    for (const [m,env,intensity] of originals) {
+      m.envMap=env;
+      m.envMapIntensity=intensity;
+      m.needsUpdate=true;
+    }
+    glass.color.copy(glassColor);
+    mats.caliper.clearcoat=caliperCoat;
+    Object.assign(mats.carbon,{clearcoat,clearcoatRoughness,roughness});
+    car.setFinish=finish;
+    finish(paint.userData.finish);
+    for (const root of [body,shadow]) {
+      root.removeFromParent();
+      root.traverse(o=>{
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        o.material.map?.dispose();
+        o.material.dispose();
+      });
+    }
+    map.dispose();
+  };
 }
 
 // 五組 Y 字鍛造框。黑色本體可以改色，切削亮面、輪唇與中心鎖獨立保留。
