@@ -427,11 +427,12 @@ const PERF = {
     ['header', '不鏽鋼頭段', '四合一更順', 5, 2], ['cams', '高角度凸輪軸', '高轉更有力', 9, 4], ['quick', '快排', '換檔不用收油門', 4, 3]] },
 };
 const TYRES = [[0, '原廠胎', '原本的輪胎'], [1, '半熱熔胎', '起步抓地 +8%'], [2, '直線加速胎', '起步抓地 +16%']];
+// 試玩頁建置時開啟。新存檔和重新開始都從全部車輛解鎖。
+const TRIAL_FREE = false;
+const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
 //   每台撞壞的樣子（dmg：damage.js 的 dmg.state；沒壞就沒有）、你自己的樣子（look：自訂角色，lookpanel.js；沒改過＝null＝PLAYER_LOOK；重新開始也留著）
-const GAME = { money: 0, owned: new Set(['gc8']), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, look: null, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, home: null, key: null, yuan: 0, trunk: {}, pets: [], petsOut: [], friends: {} }; // friends：第 99 批幽靈排行榜的朋友 {uid: 名字}（自己按 ⭐ 的、一起比過賽的；只有自己看得到） // pets／petsOut：第 95 批寵物（買了哪幾隻）、第 97 批帶出門的（好幾隻） // key：借車的密碼（4 個數字；第 19 批，第一次進入世界自己給一組） // home：車庫街你那間（第 17 批）；best：最快的紀錄（hill＝爬山計時賽，每台車幾秒） // guns：第 3 批（b3-int）槍店買的槍、子彈、靶場紀錄（guns.js 的 gunSave）
-// 試做頁（Nick 2026-10-07「那個試做頁所有都不用錢」）：發布前 make-free.mjs 把 false 換成 true → 錢用不完、什麼都買得起（花了也不會少）；App 一直是 false
-const TRIAL_FREE = false;
+const GAME = { money: 0, owned: startingCars(), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, look: null, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, home: null, key: null, yuan: 0, trunk: {}, pets: [], petsOut: [], friends: {} }; // friends：第 99 批幽靈排行榜的朋友 {uid: 名字}（自己按 ⭐ 的、一起比過賽的；只有自己看得到） // pets／petsOut：第 95 批寵物（買了哪幾隻）、第 97 批帶出門的（好幾隻） // key：借車的密碼（4 個數字；第 19 批，第一次進入世界自己給一組） // home：車庫街你那間（第 17 批）；best：最快的紀錄（hill＝爬山計時賽，每台車幾秒） // guns：第 3 批（b3-int）槍店買的槍、子彈、靶場紀錄（guns.js 的 gunSave）
 if (TRIAL_FREE) Object.defineProperty(GAME, 'money', { get: () => 9999999, set: () => {}, enumerable: true });
 // Nick 2026-10-07「不要撞爛改回來」：撞爛關掉（撞到不會凹、不會破、不會變慢）；舊存檔裡撞壞的一載入就當作好的
 const CRASH_DAMAGE = false;
@@ -947,7 +948,7 @@ restartBtn.addEventListener('click', () => {
     clearTimeout(restartBtn.t); restartBtn.t = setTimeout(() => { restartBtn.classList.remove('armed'); restartBtn.textContent = '重新開始'; }, 3500); return;
   }
   clearTimeout(restartBtn.t); restartBtn.classList.remove('armed'); restartBtn.textContent = '重新開始';
-  Object.assign(GAME, { money: 0, owned: new Set(['gc8']), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, yuan: 0, trunk: {}, pets: [], petsOut: [] }); room?.setTrophies(0); petsPage?.(); // 槍也歸零（第 3 批）
+  Object.assign(GAME, { money: 0, owned: startingCars(), parts: {}, tyres: {}, wins: {}, park: null, dmg: {}, guns: gunSave.fresh(), best: { hill: {}, dyno: {} }, yuan: 0, trunk: {}, pets: [], petsOut: [] }); room?.setTrophies(0); petsPage?.(); // 槍也歸零（第 3 批）
   if (typeof townReset === 'function') townReset(); // 第 3 批（b3-int）：星星清掉、槍收起來（town.src.js）
   for (const c of Object.values(built)) c.dmg?.repair(); // 撞壞的也歸零
   save(true); renderWallet(); refreshCarBtns();
