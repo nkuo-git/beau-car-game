@@ -101,7 +101,7 @@ const exterior = await p.evaluate(() => {
   let west = Infinity, east = -Infinity, high = 0, piers = 0, blocked = 0;
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i), y = pos.getY(i), v = pos.getZ(i);
-    if (Math.abs(v-27.19)<0.01 && y<2.1) {
+    if ((Math.abs(v-27.19)<0.01 || Math.abs(v-21.19)<0.01) && y<2.1) {
       fenceStart=Math.min(fenceStart,u);
       fenceEnd=Math.max(fenceEnd,u);
     }
@@ -124,7 +124,7 @@ const exterior = await p.evaluate(() => {
   return { west, east, high, piers, blocked, fenceStart, fenceEnd, vents };
 });
 check(exterior.vents===3,'港墘站東西兩端都有百葉立面');
-check(exterior.fenceStart<-61 && exterior.fenceEnd>137,'高工校門兩側圍欄延伸各約 100 公尺');
+check(exterior.fenceStart<-95 && exterior.fenceEnd>133,'圍牆從籃球場延伸到停車場，港墘路口依校界退縮');
 check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
   `Gangqian roof follows the mapped platform, exit 1 under a building, pier corners clear of lanes ${JSON.stringify(exterior)}`);
 
@@ -153,7 +153,9 @@ const pos = (u, v, si = 0) => p.evaluate(([u, v, si]) => { const M = window.__D(
 let q = await pos(-75, -9); await p.evaluate((q) => { const D = window.__D(); D.drv.teleport({ x: q.x, z: q.z, heading: q.h }); window.__dstep(40); }, q);
 // 固定街道與室內視角，直接輸出遊戲畫布供比對。
 for (const [name,...args] of [
-  ['gate',38,9,2.3,36,28,4.5], ['station',-58,7,2.3,-15,9,9], ['east',79,-10,2.4,32,-12,10],
+  ['campus',23,164,157,24,77,0], ['field',-74,55,4,-60,95,2],
+  ['westShops',-143,-9,2.4,-110,-24,6], ['eastShops',101,-6,2,94,-24,6],
+  ['garden',13,92,2,33,115,9], ['gate',38,9,2.3,36,28,4.5], ['station',-58,7,2.3,-15,9,9], ['east',79,-10,2.4,32,-12,10],
   ['schoolWest',-51,12,2.6,-31,25,4], ['schoolEast',125,11,2.6,99,26,4],
   ['hall',0,-22,14.3,0,-10,14.3], ['platform',-6,5,14.2,10,6,14.6], ['bridge',19,-6.7,18.4,19,7,18.2],
 ]) {
@@ -177,6 +179,29 @@ const st = () => p.evaluate(() => { const D = window.__D(), t = D.walker.telemet
 const walkTo = async (u, v, si, py, heading) => { await p.evaluate(([u, v, si, py, heading]) => { const D = window.__D(), M = D.M, S = M.stations[si], [x, z] = S.toW(u, v); M.py = py; D.walker.teleport({ x, z, heading: S.rot + heading }); window.__wstep(3); }, [u, v, si, py, heading]); return st(); };
 const walk = async (frames, y = 1, x = 0) => { await p.evaluate(([n, y, x]) => { const D = window.__D(); D.walker.setInput({ x, y }); for (let i = 0; i < n; i++) window.__wstep(1); D.walker.setInput(null); }, [frames, y, x]); return st(); };
 const toasts = () => p.evaluate(() => window.__T.splice(0));
+// 從校門往東繞過前棟，在中庭轉西到草地。轉身沿用角色的實際位置。
+const campusWalk = await p.evaluate(() => {
+  const {walker:W,M}=window.__D(), S=M.stations[0], route=[];
+  let [x,z]=S.toW(38,20);
+  M.py=0;
+  for (const [heading,axis,goal] of [[-Math.PI/2,1,44],[0,0,81],[-Math.PI/2,1,94],[Math.PI,0,-62]]) {
+    W.teleport({x,z,heading:S.rot+heading});
+    window.__wstep(3);
+    W.setInput({x:0,y:1});
+    let uv;
+    for (let i=0;i<240;i++) {
+      window.__wstep(10);
+      ({x,z}=W.telemetry());
+      uv=S.loc(x,z);
+      if(Math.abs(uv[axis]-goal)<0.6) break;
+    }
+    W.setInput(null);
+    route.push(uv.map(Math.round));
+    if(Math.abs(uv[axis]-goal)>1) break;
+  }
+  return route;
+});
+check(campusWalk.length===4 && campusWalk[3][0]<-60,'從內湖高工正門走進中庭再到操場 '+JSON.stringify(campusWalk));
 const [e1, west] = ST[0].ent;
 const exitDistances = await p.evaluate(() => {
   const { M, VIL } = window.__D(), s = M.stations[0];

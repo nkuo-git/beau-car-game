@@ -21,7 +21,7 @@ import * as THREE from 'three';
 // 整個包在一個函式裡（打包是把檔案接在一起：名字不要跟別的檔案撞到）
 export const { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN } = (() => {
 
-const MRT_TEXT = '臺北市立內湖高級工業職業學校往文德西湖港墘南港展覽館下一班約秒站出口捷運文湖線終點請下車叮咚月台列車進了到大廳閘門嗶免費本站是路線圖動物園木柵萬芳社區醫院辛亥麟光六張犁科技大樓安忠孝復興南京中山國松山機場直劍路內湖公東軟體園區熊貓在等你學港墘阿輝改車廠馬力機開張多喝水一天杯排隊禁止跨越危險請勿進入電扶梯靠右站穩下一班車內湖科學園區港墘站文德站下車馬力機開張一天杯 Wenhu Line No Entry';
+const MRT_TEXT = '圖書館教學大樓自行車行單維修小吃便當動物醫院石上清湶飲料店木盆沙拉早餐美而光復饅頭餐飲摩斯漢堡莫宰羊咖啡麵食藥局便利商信義房屋世紀經貿國鼎科技廣場臺北市立內湖高級工業職業學校往文德西湖港墘南港展覽館下一班約秒站出口捷運文湖線終點請下車叮咚月台列車進了到大廳閘門嗶免費本站是路線圖動物園木柵萬芳社區醫院辛亥麟光六張犁科技大樓安忠孝復興南京中山國松山機場直劍路內湖公東軟體園區熊貓在等你學港墘阿輝改車廠馬力機開張多喝水一天杯排隊禁止跨越危險請勿進入電扶梯靠右站穩下一班車內湖科學園區港墘站文德站下車馬力機開張一天杯 Wenhu Line No Entry';
 const rotOf = (ux, uz) => Math.atan2(-uz, ux);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2, wrapA = (a) => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI; };
@@ -189,7 +189,8 @@ function mrtKeepOut(N) {
       [GQ_SPAN.west - 1, GQ_SPAN.east + 1, -GQ_EDGE, GQ_EDGE],
       [-1, 65, -53, -20], [-7, 27, 11, 23],
       // 公車亭到路緣都要留空，否則內湖路自動產生的圍牆會擋住候車區。
-      [-64, 140, 19, 30], [10, 58, 16, 32], [19, 57, 32, 58], [-55, -10, 16, 27], [10, 29, 30, 47]);
+      [-97,159,19,157,'nhvs'], [-203,-116,21,55],
+      [-204,-163,-39,-20],[-147,-81,-39,-20],[-66,-1,-39,-20],[79,129,-39,-20], [10, 58, 16, 32], [19, 57, 32, 58], [-55, -10, 16, 27], [10, 29, 30, 47]);
     else R.push([-(PL + 2.5), PL + 2.5, -(PV1 + 1.8), PV1 + 1.8]);
     for (const e of entDefs(st.nm).map(entOf)) { const ua = Math.min(e.u0, e.u1 + 1.8 * e.dir), ub = Math.max(e.u0, e.u1 + 1.8 * e.dir); R.push([ua - 1.2, ub + 1.2, Math.min(e.v0, e.v1) - 1.2, Math.max(e.v0, e.v1) + 1.2]); R.push([e.bu0 - 1, e.bu1 + 1, Math.min(e.s * CV, e.v0), Math.max(e.s * CV, e.v0)]);
       // 站牌前的樹冠不要擋住出入口。
@@ -198,7 +199,7 @@ function mrtKeepOut(N) {
         R.push([Math.min(e.u1, front), Math.max(e.u1, front), Math.min(e.v0, e.v1) - 3, Math.max(e.v0, e.v1) + 3]);
       }
     }
-    for (const [u0, u1, v0, v1] of R) out.push({ ...S, u0, u1, v0, v1, nm: st.nm }); }
+    for (const [u0, u1, v0, v1, site] of R) out.push({ ...S, u0, u1, v0, v1, site, nm: st.nm }); }
   return out;
 }
 function mrtHits(K, P) { // 這個多邊形（房子）碰到哪一個長方形：頂點在裡面、長方形的角在多邊形裡面、或邊相交
@@ -378,12 +379,12 @@ function nhvsGate(M, LI, solid) {
   solid(42.5, 47.5, 25.5, 30.5, 7.7);
   M.bx(20, 31, 0, 2.18, 26.6, 28, rose);
   M.bx(20, 31, 2.18, 2.26, 26.55, 28.05, ALU);
-  solid(20, 42.5, 26.6, 28, 2.2);
-  for (let i = 0; i < 48; i++) {
+  solid(20, 35, 26.6, 28, 2.2);
+  for (let i = 0; i < 15; i++) {
     const u = 31.5 + i * 0.23;
     M.bx(u, u + 0.045, 0.14, 1.83, 27, 27.07, STEEL);
   }
-  for (const y of [0.14, 0.37, 1.68, 1.83]) M.bx(31.5, 42.6, y, y + 0.07, 26.96, 27.11, DARK);
+  for (const y of [0.14, 0.37, 1.68, 1.83]) M.bx(31.5, 35, y, y + 0.07, 26.96, 27.11, DARK);
   M.hq(20, 55, 18.2, 36, 0.044, [0.54, 0.51, 0.5]);
   // 校門前黃網線，在矩形邊界截斷。
   for (const dir of [-1, 1]) for (let t = -6; t <= 8; t += 2) {
@@ -399,22 +400,21 @@ function nhvsGate(M, LI, solid) {
     M.bx(u + 0.1, u + 4.9, 0.48, 0.94, 24.8, 26.3, [0.21, 0.39, 0.14]);
     solid(u, u + 5, 24.7, 26.4, 0.94);
   }
-  // 校門中心 u=38，兩側各延伸 100m。高工側在捷運出口背後，留出側門和車道。
+  // 站口和候車亭後方留出行人空間，停車場在 u=72 留車道。
   const trees = [];
-  for (const [start,end] of [[-62,20],[54,138]]) {
+  for (const [start,end,z] of [[-96,-54,21],[-54,20,27],[54,67,27],[77,134,21]]) {
     for (let a=start; a<end; a+=4) {
-      const b=Math.min(end,a+4), z=27;
+      const b=Math.min(end,a+4);
       if (!solid(a,b,z,z+0.54,2.08)) continue;
-      M.bx(a,b,0,0.63,z,z+0.5,rose);
-      M.bx(a,b,0.63,0.72,z-0.04,z+0.54,CONC);
-      M.bx(a,a+0.35,0.7,2.14,z,z+0.5,rose);
+      M.bx(a,b,0,0.63,z,z+0.5,rose,['nv','pv']);
+      M.bx(a,b,0.63,0.72,z-0.04,z+0.54,CONC,['nv','pv','py']);
+      M.bx(a,a+0.35,0.7,2.14,z,z+0.5,rose,['nu','pu','nv','pv']);
       M.bx(a-0.04,a+0.39,2.14,2.23,z-0.04,z+0.54,WHITE);
-      for (const y of [0.86,1.93]) M.bx(a,b,y,y+0.07,z+0.15,z+0.24,navy);
+      for (const y of [0.86,1.93]) M.bx(a,b,y,y+0.07,z+0.15,z+0.24,navy,['nv','pv','py']);
       for (let x=a+0.48;x<b;x+=0.19) {
         M.vqV(z+0.19,x,x+0.046,0.72,2.05,navy,false);
-        M.vqV(z+0.2,x,x+0.046,0.72,2.05,navy,true);
       }
-      M.hq(a,b,27.55,30,0.09,[0.25,0.41,0.15]);
+      M.hq(a,b,z+0.55,z+2.5,0.09,[0.25,0.41,0.15]);
       M.bx(a,b,0,1.15+0.2*Math.cos(a),z+0.56,z+1.45,[0.14,0.32,0.13]);
       if ((a-start)%8===0 && (a>50 || a<-55 || a>2)) trees.push([a+1,24.8,6.6+Math.sin(a)]);
       if ((a-start)%16===0 && (a>50 || a<-32 || a>2)) {
@@ -427,17 +427,22 @@ function nhvsGate(M, LI, solid) {
       }
     }
   }
+  for(const x of [-54,67,77,134]) {
+    const end=x===134?25:27;
+    M.bx(x,x+0.36,0,2,21,end,rose);
+    solid(x,x+0.36,21,end,2);
+  }
   // 側門車道分隔桿與兩側樹冠。
   for (let v = 26; v <= 31; v++) {
     M.prism(50.2, v, 0.1, 0, 0.86, YEL);
     M.prism(50.2, v, 0.11, 0.62, 0.74, WHITE);
   }
-  for (const [u, v, h] of [...trees,[-53,24,8],[-48,24,9],[-43,24,8],[-38,24,9],[-33,24,8],[55, 27, 6], [52, 39, 7], [57, 42, 5], [23, 35, 7], [27, 43, 5]]) {
+  for (const [u, v, h] of [...trees,[-53,24,8],[-48,24,9],[-43,24,8],[-38,24,9],[-33,24,8],[55, 27, 6], [52, 39, 7], [57, 42, 5], [33, 37, 7], [30, 43, 5]]) {
     if (!solid(u-0.27,u+0.27,v-0.27,v+0.27,h)) continue;
     M.prism(u, v, 0.27, 0, h, BROWN);
     // 不規則的兩圈枝葉，靠站牌的樹向路緣探出，底部留出行人淨空。
     const overhang = u < -30;
-    for (let k=0; k<(overhang?6:4); k++) {
+    for (let k=0; k<(overhang?5:3); k++) {
       const x=u+1.65*Math.cos(k*2), z=v+1.4*Math.sin(k*2)-(overhang?0.97*k:0);
       const y=h+Math.sin(u+k)*0.7+k*0.31, r=overhang?3.1:2.55;
       const pt=(i,top)=>{
@@ -461,37 +466,253 @@ function nhvsGate(M, LI, solid) {
     for(let i=0;i<20;i++) M.tri([x,y,z],pt(i+1),pt(i),c);
   }
   for(let u=20;u<31;u++) M.vqV(26.59,u,u+0.02,0,2.18,DARK,false);
-  // 校門斜格、側門柵欄與活動中心。
-  for(let u=32;u<41;u+=1.5) for(const d of [-1,1]) {
+  // 伸縮門收向校名牆，另一側保留車道柵欄。
+  for(let u=32;u<35;u+=1.5) for(const d of [-1,1]) {
     M.slopeV(26.92,u,u+0.75,1+d*0.58,1,0.06,ALU,false);
     M.slopeV(26.92,u+0.75,u+1.5,1,1+d*0.58,0.06,ALU,false);
   }
   M.bx(48,48.45,0,1.23,26,26.48,YEL);
   for(let i=0;i<12;i++) M.bx(48+i*0.4,48.4+i*0.4,1,1.16,26,26.1,i%2?WHITE:RED);
   solid(48,52.8,26,26.48,1.23);
-  M.bx(10,28,0,21,32,45,[0.89,0.84,0.72]); solid(10,28,32,45,21);
-  for(let y=1;y<20;y+=4) {
-    M.bx(10,28,y+2.9,y+3.13,31.25,32,WHITE);
-    for(let u=10.7;u<26;u+=3) {
-      M.vqV(31.96,u,u+2.6,y,y+2.75,GLSD,false);
-      for(let j=1;j<=3;j++) M.vqV(31.93,u+j*0.63,u+j*0.63+0.055,y,y+2.75,ALU,false);
-      M.vqV(31.92,u,u+2.6,y+2,y+2.09,WHITE,false);
-    }
-    for(let v=33;v<44;v+=3) M.vqU(28.02,v,v+2.65,y,y+2.7,GLSD,false);
+}
+
+// 內湖路一段與高工共用一張手繪圖集。座標取自 neihu3.osm，以站軸為基準。
+// 立面、樓層、鋪面為估計；原圖的球場和校界在加寬車道、站口處略往內縮。
+function neihuFrontage(M, solid, addMesh, sg) {
+  const cv=mkCanvas(2048,1024), g=cv.getContext('2d'), decals=mesher(), uv=[];
+  const paper=[1,1,1], sand=[0.84,0.76,0.65], brick=[0.54,0.22,0.14], glass=[0.12,0.24,0.29];
+  const fill=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x,y,w,h); };
+  function paint(points,[x,y,w,h]) {
+    decals.quad(...points,paper);
+    const l=(x+1)/cv.width, r=(x+w-1)/cv.width, t=1-(y+1)/cv.height, b=1-(y+h-1)/cv.height;
+    uv.push(l,b,r,b,r,t,l,t);
   }
-  // 從鐵門看進去的教室走廊和中間的門廳。
-  M.bx(19, 57, 0, 16.5, 49, 57, CONC);
-  solid(19, 57, 49, 57, 16.5);
-  for (let y = 0; y < 16; y += 4) {
-    M.bx(19, 57, y + 3.5, y + 3.85, 47.5, 49, WHITE);
-    for (let x = 20; x < 57; x += 3) {
-      M.vqV(48.94, x, x + 2.4, y + 1, y + 3.4, navy, false);
-      M.vqV(48.91, x, x + 2.4, y + 2.8, y + 2.9, ALU, false);
-      M.vqV(48.9, x + 1.15, x + 1.25, y + 1, y + 3.4, ALU, false);
+  function floor(a,b,c,d,y,tile) {
+    paint([[a,y,d],[b,y,d],[b,y,c],[a,y,c]],tile);
+  }
+  function front(a,b,z,lo,hi,tile) {
+    paint([[a,lo,z],[b,lo,z],[b,hi,z],[a,hi,z]],tile);
+  }
+  // 西側跑道，中央草地與分道線。
+  fill(0,0,512,1024,'#66884d');
+  function oval(r,color) {
+    g.beginPath(); g.arc(256,256,r,Math.PI,2*Math.PI); g.arc(256,768,r,0,Math.PI); g.closePath();
+    g.fillStyle=color; g.fill(); g.lineWidth=2; g.strokeStyle='#fff3db'; g.stroke();
+  }
+  for(let i=0;i<=5;i++) oval(248-i*12,i===5?'#639151':'#b4513f');
+  for(let i=0;i<5;i++) fill(445+i*12,748-i*10,12,3,'white');
+  g.lineWidth=3; g.strokeRect(103,205,306,614); g.strokeRect(103,205,306,307);
+  g.beginPath(); g.arc(256,512,65,0,TAU); g.stroke();
+  for (const z of [205,722]) g.strokeRect(166,z,180,97);
+  floor(-86,-39,52,145,0.075,[0,0,512,1024]);
+  // 三座籃球場共用球線，球架各自有實體。
+  fill(512,0,256,512,'#387976'); g.lineWidth=2.5; g.strokeRect(521,10,238,492);
+  g.strokeRect(521,10,238,246); g.beginPath(); g.arc(640,256,30,0,TAU); g.stroke();
+  for(const d of [-1,1]) {
+    g.save(); g.translate(640,256-246*d); g.scale(1,d);
+    fill(-42,1,84,100,'#ab6246'); g.strokeRect(-42,0,84,101);
+    g.beginPath(); g.arc(0,101,32,0,TAU); g.stroke();
+    g.beginPath(); g.arc(0,24,111,0,Math.PI); g.stroke(); g.restore();
+  }
+  for (const x of [-84,-68,-52]) {
+    floor(x-7.4,x+7.4,28.8,50.8,0.08,[512,0,256,512]);
+    for(const d of [-1,1]) {
+      const z=39.8+11.4*d, back=z-1.7*d;
+      solid(x-0.15,x+0.15,z-0.15,z+0.15,3.5);
+      M.bx(x-0.13,x+0.13,0,3.43,z-0.13,z+0.13,TEAL);
+      M.bx(x-0.09,x+0.09,3.27,3.43,back-0.9+0.85*d,back+0.9+0.85*d,STEEL);
+      M.bx(x-0.95,x+0.95,2.92,4.07,back-0.05,back+0.05,WHITE);
+      M.bx(x-0.27,x+0.27,3,3.08,back-0.31*d-0.26,back-0.31*d+0.26,ORA);
     }
   }
-  M.bx(30, 43, 5.6, 6.8, 44, 49, STEEL);
-  for (const u of [31, 42]) M.prism(u, 45, 0.35, 0, 5.6, ALU);
+  // 窗框、磁磚、外廊和欄杆。每一層橫向重複，背面與側面也有窗。
+  const walls=['#dac6a6','#ede9dc','#d2c7b9','#aec2b5','#aeb8c4','#b68269','#ecdcca','#c7d4d3'];
+  for(let i=0;i<walls.length;i++) {
+    const y=i*128;
+    fill(768,y,512,128,walls[i]);
+    for(let j=0;j<128;j+=8) fill(768,y+j,512,1,'#00000012');
+    const office=i===4, school=i<2;
+    for(let j=0;j<4;j++) {
+      const x=768+j*128;
+      fill(x+6,y+12,116,86,'#535457');
+      fill(x+9,y+16,110,78,office?'#487284':school?'#344e57':'#56646b');
+      fill(x+9,y+16,110,12,'#243741');
+      fill(x+9,y+34,110,2,'#afb6b2');
+      for(let k=1;k<4;k++) fill(x+7+k*28,y+14,2,82,'#a0a8a5');
+      if(school) {
+        fill(x,y+61,128,4,'#ebe9de');
+        for(let k=1;k<10;k++) fill(x+k*12,y+65,2,24,'#b7b6b1');
+        fill(x,y+89,128,35,'#f0e4cc'); fill(x,y+108,128,11,i?'#407373':'#a55138');
+      } else if(!office && j%2===0) {
+        fill(x+65,y+76,50,32,'#d8d6ca'); fill(x+70,y+81,23,22,'#646d71');
+        for(let k=0;k<6;k++) fill(x+71,y+82+k*4,22,1,'#bcc6c6');
+      }
+      fill(x,y,5,128,'#00000032');
+    }
+    fill(768,y+121,512,7,'#544f4b');
+  }
+  function building(a,b,c,d,n,style,base=0) {
+    const step=style<2?3.85:3.3, top=base+step*n;
+    if(!base) solid(a,b,c,d,top);
+    M.bx(a,b,base,top,c,d,style===4?glass:sand,null,{py:CONC});
+    M.bx(a-0.24,b+0.24,top,top+0.38,c-0.22,d+0.22,ALU);
+    const tile=[768,128*style,512,128];
+    for(let k=0;k<n;k++) {
+      const y=base+k*step;
+      const nx=Math.max(1,Math.round((b-a)/17)), nz=Math.max(1,Math.round((d-c)/17));
+      for(let j=0;j<nx;j++) {
+        const l=a+j*(b-a)/nx,r=a+(j+1)*(b-a)/nx;
+        front(l,r,d+0.045,y,y+step,tile);
+        front(r,l,c-0.045,y,y+step,tile);
+      }
+      for(let j=0;j<nz;j++) {
+        const lo=c+j*(d-c)/nz, hi=c+(j+1)*(d-c)/nz;
+        for(const x of [a-0.045,b+0.045]) paint([[x,y,lo],[x,y,hi],[x,y+step,hi],[x,y+step,lo]],tile);
+      }
+      if(style<2) M.bx(a,b,y+step-0.22,y+step,c-0.64,d+0.64,WHITE,['nv','pv','ny','py']);
+    }
+    if(b-a>17 && d-c>9) {
+      M.bx(a+2,a+9,top+0.38,top+2.86,c+1,c+7,LGRY);
+      M.bx(a+1.7,a+9.3,top+2.86,top+3.1,c+0.8,c+7.2,WHITE);
+    }
+    if(style<2) {
+      // 屋頂女兒牆、梯間與遮陽棚。
+      for(const z of [c,d]) M.bx(a,b,top+0.38,top+1,z-0.1,z+0.1,WHITE);
+      for(const x of [a,b]) M.bx(x-0.1,x+0.1,top+0.38,top+1,c,d,WHITE);
+      for(let z=c+3;z+3<d;z+=4.3) {
+        const start=b-a>17?a+10:a+1;
+        M.slopeY(start,b-1,z,z+3,top+0.66,top+1.18,glass);
+        for(let x=start;x<b-1;x+=3.2) M.slopeY(x,x+0.06,z,z+3,top+0.68,top+1.2,ALU);
+      }
+    }
+  }
+  let signs=0;
+  function sign(x,z,y,w,h,text,bg,back=false) {
+    const left=1280+(signs%2)*384, top=Math.floor(signs++/2)*64;
+    fill(left,top,384,64,bg);
+    g.fillStyle='#fff8df'; g.textAlign='center'; g.textBaseline='middle';
+    g.font='bold 44px '+SANS; g.fillText(text,left+192,top+33,365);
+    const half=(back?-1:1)*w/2;
+    front(x-half,x+half,z,y,y+h,[left,top,384,64]);
+  }
+  // 圖書館、校門內的前棟、教學大樓的兩座天井、東側三翼。
+  building(-15,29,32,51,5,1);
+  building(-14,28.9,51.2,73,5,0);
+  building(29.1,77,52,73,5,0);
+  building(-18,69,115,129,5,0);
+  building(-18,69,141,152,5,0);
+  for(const [a,b] of [[-18,5],[26,40],[61,69]]) building(a,b,129.1,140.9,5,0);
+  building(86,125,54,150,4,1);
+  for(const [c,d,end] of [[55,69,154],[83,124,156],[137,150,152]]) building(125.15,end,c,d,4,1);
+  for(const [x,z,label] of [[6,32,'內湖高工圖書館'],[42,52,'臺北市立內湖高工'],[34,115,'教 學 大 樓']]) {
+    M.bx(x-7,x+7,3.62,4,z-4,z,WHITE);
+    M.bx(x-6.2,x+6.2,4,5.85,z-3.9,z-3.5,brick);
+    sign(x,z-3.96,4.03,12.3,1.76,label,'#864637',true);
+    for(const u of [x-6,x+6]) {
+      M.bx(u-0.25,u+0.25,0,3.62,z-3.2,z-2.7,WHITE);
+      solid(u-0.25,u+0.25,z-3.2,z-2.7,3.62);
+    }
+  }
+  // 中庭留出十字步道，東北角停車場留出進出車道。
+  // 分區畫地坪，避免在遠景與球場、綠地重疊閃爍。
+  fill(512,512,256,256,'#c3bfb6');
+  for(let j=0;j<256;j+=16) {
+    fill(512,512+j,256,1,'#9d998f');
+    fill(512+j,512,1,256,'#9d998f');
+  }
+  for(const [a,b,c,d] of [[-95,-86,53,156],[-86,-39,145,156],[-39,-20,30,156],
+      [-20,78,34,76],[-20,78,112,156],[78,158,46,156],[-20,78,76,112]]) {
+    floor(a,b,c,d,0.035,[512,512,256,256]);
+  }
+  for(const x of [-33,80]) {
+    M.hq(x,x+0.22,75,154,0.056,WHITE);
+    M.hq(x+7,x+7.22,75,154,0.056,WHITE);
+  }
+  M.hq(78,133,26,45,0.07,[0.27,0.28,0.3]);
+  for(let x=80;x<=132;x+=2.6) for(const z of [26,40]) M.hq(x,x+0.12,z,z+5,0.09,WHITE);
+  for (const [a,b] of [[-16,19],[28,68]]) for(const [c,d] of [[79,90],[97,108]]) {
+    M.hq(a,b,c,d,0.085,[0.32,0.5,0.17]);
+    for(const x of [a+4,b-4]) {
+      const z=(c+d)/2;
+      M.prism(x,z,0.32,0,4.5,BROWN);
+      solid(x-0.32,x+0.32,z-0.32,z+0.32,5);
+      for(let j=0;j<8;j++) {
+        const p=k=>[x+4*Math.sin(k*TAU/8),5+0.3*Math.cos(k*3),z+4*Math.cos(k*TAU/8)];
+        M.tri(p(j),p(j+1),[x,8,z],[0.19,0.42,0.15]);
+        M.tri(p(j+1),p(j),[x,3,z],[0.13,0.3,0.09]);
+      }
+    }
+  }
+  // 校地三面圍牆；港墘路側在轉角退縮，避免切到路口。
+  function wall(a,b,c,d) {
+    if(!solid(a,b,c,d,2.05)) return;
+    M.bx(a,b,0,1.95,c,d,sand);
+    M.bx(a,b,1.95,2.1,c,d,brick);
+  }
+  wall(-96,-95.5,21,156);
+  wall(-96,154,155.5,156);
+  wall(154,154.5,126,156);
+  wall(154,158,126,126.5);
+  wall(158,158.5,61,126);
+  for(let i=0;i<6;i++) {
+    const x=134+4*i,z=25+6*i;
+    wall(x,x+0.5,z,z+6);
+    wall(x,x+4,z+5.5,z+6);
+  }
+  // 騎樓內的玻璃門、陳列架與遮雨簷。
+  for(let j=0;j<3;j++) {
+    const y=768+j*80;
+    fill(512,y,256,80,['#344854','#514a40','#495b62'][j]);
+    for(let k=0;k<2;k++) {
+      const x=518+169*k;
+      for(let i=0;i<3;i++) {
+        fill(x,y+17+i*17,74,3,'#a89f89');
+        for(let t=0;t<7;t++) fill(x+1+10*t,y+9+i*17,7,8,['#846248','#ad9771','#92765e'][(t+i+j)%3]);
+      }
+      fill(x,y+57,73,20,'#293b3a');
+    }
+    fill(600,y+6,80,73,'#253942');
+    for(const x of [599,639,679]) fill(x,y+4,2,74,'#d5d6c8');
+    fill(622,y+45,36,2,'#dcddd6');
+    fill(516,y+2,246,4,'#fff1c5');
+  }
+  // 內湖路北側。依 OSM 店家順序分段，保留 605、629、667 巷以及港墘路口。
+  const palettes=['#186959','#944437','#315572','#b36932','#526640','#754452'];
+  function row(a,b,n,style,shops) {
+    const frontZ=-21.6;
+    building(a,b,-39,frontZ,n,style,4.15);
+    M.bx(a,b,0,4.15,-39,-25,glass);
+    solid(a,b,-39,-25,4.15+n*3.3);
+    M.bx(a,b,3.96,4.21,-25,-20.9,ALU);
+    const w=(b-a)/shops.length;
+    for(let j=0;j<shops.length;j++) {
+      const x=a+j*w, col=palettes[(style+j)%palettes.length];
+      M.bx(x,x+0.48,0,4,-22.1,-21.58,CONC);
+      solid(x,x+0.48,-22.1,-21.58,4.15);
+      M.bx(x+0.12,x+w-0.12,2.88,3.99,-22.1,-20.74,STEEL);
+      sign(x+w/2,-20.7,2.92,w-0.25,1.05,shops[j],col);
+      front(x+0.1,x+w-0.1,-24.91,0,3.38,[512,768+80*((style+j)%3),256,80]);
+      M.bx(x+0.25,x+w-0.25,2.8,2.87,-22.1,-19.9,j%2?TEAL:brick);
+    }
+  }
+  row(-202,-164,4,2,['自行車行','單車維修','小吃','便當']);
+  row(-147,-114,4,3,['動物醫院','石上清湶','飲料店']);
+  row(-113,-82,5,5,['木盆沙拉','早餐店','美而美']);
+  row(-66,-29,4,6,['光復饅頭店','餐飲','摩斯漢堡','莫宰羊']);
+  row(-28,-2,5,3,['咖啡','麵食','藥局']);
+  row(80,109,6,7,['便利商店','信義房屋','早餐']);
+  row(110,128,4,2,['美而美','小吃']);
+  // 518 巷西側兩棟辦公大樓，港墘路口的三角綠地。
+  for(const [a,b,n,label] of [[-202,-154,9,'世紀經貿大樓'],[-153,-117,11,'國鼎科技廣場']]) {
+    building(a,b,26,55,n,4);
+    for(let x=a+1;x<b;x+=5) M.bx(x,x+0.3,0,n*3.3,25.54,26,ALU);
+    M.bx(a+5,b-5,3.85,4.3,22,26,STEEL);
+    sign((a+b)/2,25.35,4.6,15,2.2,label,'#354658',true);
+  }
+  M.quad([149,0.07,18],[171,0.07,18],[168,0.07,38],[160,0.07,33],[0.25,0.46,0.16]);
+  const geo=decals.geometry();
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  addMesh(geo,new THREE.MeshStandardMaterial({map:texOf(cv),roughness:0.82,side:THREE.DoubleSide}),sg,'nhvs-frontage');
 }
 
 function gangqianStreet(M, G, LI, solid) {
@@ -1026,12 +1247,16 @@ function buildMrt(V, opt = {}) {
       e.sign = gang ? { u: e.u1 + 1.86 * dr, v: (va + vb) / 2, y: 3.07, w: 5.14, h: 0.72, face: dr > 0 ? 'pu' : 'nu' } : { u: e.u1 + 1.82 * dr, v: (va + vb) / 2, y: 2.2, w: 3.6, h: 0.6, face: dr > 0 ? 'pu' : 'nu' };
       decWall(e.u1 + 0.02 * dr, 1.6, (ES[0] + ES[1]) / 2, 1.0, 0.5, DEC.escSign, dr > 0 ? 'pu' : 'nu'); // 電扶梯口的牌子
     }
-    if (gang) gangqianStreet(M, G, LI, (u0, u1, v0, v1, h) => {
-      const c = box(u0, u1, v0, v1, null, h);
-      if (onRoad(c.x, c.z, Math.min(c.hx, c.hz))) return false;
-      colliders0.push(c);
-      return true;
-    });
+    if (gang) {
+      const solid = (u0, u1, v0, v1, h) => {
+        const c = box(u0, u1, v0, v1, null, h);
+        if (onRoad(c.x, c.z, Math.min(c.hx, c.hz))) return false;
+        colliders0.push(c);
+        return true;
+      };
+      gangqianStreet(M, G, LI, solid);
+      neihuFrontage(M, solid, addMesh, sg);
+    }
     // ==== 柱子（街上）：月台邊 ±8.6、中間 0；車道上不放 ====
     for (const t of [-27, -16, -5, 6, 17, 27]) for (const vv of [-(PV1 + 0.8), PV1 + 0.8]) { const [x, z] = toW(t, vv); if (onRoad(x, z, 0.6)) continue; M.prism(t, vv, 0.5, 0, YP - 0.6, CONC); colliders0.push(box(t - 0.5, t + 0.5, vv - 0.5, vv + 0.5, null, YP - 0.6)); }
     if (!gang) for (const t of [-21, -10, 10, 21]) { const [x, z] = toW(t, 0); if (onRoad(x, z, 0.6)) continue; M.prism(t, 0, 0.45, 0, YC - 0.5, CONC); colliders0.push(box(t - 0.45, t + 0.45, -0.45, 0.45, null, YC - 0.5)); }
