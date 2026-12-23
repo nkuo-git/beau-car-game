@@ -654,7 +654,7 @@ async function lookSet(lv, tell) {
   crushFx?.restoreAll(); // 壓扁的樹先長回來（樹冠的三角形換來換去，頂點原本的位置要對）
   if (tell && lv === 2 && LOOK.level !== 2) gtoast('畫質：超高（準備中⋯）', 2400);
   const got = await LOOK.set(lv);
-  built.aventador?.setAV12Quality?.(got);
+  for (const car of [built.aventador, built.supra]) car?.setDetailQuality?.(got);
   lookBtns(got); if (MIR.on) mirrorSet(true); // 後照鏡的圖換精度
   if (tell) gtoast('畫質：' + LOOK_NAMES[got], 1400);
 }
@@ -677,7 +677,7 @@ for (const b of document.querySelectorAll('#lookRow button')) b.addEventListener
   try { localStorage.setItem(LOOK_KEY, String(lv)); } catch {}
   if (LOOK) lookSet(lv, true);
   else {
-    built.aventador?.setAV12Quality?.(lv);
+    for (const car of [built.aventador, built.supra]) car?.setDetailQuality?.(lv);
     gtoast('畫質：' + LOOK_NAMES[lv], 1400);
   }
 });

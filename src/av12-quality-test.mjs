@@ -6,7 +6,7 @@ import { serve, browser } from './lod-serve.mjs';
 const srv = await serve(path.join(import.meta.dirname, '../docs'));
 const b = await browser();
 try {
-  for (const trial of [false, true]) {
+  for (const [key, trial] of [['aventador',false],['aventador',true],['supra',true]]) {
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -20,26 +20,32 @@ try {
       const response = await r.fetch();
       const anchor = 'const RACE = { on: false, frame: raceFrame };';
       const body = (await response.text()).replace(anchor, anchor +
-        'window.testAV = () => ({S, GAME, cur, car: CARS.aventador, half: lookCaps(renderer).half});');
+        'window.testCar = () => ({S, GAME, cur, car: CARS[cur], half: lookCaps(renderer).half});');
       await r.fulfill({ response, body });
     });
-    await p.addInitScript(trial => {
+    await p.addInitScript(({key, trial}) => {
       window.__roomWatch = false;
       const prefix = trial ? 'beau.try.' : '';
       localStorage.setItem(prefix + 'carid.look', trial ? '2' : '0');
       localStorage.setItem(prefix + 'carid.tune', JSON.stringify({
-        v: 2, owned: ['gc8','aventador'], cur: 'aventador', money: 450,
-        cars: { aventador: { finish: 'matte' } }
+        v: 2, owned: ['gc8',key], cur: key, money: 450,
+        cars: { [key]: { finish: 'matte' } }
       }));
-    }, trial);
+    }, {key,trial});
     await p.goto(srv.url + (trial ? '/try' : '') + '/index.html');
-    await p.waitForFunction(() => window.testAV?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
+    await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
     const results = await p.evaluate(() => {
-      const {S, GAME, cur, car, half} = window.testAV();
-      const states = [];
+      const {S, GAME, cur, car, half} = window.testCar();
+      const states = [], kits = [];
+      if (cur === 'supra') {
+        for (const k of ['stock','track','bomex']) {
+          S.setKit(k);
+          kits.push([S.body.getObjectByName('supra-stock').visible, S.body.getObjectByName('supra-bomex').visible]);
+        }
+      }
       let disposed = 0;
       function record() {
-        const group = S.body.getObjectByName('av12-ultra');
+        const group = S.body.getObjectByName(cur === 'supra' ? 'supra-ultra' : 'av12-ultra');
         const map = S.paint.envMap;
         if (group) map.addEventListener('dispose', () => disposed++);
         let triangles = 0;
@@ -53,11 +59,15 @@ try {
         document.querySelector('#lookRow [data-l="'+lv+'"]').click();
         record();
       }
-      return { cur, half, states, disposed, money: GAME.money, count: GAME.owned.size };
+      return { cur, half, kits, states, disposed, money: GAME.money, count: GAME.owned.size };
     });
     console.log(results);
     assert.deepEqual(errors, []);
-    assert.equal(results.cur,'aventador');
+    assert.equal(results.cur,key);
+    if (key === 'supra') {
+      assert.deepEqual(results.kits,[[true,false],[false,true],[false,true]]);
+      console.log('ok 原廠、賽道、改裝套件有對應的前保桿零件');
+    }
     assert.equal(results.half,true);
     assert.equal(results.count,trial ? 25 : 2);
     assert.equal(results.money,trial ? 9999999 : 450);

@@ -26,8 +26,11 @@ const detail = key === 'gtr' && Q.has('detail') ? await import('./r34-detail.js'
 if (detail) spec = detail.r34DetailSpec(spec);
 const avDetail = key === 'aventador' && Q.has('detail') ? await import('./av12-detail.js') : null;
 if (avDetail) spec = avDetail.av12DetailSpec(spec);
+const a80 = key === 'supra' && Q.has('detail') ? await import('./supra-detail.js') : null;
+if (a80) spec = { ...spec, wheels: { ...spec.wheels, style: a80.supraRim } };
 const S = buildCar(spec, carGeos(gltf.scene), { paint: Q.get('paint') || spec.paint, tint: Q.get('tint') === 'dark' ? 0.75 : undefined, wide: Q.has('wide') ? (await import('./wide.js')).WIDE[key] : undefined });
 if (detail) detail.detailR34(S);
+if (a80) a80.detailSupra(S);
 if (avDetail) avDetail.detailAV12(S);
 if (Q.has('wide')) S.setWide(true);
 if (Q.has('kit')) S.setKit(Q.get('kit'));

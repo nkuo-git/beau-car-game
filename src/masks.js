@@ -565,12 +565,18 @@ export function patchPaint(mat, tex) {
     vec4 LF = texture2D(tLivF, uvF);
     diffuseColor.rgb = mix(diffuseColor.rgb, LF.rgb, LF.a * fW * uLiv);
     vec4 F = texture2D(tFront, uvF);
+#ifdef SUPRA_OPTICS
+    if (vP.y > 0.445) F = vec4(0.0); // 立體燈具取代平面大燈和方向燈
+#endif
     lamp = F.r * fW; lens = F.a * F.r * fW; wire = F.a * (1.0 - F.r) * fW * smoothstep(0.3, 0.7, vN.x); // 網子只在朝前的面（開口的內壁是黑的）
     amber = F.b * fW; blackG = max(blackG, F.g * fW * (1.0 - F.r));
   }
   float rW = (1.0 - smoothstep(uRx.y, uRx.x, vP.x)) * (1.0 - smoothstep(-0.1, 0.35, vN.x));
   if (rW > 0.0) {
     vec4 Rr = texture2D(tRear, vec2((vP.z + 1.0) / 2.0, vP.y / 1.3));
+#ifdef SUPRA_OPTICS
+    if (vP.y > 0.66) Rr = vec4(0.0);
+#endif
     red = Rr.r * rW * (1.0 - Rr.g); rev = Rr.b * rW; blackG = max(blackG, Rr.g * rW); gap = max(gap, Rr.a * rW);
   }
   float tW = smoothstep(0.25, 0.5, vN.y);
