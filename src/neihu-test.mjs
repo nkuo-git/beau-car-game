@@ -462,6 +462,41 @@ const I1 = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I =
     bigRoads: [...new Set(N.data.roads.filter((r) => r.nm >= 0 && r.w + 2 * r.sw >= 10).map((r) => N.names[r.nm][0]))] }; });
 console.log('1', el(), JSON.stringify(I1));
 check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.colliders > 5000, `neihu built: ${I1.info?.buildings} buildings, ${I1.info?.meshes} meshes, ${I1.info?.tris} tris, ${I1.info?.colliders} colliders, ${I1.info?.ms} ms`);
+const area = I1.info.district;
+check(area.street>=20 && area.nhps>=5 && area.lishan>=3 && area.passage===1, '港墘到教會、兩校教室與穿堂 '+JSON.stringify(area));
+check(area.jiangnan>=60, '江南街沿街門面 '+area.jiangnan);
+const jn = await p.evaluate(()=>{
+  const V=window.__D().VIL, rows=V.neihu.data.bld.filter(b=>b.jn);
+  const names=rows.flatMap(b=>b.jn.shops.map(s=>s[2])).filter(Boolean);
+  // 由大街穿過拱門進巷，沿著車身的寬度檢查，避免側牆或舊房子的碰撞盒擋住。
+  for(let i=0;i<=40;i++) {
+    const x=625+i*.285, z=1387+i*.41;
+    for(const c of V.colliders) {
+      if(c.t!=='box'||!c.g) continue;
+      const dx=x-c.x, dz=z-c.z, cs=Math.cos(c.rot), sn=Math.sin(c.rot);
+      if(Math.abs(cs*dx-sn*dz)<c.hx+1 && Math.abs(sn*dx+cs*dz)<c.hz+1) return {blocked:i};
+    }
+  }
+  return {names:new Set(names).size, towers:rows.filter(b=>b.f>8&&!b.jn.shops.length).length};
+});
+check(jn.names===area.signed && area.signed>=39 && jn.towers===2, '江南街固定店面、退縮住宅和拱門通車 '+JSON.stringify(jn));
+const entries = await p.evaluate(() => {
+  const V=window.__D().VIL;
+  return ['nhps','lishan'].map(key=>{
+    const {p:[x,z],ang}=V.neihu.data.lm[key].sign;
+    for(let d=-2;d<=17;d+=.5) {
+      const X=x+d*Math.sin(ang), Z=z-d*Math.cos(ang);
+      if(V.colliders.some(c=>{
+        const dx=X-c.x,dz=Z-c.z;
+        if (c.t==='circle') return Math.hypot(dx,dz)<c.r+.28;
+        const cs=Math.cos(c.rot||0),sn=Math.sin(c.rot||0);
+        return Math.abs(cs*dx-sn*dz)<c.hx+.28 && Math.abs(sn*dx+cs*dz)<c.hz+.28;
+      })) return key+' blocked at '+d;
+    }
+    return key+' open';
+  });
+});
+check(entries.every(e=>e.endsWith(' open')), '兩校從門外到校內可步行 '+entries.join(', '));
 check(I1.st.includes('港墘') && I1.st.includes('文德') && I1.hasRoads.length === 4 && I1.nsigns.some((n) => /麗山高中/.test(n)), `stations ${I1.st.join('、')}; street names ${I1.hasRoads.join('、')} (+${I1.names - 4}); school/park signs incl. 麗山高中 (${I1.nsigns.length})`);
 // 七個地標：位置跟 OSM 一樣（±3 公尺）、有牌子、擋得住（neihu3.osm 量出來的本地座標，見 land-work/cent.mjs）
 const LM_OSM = { bihu: [682.3, -304.4], nhps: [384.7, -41.8], lishan: [-146.7, -307.3], dgq: [-326.5, 114.1], lib: [46.2, 76.6], church: [157, 106.8], mrt: [-174.3, -67.9] };
@@ -663,6 +698,19 @@ if (S7.wd) { const q = await snap(S7.wd.x - 70 * Math.cos(S7.wd.a), S7.wd.z - 70
 if (S7.sch) { const q = await snap(S7.sch.x, S7.sch.z); const b = [q[0] - (S7.sch.x - q[0]) * 2 + Math.cos(S7.sch.a) * 12, q[1] - (S7.sch.z - q[1]) * 2 + Math.sin(S7.sch.a) * 12]; perf.school = await shotAt('7g-lishan-school', { x: q[0] + Math.cos(S7.sch.a) * 14, z: q[1] + Math.sin(S7.sch.a) * 14, heading: head([q[0] + Math.cos(S7.sch.a) * 14, q[1] + Math.sin(S7.sch.a) * 14], [S7.sch.x, S7.sch.z]) }); }
 perf.entry = await shotAt('7h-entry-valley', { x: S7.E2[0], z: S7.E2[1], heading: head(S7.E2, S7.E) });
 // 七個地標：路邊一張（從牌子那邊看過去）＋空拍一張；大路的路名牌：從開過來的方向看一張
+// 固定行人視角；車留在鏡頭後方，方便比較街角與沿路兩側的立面。
+for(const [name,at,look] of [
+  ['west',[532,1.85,1441],[558,5,1434]],
+  ['arcade',[566,1.7,1424],[580,4,1405]],
+  ['bend',[624,1.8,1388],[606,4.3,1412]],
+  ['east',[662,2.1,1352],[629,6,1377]],
+  ['neihu',[614,2.1,1113],[662,6,1140]],
+  ['chapel',[763,2.1,1177],[775,11,1205]],
+  ['primary',[1056,2.1,1123],[1047,4,1105]],
+  ['junior',[489,2.1,889],[497,4,866]],
+]) {
+  await shotAt('72-'+name, {x:at[0]-(look[0]-at[0])*.4,z:at[2]-(look[2]-at[2])*.4,heading:0}, 'air',{at,look});
+}
 const LM7 = await p.evaluate(() => { const N = window.__D().VIL.neihu, out = [];
   const cen = (P) => { let x = 0, z = 0; for (const q of P) { x += q[0]; z += q[1]; } return [x / P.length, z / P.length]; };
   for (const [k, v] of Object.entries(N.data.lm)) { const c = cen(v.p), s = v.sign ? v.sign.p : [c[0] + 40, c[1]], ux = c[0] - s[0], uz = c[1] - s[1], l = Math.hypot(ux, uz) || 1;
@@ -677,6 +725,30 @@ for (const [k, cx, cz, lx, lz, nm] of LM7) {
 perf.edge = await shotAt('7i-hills-edge', S7.sp, 'air', { at: [S7.box[2] - 60, 25, (S7.box[1] + S7.box[3]) / 2], look: [S7.box[2] + 300, 40, (S7.box[1] + S7.box[3]) / 2 - 100] });
 console.log('7 perf', JSON.stringify(perf));
 // ==== 7s 第 72 批：內湖的街景（照 Nick 2026-11-07 的照片；nhstreet.js）====
+const scooters=await p.evaluate(()=>{
+  const D=window.__D(), V=D.VIL, N=V.neihu;
+  const items=V.colliders.filter(c=>c.im?.name.startsWith('nh-scooter-jn-'));
+  const crossings=N.data.cross.filter(c=>c.jn);
+  const clear=items.every(c=>crossings.every(({p,ang,w})=>{
+    const dx=c.x-p[0], dz=c.z-p[1], cs=Math.cos(ang), sn=Math.sin(ang);
+    return Math.abs(dx*cs+dz*sn)>2.35 || Math.abs(dz*cs-dx*sn)>w/2+.9;
+  }));
+  const bike=items[0];
+  if(!bike) return {};
+  const {x,z,im,ti}=bike, offset=ti*16;
+  const saved=im.instanceMatrix.array.slice(offset,offset+16);
+  const view=y=>N.update({position:{x,y,z}});
+  view(2);
+  const close=im.geometry;
+  view(180);
+  const far=im.geometry;
+  view(2);
+  const same=im.geometry===close && saved.every((n,i)=>im.instanceMatrix.array[offset+i]===n);
+  N.update(D.dcam);
+  return {count:items.length,clear,same,crossings:crossings.length,close:close.index.count/3,far:far.index.count/3};
+});
+check(scooters.count>100 && scooters.clear && scooters.crossings===4 && scooters.same && scooters.close>2*scooters.far,
+  '江南街機車避開行穿線，遠近切換後位置不變 '+JSON.stringify(scooters));
 const S7s = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I = V.info.neihu, st = I.street, ND = N.data.nodes, nx = (i) => ND[i * 2], nz = (i) => ND[i * 2 + 1];
   const segs = []; N.data.roads.forEach((r) => { if (r.cls > 4) return; for (let i = 1; i < r.n.length; i++) segs.push([nx(r.n[i - 1]), nz(r.n[i - 1]), nx(r.n[i]), nz(r.n[i]), r.w, r.ow]); });
   const segD = (px, pz, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9; let t = ((px - s[0]) * dx + (pz - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(s[0] + dx * t - px, s[1] + dz * t - pz); };

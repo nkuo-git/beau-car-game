@@ -419,12 +419,37 @@ function createWalker(o) {
     else if (vt > 0.05) turnToward(Math.atan2(-wz, wx), dt, run ? 11 : 9); // 臉慢慢轉向走的方向
     st.running = run && vt > 0;
   }
-  function scriptStep(dt) { // 下車（從車門走出來）、坐進去（從車門走進去）
+  // 同一條上下車軌跡，q=0 在車外、q=1 已坐好。只在側門使用，保留機車和狹窄處的退路。
+  function startTransfer(S) {
+    const out = S.kind === 'out', r = S.rec;
+    const face = out ? S.h0 : S.h1;
+    if (!calm && r.hz > 0.62 && Math.abs(Math.sin(face - r.h)) > 0.95) {
+      S.side = Math.sign(Math.sin(r.h - face));
+      S.T = out ? 0.66 : 0.94;
+      S.q = out ? 1 : 0;
+      S.low = clamp((1.7 - (r.car.h || 1.4)) / 0.55, 0, 1);
+      if (out) st.th = r.h;
+    }
+    return S;
+  }
+  function scriptStep(dt) {
     const S = scr; S.t += dt;
-    const k = Math.min(1, S.t / S.T), e = 1 - (1 - k) * (1 - k), px = st.x, pz = st.z;
+    const k = Math.min(1, S.t / S.T), px = st.x, pz = st.z, out = S.kind === 'out';
+    let e = 1 - (1 - k) * (1 - k);
+    if (S.side) {
+      // 先在門旁轉身，再把重心移到椅墊，最後把外側腿收進來。
+      const q = S.q = out ? 1-k : smooth01((k-0.16)/0.84);
+      const slide = smooth01((q-0.06)/0.76);
+      e = out ? 1-slide : slide;
+      const start = S.rec.h - S.side * 0.78;
+      const outward = start - S.side * 0.52 * Math.sin(Math.PI * q);
+      const turn = outward + wrapA(S.rec.h - outward) * smooth01((q-0.43)/0.57);
+      st.th = out ? wrapA(turn) : wrapA(S.h0 + (wrapA(start - S.h0) + (turn - start)) * smooth01(k/0.33));
+    } else {
+      st.th = wrapA(S.h0 + wrapA(S.h1 - S.h0) * (out ? smooth01((k - 0.45) / 0.55) : smooth01(k / 0.4)));
+    }
     st.x = S.x0 + (S.x1 - S.x0) * e; st.z = S.z0 + (S.z1 - S.z0) * e; st.vx = st.vz = 0;
     st.speed = Math.hypot(st.x - px, st.z - pz) / dt;
-    st.th = wrapA(S.h0 + wrapA(S.h1 - S.h0) * (S.kind === 'out' ? smooth01((k - 0.45) / 0.55) : smooth01(k / 0.4)));
     if (k >= 1) { if (S.kind === 'out') { scr = null; st.mode = 'walk'; st.speed = 0; } else finishIn(S.rec, S.seat); }
   }
   function autoStep(dt) { // 自己走去車門（推搖桿就取消；卡住了：很近就直接坐進去，不然取消）
@@ -440,7 +465,7 @@ function createWalker(o) {
       if (Math.hypot(ex - st.x, ez - st.z) < 0.7 && !segBlocked(st.x, st.z, ex, ez)) { st.x = ex; st.z = ez; startSeat(T.rec, T.side, T.u, T.seat); return; }
       tgt = null; st.mode = 'walk'; st.vx = st.vz = 0; toast('過不去：走到車門旁邊再按一次'); return;
     }
-    const v = Math.min(BRISK, d / dt); st.vx = (dx / d) * v; st.vz = (dz / d) * v;
+    const v = Math.min(BRISK, d / dt, T.i === T.n - 1 ? Math.sqrt(2 * DEC * d) : BRISK); st.vx = (dx / d) * v; st.vz = (dz / d) * v;
     move(dt); turnToward(Math.atan2(-dz, dx), dt, 12);
     T.stuck = st.speed < 0.25 * Math.min(v, 1) ? T.stuck + dt : 0;
     st.ix = st.iz = st.im = 0;
@@ -533,7 +558,7 @@ function createWalker(o) {
     rebuildCars();
     const r = recs[0], [x0, z0, x1, z1, face] = spot;
     st.x = x0; st.z = z0; st.th = face; st.vx = st.vz = 0; st.speed = 0; st.play = null;
-    scr = { kind: 'out', t: 0, T: calm ? 0.2 : 0.42, x0, z0, x1, z1, h0: face, h1: wrapA(face + wrapA(r.h - face) * 0.5), ax: x1, az: z1, rec: r }; // 走出來、轉一半朝車頭那邊
+    scr = startTransfer({ kind: 'out', t: 0, T: calm ? 0.2 : 0.42, x0, z0, x1, z1, h0: face, h1: wrapA(face + wrapA(r.h - face) * 0.5), ax: x1, az: z1, rec: r }); // 走出來、轉一半朝車頭那邊
     cam.yaw = t.heading; cam.pitch = PITCH0; cam.hold = 0; cam.cd = cam.want = cam.dist;
     activate({ blend: calm ? 0.2 : 0.6 });
     st.mode = 'out'; place();
@@ -547,7 +572,7 @@ function createWalker(o) {
     if (!spot) return false;
     const [x0, z0, x1, z1, face] = spot;
     st.x = x0; st.z = z0; st.th = face; st.vx = st.vz = 0; st.speed = 0; st.play = null;
-    scr = { kind: 'out', t: 0, T: calm ? 0.2 : 0.42, x0, z0, x1, z1, h0: face, h1: wrapA(face + wrapA(r.h - face) * 0.5), ax: x1, az: z1, rec: r };
+    scr = startTransfer({ kind: 'out', t: 0, T: calm ? 0.2 : 0.42, x0, z0, x1, z1, h0: face, h1: wrapA(face + wrapA(r.h - face) * 0.5), ax: x1, az: z1, rec: r });
     cam.yaw = r.h; cam.pitch = PITCH0; cam.hold = 0; cam.cd = cam.want = cam.dist;
     activate({ blend: calm ? 0.2 : 0.6 });
     st.mode = 'out'; place();
@@ -579,7 +604,7 @@ function createWalker(o) {
   }
   function startSeat(r, side, u = r.door, seat = null) {
     const [x1, z1] = toWorldU(r, u, side * (r.hz - 0.3), [0, 0]);
-    scr = { kind: 'seat', t: 0, T: calm ? 0.15 : 0.32, x0: st.x, z0: st.z, x1, z1, h0: st.th, h1: wrapA(r.h - side * Math.PI / 2), ax: st.x, az: st.z, rec: r, seat };
+    scr = startTransfer({ kind: 'seat', t: 0, T: calm ? 0.15 : 0.32, x0: st.x, z0: st.z, x1, z1, h0: st.th, h1: wrapA(r.h - side * Math.PI / 2), ax: st.x, az: st.z, rec: r, seat });
     tgt = null; st.mode = 'seat';
   }
   function finishIn(r, seat = null) { // 坐進去了：角色藏起來、走路暫停；是剛下來那台就直接接回開車（第 57 批：坐別的位子＝不開，車子照停著）
@@ -1002,6 +1027,7 @@ function createWalker(o) {
     syncMovers();
     const gAct = garageTick();
     readInput();
+    const x0 = st.x, z0 = st.z, h0 = st.th;
     if (st.mode === 'walk') walkStep(dt); else if (st.mode === 'in') autoStep(dt); else if (scr) scriptStep(dt);
     jumpStep(dt);
     st.anim = st.speed < 0.15 ? 'idle' : st.speed > 2.6 ? 'run' : 'walk';
@@ -1011,6 +1037,12 @@ function createWalker(o) {
       const air = st.jy > 0 || st.vy > 0; // 第 90 批：在空中：腳收起來（不走路）、落地蹲一下
       pose0.speed = air ? 0 : st.speed; pose0.state = air && !st.play ? 'idle' : st.play || st.anim; st.play = null;
       pose0.tuck = air ? Math.min(1, st.jy / 0.25) : 0; pose0.crouch = st.land > 0 ? Math.sin(Math.PI * (1 - st.land / LAND_T)) : 0; pose0.fp = cam.mode === 'eye'; pose0.fpAt = pose0.fp && camera ? fpHands() : null; // 第 90 批：第一人稱兩隻手舉起來、放在畫面下面兩邊
+      pose0.transfer = scr && scr.side ? scr : null;
+      if (pose0.transfer) { pose0.speed = 0; pose0.state = 'idle'; }
+      // 用實際位移鎖腳，轉彎、側移、沿牆走不再把每一步都當成正前方。
+      const dx = st.x - x0, dz = st.z - z0;
+      pose0.stepX = dx * Math.cos(h0) - dz * Math.sin(h0);
+      pose0.stepZ = dx * Math.sin(h0) + dz * Math.cos(h0);
       ch.update(dt, pose0);
     }
     if (st.mode === 'walk') doorTick(dt);

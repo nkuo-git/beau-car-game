@@ -166,6 +166,111 @@ function nhStreetBuild(ctx) {
   const DK = [38, 38, 42], SOFT = [250, 250, 250];
   const scooterGeo = (() => { const g = new Geo(false); lbox(g, -0.15, 0.28, -0.18, 0.35, 0.36, 0.18, DK); lbox(g, 0.35, 0.3, -0.2, 0.62, 0.95, 0.2, SOFT); lbox(g, 0.48, 0.95, -0.33, 0.58, 1.02, 0.33, DK); lbox(g, 0.58, 0.72, -0.1, 0.68, 0.86, 0.1, [245, 240, 220]);
     lbox(g, -0.62, 0.62, -0.17, -0.02, 0.74, 0.17, [46, 46, 50]); lbox(g, -0.74, 0.36, -0.19, -0.02, 0.62, 0.19, SOFT); lbox(g, -0.82, 0.5, -0.1, -0.74, 0.62, 0.1, [230, 40, 40]); lcyl(g, -0.56, 0.2, 0, 0.2, 0.06, DK); lcyl(g, 0.62, 0.2, 0, 0.2, 0.06, DK); return g.geometry(); })();
+  // 江南街停車列。車頭朝本地 +x，輪軸沿 z。各款的近景與遠景共用同一個
+  // InstancedMesh 和碰撞索引，換精度時不會讓已經被輾過的車重新出現。
+  function scooterModel(style, close) {
+    const g=new Geo(false), retro=style===1, cargo=style===2;
+    const paint=col255(['#364456','#f0e6ce','#8497a1','#a52835'][style]);
+    const rubber=[5,6,8], trim=[14,16,20], seat=retro?[51,26,15]:[9,10,12];
+    const alloy=[123,131,137], chrome=[194,203,209], red=[239,8,5], amber=[255,95,5], lens=[254,244,200];
+    const box=(x,y,z,w,h,d,c)=>lbox(g,x-w/2,y-h/2,z-d/2,x+w/2,y+h/2,z+d/2,c);
+    // 一圈圈接出曲面。每個截面是 [高度、中心 x、前後半徑、左右半徑]。
+    const loft=(rings,c,n=close?12:6,axis='y',center=[0,0,0])=>{
+      g.grow(n*rings.length,6*n*(rings.length-1));
+      let prev;
+      for(const [h,x,rx,rz] of rings) {
+        const start=g.v;
+        for(let i=0;i<n;i++) {
+          const a=i*TAU/n, u=Math.cos(a)*rx, v=Math.sin(a)*rz;
+          const p=axis==='y'?[x+u,h,-v]:axis==='z'?[x+u,v,h]:[h,x+u,v];
+          const tint=shade(c,.88+.12*Math.cos(a-.65));
+          g.vert(p[0]+center[0],p[1]+center[1],p[2]+center[2],0,0,...tint,0);
+        }
+        if(prev!=null) for(let i=0;i<n;i++) {
+          const j=(i+1)%n;
+          g.tri(prev+i,prev+j,start+i); g.tri(start+i,prev+j,start+j);
+        }
+        prev=start;
+      }
+    };
+    // 斜撐、避震器和鏡桿都沿著兩端連線，細管共用五邊形截面。
+    function rod(a,b,r,c) {
+      const from=new THREE.Vector3(...a), dir=new THREE.Vector3(...b).sub(from).normalize();
+      const u=new THREE.Vector3(Math.abs(dir.y)>.9?1:0,Math.abs(dir.y)>.9?0:1,0).cross(dir).normalize();
+      const v=dir.clone().cross(u);
+      const k=g.v;
+      g.grow(10,30);
+      for(const p of [a,b]) for(let i=0;i<5;i++) {
+        const t=i*TAU/5;
+        const q=new THREE.Vector3(...p).addScaledVector(u,r*Math.cos(t)).addScaledVector(v,r*Math.sin(t));
+        g.vert(q.x,q.y,q.z,0,0,...c,0);
+      }
+      for(let i=0;i<5;i++) {
+        const j=(i+1)%5;
+        g.tri(k+i,k+j,k+5+i); g.tri(k+5+i,k+j,k+5+j);
+      }
+    }
+    for(const x of [-.575,.586]) {
+      if(!close) { lcyl(g,x,.222,0,.222,.063,rubber); continue; }
+      const wheel=(rings,c,n=16)=>loft(rings.map(([z,r])=>[z,0,r,r]),c,n,'z',[x,.222,0]);
+      wheel([[-.058,.143],[-.067,.187],[-.042,.217],[0,.222],[.042,.217],[.067,.187],[.058,.143]],rubber);
+      wheel([[-.06,.14],[-.05,.122],[.05,.122],[.06,.14],[.06,.152],[-.06,.152],[-.06,.14]],alloy);
+      wheel([[-.086,0],[-.08,.039],[.08,.039],[.086,0]],trim,8);
+      for(let i=0;i<5;i++) {
+        const a=i*TAU/5;
+        rod([x,.222,0],[x+.135*Math.cos(a),.222+.135*Math.sin(a),0],.014,alloy);
+      }
+      if(x>0) wheel([[-.046,0],[-.046,.092],[-.04,.092],[-.04,0]],chrome,12);
+    }
+    // 後整流罩、腳踏板、擋風斜板、前土除及階梯座墊。
+    loft([[.32,-.24,.21,.125],[.48,-.36,.37,.195],[.62,-.39,.43,.232],[.705,-.394,.368,.19]],paint);
+    loft([[.19,.055,.37,.142],[.25,.03,.413,.19],[.31,.02,.384,.178],[.32,.02,0,0]],trim);
+    loft([[.24,.315,.09,.16],[.46,.42,.12,.213],[.73,.49,.122,.224],[.88,.466,.09,.175],[.925,.45,0,0]],paint);
+    loft([[.404,.59,.216,.078],[.474,.59,.16,.087],[.507,.59,0,0]],paint,close?10:5);
+    loft([[.666,-.392,.353,.195],[.707,-.392,.373,.21],[.782,-.408,.32,.184],[.795,-.43,0,0]],seat);
+    loft([[.757,-.559,.193,.186],[.811,-.57,.17,.16],[.832,-.57,0,0]],seat,close?10:5);
+    loft([[.875,.466,.052,.09],[.98,.442,.122,.192],[1.081,.439,.076,.145],[1.106,.446,0,0]],paint,close?10:5);
+    box(.433,.98,0,.057,.046,.622,trim);
+    box(-.789,.6,0,.089,.105,.258,red);
+    box(-.792,.418,0,.034,.124,.204,[225,225,210]);
+    if(cargo) {
+      loft([[.842,-.72,.145,.17],[.91,-.72,.202,.23],[1.1,-.72,.196,.223],[1.16,-.72,.139,.16],[1.167,-.72,0,0]],trim,8);
+      box(-.913,1.042,0,.018,.036,.198,red);
+    }
+    if(!close) return g.geometry();
+    // 前叉、後避震、把手、左右後照鏡和方向燈。
+    for(const s of [-1,1]) {
+      rod([.586,.22,s*.084],[.521,.523,s*.084],.024,chrome);
+      rod([.586,.22,s*.084],[.55,.393,s*.084],.033,alloy);
+      rod([-.57,.22,s*.099],[-.455,.512,s*.143],.026,alloy);
+      rod([.419,1.007,s*.16],[.34,1.219,s*.314],.011,chrome);
+      loft([[-.034,0,0,0],[-.014,0,.045,.073],[.018,0,.051,.08],[.041,0,0,0]],trim,8,'x',[.34,1.22,s*.316]);
+      loft([[-.034,0,0,0],[-.022,0,.041,.067]],[119,158,180],8,'x',[.333,1.22,s*.316]);
+      rod([.418,.99,s*.19],[.384,.97,s*.338],.024,rubber);
+      rod([.457,.976,s*.189],[.429,.938,s*.317],.009,alloy);
+      box(.577,.745,s*.142,.028,.105,.038,amber);
+      box(-.77,.591,s*.154,.064,.055,.054,amber);
+      rod([-.713,.51,s*.16],[-.243,.41,s*.192],.012,alloy);
+      rod([-.73,.705,s*.186],[-.814,.762,s*.144],.015,alloy);
+      rod([-.081,.285,s*.138],[.26,.285,s*.139],.013,rubber);
+    }
+    // 車燈、儀表、尾架、牌框、傳動箱和排氣管。牌照只留空白反光板。
+    const head=retro?[.545,1.007,0]:[.587,.793,0];
+    const h=retro?.083:.068, w=retro?.083:.122;
+    loft([[-.043,0,h,w],[.023,0,h,w],[.031,0,h*.87,w*.87]],chrome,12,'x',head);
+    loft([[.026,0,h*.88,w*.88],[.048,0,0,0]],lens,12,'x',head);
+    box(.364,1.034,0,.048,.053,.153,[22,40,56]);
+    box(-.811,.756,0,.031,.031,.308,alloy);
+    box(-.755,.428,0,.067,.246,.224,trim);
+    box(-.834,.629,0,.01,.026,.21,[255,56,32]);
+    for(const s of [-1,1]) box(-.812,.458,s*.079,.009,.011,.011,trim);
+    loft([[.111,-.394,0,0],[.147,-.394,.284,.085],[.26,-.394,.312,.085],[.325,-.394,0,0]],trim,10,'y',[0,0,-.128]);
+    loft([[-.815,0,.051,.047],[-.76,0,.075,.068],[-.362,0,.066,.062],[-.27,0,.026,.025]],alloy,8,'x',[0,.234,.152]);
+    box(-.814,.235,.152,.014,.061,.065,rubber);
+    rod([-.09,.235,.07],[-.21,.029,.214],.015,trim);
+    box(-.21,.04,.214,.088,.023,.04,trim);
+    return g.geometry();
+  }
   const carGeo = (() => { const g = new Geo(false), GL = [40, 44, 50]; lbox(g, -2.2, 0.3, -0.88, 2.2, 0.78, 0.88, SOFT); lbox(g, 2.2, 0.42, -0.7, 2.3, 0.6, -0.4, [250, 240, 200]); lbox(g, 2.2, 0.42, 0.4, 2.3, 0.6, 0.7, [250, 240, 200]); lbox(g, -2.3, 0.45, -0.75, -2.2, 0.62, -0.45, [220, 30, 30]); lbox(g, -2.3, 0.45, 0.45, -2.2, 0.62, 0.75, [220, 30, 30]);
     const pr = [[0.95, 0.78], [0.45, 1.42], [-1.25, 1.42], [-1.8, 0.78]], zz = 0.82; // 車艙：擋風玻璃、車頂、後窗、兩邊
     const q = (P, c) => { g.grow(4, 6); const k = g.v; for (const p of P) g.vert(p[0], p[1], p[2], 0, 0, c[0], c[1], c[2], 0); g.tri(k, k + 1, k + 2); g.tri(k, k + 2, k + 3); };
@@ -183,8 +288,16 @@ function nhStreetBuild(ctx) {
     return g.geometry(); })();
   const tiles = { scooter: new Map(), palm: new Map() }, tcols = []; // 第 74 批：停著的車不再是 InstancedMesh（spots.parked）
   const tkey = (x, z) => Math.floor((x - AX) / TT) + ',' + Math.floor((z - AZ) / TT);
-  const addInst = (kind, x, z, rot, s, c, col) => { const key = tkey(x, z); let L = tiles[kind].get(key); if (!L) tiles[kind].set(key, (L = [])); L.push([x, z, rot, s, c]); if (col) { col.tk = kind + '-' + key; col.ti = L.length - 1; colliders.push(col); tcols.push(col); } }; // tk 要跟 InstancedMesh 的名字（'nh-' 後面）一樣，下面才接得上 im（neihu-test 7s 會查）
+  const addInst = (kind, x, z, rot, s, c, col, key = tkey(x,z)) => { let L = tiles[kind].get(key); if (!L) tiles[kind].set(key, (L = [])); L.push([x, z, rot, s, c]); if (col) { col.tk = kind + '-' + key; col.ti = L.length - 1; colliders.push(col); tcols.push(col); } }; // tk 要跟 InstancedMesh 的名字（'nh-' 後面）一樣，下面才接得上 im（neihu-test 7s 會查）
   const SCOL = ['#e8e8e8', '#2b2b2b', '#c62f25', '#1f5fae', '#f3c623', '#6a6a6a', '#2a8a4a', '#ffffff', '#8a3a8a', '#d9d9d9', '#3b3b3b', '#f28c28'].map(col255);
+  const scooterTypes = new Map();
+  const styles = [0,1,0,2,1,0,3,1,2,0];
+  const crossings=N.cross.filter(c=>c.jn);
+  // 以整條行穿線檢查，不能只避開馬路中間的中心點。
+  const atCrossing=(x,z)=>crossings.some(({p,ang,w})=>{
+    const dx=x-p[0], dz=z-p[1], cs=Math.cos(ang), sn=Math.sin(ang);
+    return Math.abs(dx*cs+dz*sn)<2.46 && Math.abs(dz*cs-dx*sn)<w/2+1;
+  });
   const CCOL = ['#e9e9e9', '#2a2a2a', '#8c8c8c', '#c62f25', '#1f3f7a', '#d9d9d9', '#ffffff', '#5a6a7a', '#f3c623', '#3a4a3a', '#ffffff', '#b0b0b0'].map(col255);
 
   // ---- 沿著路走：fn(x, z, ux, uz, rx, rz, s, L, poly)（rx rz＝開過去的右手邊）----
@@ -212,7 +325,17 @@ function nhStreetBuild(ctx) {
         const [u,v]=stationUV(px,pz);
         if(rd.key==='nh' && Math.abs(u)<204 && (Math.abs(v)<6 || (v>0 && u>-104) || (v<0 && u>-69 && u<110))) return;
         const rot = rotOf(rx * side, rz * side) + (hh(n, 4) - 0.5) * 0.3; // 車頭朝房子那邊
-        addInst('scooter', px, pz, rot, 0.95 + hh(n, 5) * 0.15, SCOL[Math.floor(hh(n, 6) * SCOL.length)], { t: 'box', x: px, z: pz, hx: 0.85, hz: 0.35, rot, h: 1.1 }); info.scooters++; });
+        const scale=.95+hh(n,5)*.15;
+        const collider={t:'box',x:px,z:pz,hx:.85,hz:.35,rot,h:1.1};
+        if(jn && x>=495 && x<=685) {
+          if(atCrossing(px,pz)) return;
+          const style=styles[Math.floor(hh(n+side,6)*styles.length)];
+          const key='jn-'+Math.floor((x-495)/48)+'-'+style;
+          scooterTypes.set(key,style);
+          addInst('scooter',px,pz,rot,scale,WHITE,collider,key);
+        } else addInst('scooter',px,pz,rot,scale,SCOL[Math.floor(hh(n,6)*SCOL.length)],collider);
+        info.scooters++;
+      });
     }
   }
   // 老公寓前的機車集中停在人行道外緣，騎樓下仍能通行。沿用可碰撞、可移除的機車模型。
@@ -406,17 +529,37 @@ function nhStreetBuild(ctx) {
   }
   // ---- InstancedMesh ----
   const meshes = [], M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), PV = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const models=new Map(), rows=[];
+  function updateScooters(x,y,z) {
+    for(const {m,model,radius} of rows) {
+      const [mx,mz]=m.userData.c;
+      const distance=Math.hypot(mx-x,mz-z,y)-radius;
+      m.visible=distance<280;
+      m.geometry=distance<42?model.close:model.far;
+    }
+  }
+  function disposeScooters() {
+    for(const {close,far} of models.values()) {close.dispose(); far.dispose();}
+  }
   const geos = { scooter: scooterGeo, palm: palmGeo };
   for (const kind of Object.keys(tiles)) for (const [key, L] of tiles[kind]) {
-    const n = L.length, m = new THREE.InstancedMesh(geos[kind], kind === 'palm' ? mats.tree : mats.inst, n); m.name = 'nh-' + kind + '-' + key; let cx = 0, cz = 0;
+    const style=scooterTypes.get(key);
+    if(style!=null && !models.has(style)) models.set(style,{close:scooterModel(style,true),far:scooterModel(style,false)});
+    const model=models.get(style);
+    const n = L.length, m = new THREE.InstancedMesh(model ? model.far : geos[kind], kind === 'palm' ? mats.tree : mats.inst, n); m.name = 'nh-' + kind + '-' + key; let cx = 0, cz = 0;
     for (let i = 0; i < n; i++) { const [x, z, rot, s, c] = L[i]; Q.setFromAxisAngle(UPV, rot); M4.compose(PV.set(x, 0, z), Q, SC.set(s, s, s)); m.setMatrixAt(i, M4); col.setRGB(c[0] / 255, c[1] / 255, c[2] / 255); m.setColorAt(i, col); cx += x; cz += z; }
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); m.userData.c = [cx / n, cz / n]; m.userData.hill = false; meshes.push(m);
+    if(model) {
+      const radius=Math.max(...L.map(([x,z])=>Math.hypot(x-cx/n,z-cz/n)));
+      rows.push({m,model,radius});
+      m.boundingSphere.radius+=.4;
+    }
   }
   { const byKey = new Map(meshes.map((m) => [m.name.slice(3), m])); for (const c of tcols) { c.im = byKey.get(c.tk) || null; delete c.tk; } }
   // 看的地方（測試、截圖）：每條路中間、照路的方向
   for (const rd of S.roads) { if (spots.views[rd.key]) continue; const P = rd.pts; let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (L < 150) continue; let acc = 0; for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + l >= L * 0.45) { const t = (L * 0.45 - acc) / l, ux = (P[i][0] - P[i - 1][0]) / l, uz = (P[i][1] - P[i - 1][1]) / l; spots.views[rd.key] = [P[i - 1][0] + ux * l * t, P[i - 1][1] + uz * l * t, Math.atan2(-uz, ux)]; break; } acc += l; } }
   info.poles = poles.length;
-  return { meshes, poles, info, spots, tex, UV };
+  return { meshes, poles, info, spots, tex, UV, updateScooters, disposeScooters };
 }
 
 return { nhStreetPrep, nhStreetBuild, NH_STREET_TEXT };
