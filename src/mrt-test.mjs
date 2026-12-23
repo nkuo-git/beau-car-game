@@ -97,9 +97,18 @@ check(info.street >= 20 && info.onRoad.length === 0, `${info.street} street coll
 // 直接量成品網格，避免站房又移回對稱位置，或出口旁的大樓再次被避讓區刪掉。
 const exterior = await p.evaluate(() => {
   const D = window.__D(), M = D.M, S = M.stations[0], pos = S.group.getObjectByName('mrt-walls').geometry.attributes.position;
+  let fenceStart=Infinity, fenceEnd=-Infinity, vents=0;
   let west = Infinity, east = -Infinity, high = 0, piers = 0, blocked = 0;
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i), y = pos.getY(i), v = pos.getZ(i);
+    if (Math.abs(v-27.19)<0.01 && y<2.1) {
+      fenceStart=Math.min(fenceStart,u);
+      fenceEnd=Math.max(fenceEnd,u);
+    }
+    if (Math.abs(v)>11 && Math.abs(v)<13.2 && y>14 && y<20) {
+      if(Math.abs(u+31.05)<0.01) vents|=1;
+      if(Math.abs(u-61.05)<0.01) vents|=2;
+    }
     if (y > 18 && Math.abs(v) < 14) { west = Math.min(west, u); east = Math.max(east, u); }
     if (u > 45 && u < 66 && v < -20) high = Math.max(high, y);
   }
@@ -112,8 +121,10 @@ const exterior = await p.evaluate(() => {
       if (r && r.d < r.w / 2) blocked++;
     }
   }
-  return { west, east, high, piers, blocked };
+  return { west, east, high, piers, blocked, fenceStart, fenceEnd, vents };
 });
+check(exterior.vents===3,'港墘站東西兩端都有百葉立面');
+check(exterior.fenceStart<-61 && exterior.fenceEnd>137,'高工校門兩側圍欄延伸各約 100 公尺');
 check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
   `Gangqian roof follows the mapped platform, exit 1 under a building, pier corners clear of lanes ${JSON.stringify(exterior)}`);
 
@@ -143,6 +154,7 @@ let q = await pos(-75, -9); await p.evaluate((q) => { const D = window.__D(); D.
 // 固定街道與室內視角，直接輸出遊戲畫布供比對。
 for (const [name,...args] of [
   ['gate',38,9,2.3,36,28,4.5], ['station',-58,7,2.3,-15,9,9], ['east',79,-10,2.4,32,-12,10],
+  ['schoolWest',-51,12,2.6,-31,25,4], ['schoolEast',125,11,2.6,99,26,4],
   ['hall',0,-22,14.3,0,-10,14.3], ['platform',-6,5,14.2,10,6,14.6], ['bridge',19,-6.7,18.4,19,7,18.2],
 ]) {
   const data=await p.evaluate(a=>window.__stationView(...a),args);
