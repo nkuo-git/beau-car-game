@@ -99,6 +99,7 @@ const exterior = await p.evaluate(() => {
   const D = window.__D(), M = D.M, S = M.stations[0], pos = S.group.getObjectByName('mrt-walls').geometry.attributes.position;
   let fenceStart=Infinity, fenceEnd=-Infinity, vents=0;
   let west = Infinity, east = -Infinity, high = 0, piers = 0, blocked = 0;
+  const approach = [[], []];
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i), y = pos.getY(i), v = pos.getZ(i);
     if ((Math.abs(v-27.19)<0.01 || Math.abs(v-21.19)<0.01) && y<2.1) {
@@ -114,15 +115,21 @@ const exterior = await p.evaluate(() => {
   }
   for (const c of M.street) {
     const [u, v] = S.loc(c.x, c.z);
-    if (Math.abs(u) > 65 || Math.abs(v) > 2) continue;
-    piers++;
+    if (Math.abs(u) > 205 || Math.abs(v) > 3 || c.h < 8) continue;
+    if (u < -32 || u > 62) approach[u<0?0:1].push(Math.round(u));
+    else piers++;
     for (const a of [-c.hx, c.hx]) for (const b of [-c.hz, c.hz]) {
       const r = D.VIL.neihu.roadAt(...S.toW(u + a, v + b));
       if (r && r.d < r.w / 2) blocked++;
     }
   }
-  return { west, east, high, piers, blocked, fenceStart, fenceEnd, vents };
+  return { west, east, high, piers, blocked, fenceStart, fenceEnd, vents, approach };
 });
+const [westPiers,eastPiers] = exterior.approach;
+const supported = xs => xs.sort((a,b)=>a-b).every((u,i)=>!i || u-xs[i-1]<=33);
+check(Math.min(...westPiers)<-180 && Math.max(...eastPiers)>160 &&
+  supported([-205,...westPiers,-28]) && supported([57,...eastPiers,180]) && !exterior.blocked,
+  '港墘站兩端高架有連續橋墩，柱腳四角都在車道外 '+JSON.stringify(exterior.approach));
 check(exterior.vents===3,'港墘站東西兩端都有百葉立面');
 check(exterior.fenceStart<-95 && exterior.fenceEnd>133,'圍牆從籃球場延伸到停車場，港墘路口依校界退縮');
 check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
@@ -153,6 +160,9 @@ const pos = (u, v, si = 0) => p.evaluate(([u, v, si]) => { const M = window.__D(
 let q = await pos(-75, -9); await p.evaluate((q) => { const D = window.__D(); D.drv.teleport({ x: q.x, z: q.z, heading: q.h }); window.__dstep(40); }, q);
 // 固定街道與室內視角，直接輸出遊戲畫布供比對。
 for (const [name,...args] of [
+  ['west',-182,9,2.55,-135,9,5], ['eastRoad',188,-9,2.55,150,-10,4.5],
+  ['exit1',96,-10,2.55,62,-17,5], ['gateWide',39,9,2.55,39,27,4.8],
+  ['entry',40,31,2.1,43,52,8], ['court',20,129,3,10,141,9],
   ['campus',23,164,157,24,77,0], ['field',-74,55,4,-60,95,2],
   ['westShops',-143,-9,2.4,-110,-24,6], ['eastShops',101,-6,2,94,-24,6],
   ['garden',13,92,2,33,115,9], ['gate',38,9,2.3,36,28,4.5], ['station',-58,7,2.3,-15,9,9], ['east',79,-10,2.4,32,-12,10],

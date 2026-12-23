@@ -194,6 +194,12 @@ function nhStreetBuild(ctx) {
   const KO = N.mrtIn || null; // 第 80 批：捷運站（大廳、出口、兩邊的翼）下面不放東西（椰子、路燈會穿過大廳的地板）
   const ok = (x, z, jx = 2.5) => inBox(x, z, 2) && !nearJ(x, z, jx) && Math.hypot(x - entP[0], z - entP[1]) > 45 && !(KO && KO(x, z));
 
+  function stationUV(x,z) {
+    const s=N.gangqian;
+    if(!s) return [Infinity,Infinity];
+    const a=x-s.x,b=z-s.z;
+    return [a*s.ux+b*s.uz,b*s.ux-a*s.uz];
+  }
   // ==== 1 停著的機車 ====
   for (const rd of S.roads) {
     const w = rd.r.w, sw = rd.r.sw, jn = rd.key === 'jn', off = jn ? (w >= 9 ? w / 2 - 0.55 : w / 2 + 0.1) : w / 2 + 0.75, stepS = 0.85; // 機車 1.4 公尺長、車頭朝房子：窄的那段（7 公尺）停到路緣上，不然會伸進車道（車道在 w/4）
@@ -203,8 +209,23 @@ function nhStreetBuild(ctx) {
         if (run <= 0) { const r = hh(rd.ri * 7 + side + 3, n); if (r < (jn ? 0.5 : 0.12)) { run = jn ? 5 + Math.floor(hh(n, 2) * 10) : 2 + Math.floor(hh(n, 2) * 4); } else { gap = Math.floor((jn ? 2 : 8) + hh(n, 3) * (jn ? 6 : 22)); return; } }
         const px = x + rx * side * off, pz = z + rz * side * off; run--;
         if (!ok(px, pz, 3) || nearCross(px, pz, 2.5) || otherRoad(px, pz, rd.r, jn ? 1.2 : 0.5)) return; // 巷子口不停（會擋到巷子出來的車道）
+        const [u,v]=stationUV(px,pz);
+        if(rd.key==='nh' && Math.abs(u)<204 && (Math.abs(v)<6 || (v>0 && u>-104) || (v<0 && u>-69 && u<110))) return;
         const rot = rotOf(rx * side, rz * side) + (hh(n, 4) - 0.5) * 0.3; // 車頭朝房子那邊
         addInst('scooter', px, pz, rot, 0.95 + hh(n, 5) * 0.15, SCOL[Math.floor(hh(n, 6) * SCOL.length)], { t: 'box', x: px, z: pz, hx: 0.85, hz: 0.35, rot, h: 1.1 }); info.scooters++; });
+    }
+  }
+  // 老公寓前的機車集中停在人行道外緣，騎樓下仍能通行。沿用可碰撞、可移除的機車模型。
+  if(N.gangqian) {
+    const {x,z,ux,uz}=N.gangqian, rot=rotOf(uz,-ux);
+    for(const [start,v,count] of [[83,-19.3,7],[96,-19.25,6]]) {
+      for(let i=0;i<count;i++) {
+        const u=start+i*0.91, px=x+ux*u-uz*v, pz=z+uz*u+ux*v;
+        if(!ok(px,pz,3) || nearCross(px,pz,2.5)) continue;
+        const tint=SCOL[Math.floor(hh(i,start)*SCOL.length)];
+        addInst('scooter',px,pz,rot,0.98,tint,{t:'box',x:px,z:pz,hx:0.85,hz:0.35,rot,h:1.1});
+        info.scooters++;
+      }
     }
   }
   // ==== 2 停車格＋停著的車（環山路）====
@@ -228,6 +249,9 @@ function nhStreetBuild(ctx) {
   for (const rd of S.roads) {
     if (rd.key !== 'nh') continue; const w = rd.r.w, off = w / 2 + 1.0; let n = 0;
     for (const side of [-1, 1]) along(rd, 9, 4.5 + (side > 0 ? 0 : 4.5), (x, z, ux, uz, rx, rz) => { n++; const px = x + rx * side * off, pz = z + rz * side * off; if (!ok(px, pz, 4) || nearCross(px, pz, 3) || otherRoad(px, pz, rd.r)) return;
+      // 港墘的中央是橋墩與綠籬，校園及出口改種闊葉樹。
+      const [u,v]=stationUV(px,pz);
+      if(Math.abs(u)<204 && (Math.abs(v)<6 || Math.abs(u)<65 || (v>0 && u>-104 && u<136))) return;
       addInst('palm', px, pz, hh(n, 20) * TAU, 0.85 + hh(n, 21) * 0.3, [255, 255, 255], { t: 'circle', x: px, z: pz, r: 0.3, h: 9 }); info.palms++; });
   }
   // ==== 4 路燈（三條路；look.js 晚上最近的幾支真的有光：燈頭在 pole + f·2.2、高 7.6）====
