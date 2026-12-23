@@ -141,6 +141,16 @@ export function detailAV12(car) {
       group.push(new THREE.TorusGeometry(r,w,8,48).rotateY(Math.PI/2-s*.48).translate(...center.toArray()));
     }
     lens.push(new THREE.SphereGeometry(.024,24,16).scale(.65,1,1).translate(...center.toArray()));
+    // 透鏡內側的散熱環，外側日行燈下方的分段反光片。
+    for(let j=0;j<8;j++) {
+      const a=.58+j*.043;
+      strip(mesh,t=>head(a+.028*t,.21,.035),t=>head(a+.028*t,.41,.035),4);
+    }
+    line(led,t=>head(.61+.31*t,.49,.038),.0035,12);
+    for(const [r,h] of [[.017,.005],[.01,.009]]) {
+      alloy.push(new THREE.TorusGeometry(r,.0018,6,32).rotateY(Math.PI/2-s*.48)
+        .translate(center.x+h,center.y,center.z+s*h*.48));
+    }
     // 前保桿兩側的斜刀和車尾散熱網。
     honeycomb(front,s,.485,.26,10,5);
     honeycomb(rear,s,.4,.496,9,7);
@@ -153,6 +163,21 @@ export function detailAV12(car) {
       line(red,t=>tail(s*(z+.079*t),.842,.032),.007);
     }
     line(alloy,t=>tail(s*(.34+.51*t),.888,.023),.0025);
+    // 尾燈的獨立燈腔和燈條下的排熱槽。
+    for(const z of [.51,.68]) line(mesh,t=>tail(s*(z+.025*t),.802+.079*t,.024),.0028);
+    for(let j=0;j<3;j++) {
+      const y=.733+.016*j;
+      strip(mesh,t=>rear(s*(.39+.32*t),y,.013),t=>rear(s*(.39+.32*t),y+.006,.029));
+    }
+    for(let j=0;j<9;j++) {
+      const z=.37+j*.047;
+      line(alloy,t=>tail(s*(z+.018*t),.803,.027),.0016,3);
+    }
+    // 中央格柵直柵與前分流器下緣。
+    for(let j=0;j<7;j++) {
+      const z=.031+j*.058;
+      line(mesh,t=>vec(2.366-.36*z*z,.199+.18*t,s*z),.003,4);
+    }
   }
   // 側面進氣口的後壁在 0.84 公尺，兩片導流板伸到 0.965 公尺。
   for (const s of [-1,1]) {
@@ -219,6 +244,7 @@ export function detailAV12(car) {
   }
   for(const z of [-.115,0,.115]) {
     alloy.push(new THREE.TorusGeometry(.034,.0035,10,48).rotateY(Math.PI/2).translate(-2.351,.315,z));
+    for(const r of [.027,.031]) alloy.push(new THREE.TorusGeometry(r,.0017,6,40).rotateY(Math.PI/2).translate(-2.354,.315,z));
     dark.push(new THREE.CircleGeometry(.031,48).rotateY(-Math.PI/2).translate(-2.348,.315,z));
   }
   const metal=(color,roughness,metalness)=>new THREE.MeshStandardMaterial({

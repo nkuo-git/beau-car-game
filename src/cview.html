@@ -31,6 +31,10 @@ if (a80) spec = { ...spec, wheels: { ...spec.wheels, style: a80.supraRim } };
 const S = buildCar(spec, carGeos(gltf.scene), { paint: Q.get('paint') || spec.paint, tint: Q.get('tint') === 'dark' ? 0.75 : undefined, wide: Q.has('wide') ? (await import('./wide.js')).WIDE[key] : undefined });
 if (detail) detail.detailR34(S);
 if (a80) a80.detailSupra(S);
+if (Q.has('detail') && ['chiron','jesko','sp3','gtr','gc8'].includes(key)) {
+  const {sportDetail}=await import('./sport-detail.js');
+  sportDetail(S,key);
+}
 if (avDetail) avDetail.detailAV12(S);
 if (Q.has('wide')) S.setWide(true);
 if (Q.has('kit')) S.setKit(Q.get('kit'));

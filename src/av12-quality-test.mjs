@@ -6,7 +6,8 @@ import { serve, browser } from './lod-serve.mjs';
 const srv = await serve(path.join(import.meta.dirname, '../docs'));
 const b = await browser();
 try {
-  for (const [key, trial] of [['aventador',false],['aventador',true],['supra',true]]) {
+  const keys = ['aventador','supra','chiron','jesko','sp3','gc8','gtr'];
+  for (const [key, trial] of [['aventador',false],...keys.map(k=>[k,true])]) {
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -19,7 +20,8 @@ try {
     await p.route('**/game.js?*', async r => {
       const response = await r.fetch();
       const anchor = 'const RACE = { on: false, frame: raceFrame };';
-      const body = (await response.text()).replace(anchor, anchor +
+      // 只測載入與切換零件，避免每次切換同時重畫整間車庫。
+      const body = (await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {').replace(anchor, anchor +
         'window.testCar = () => ({S, GAME, cur, car: CARS[cur], half: lookCaps(renderer).half});');
       await r.fulfill({ response, body });
     });
@@ -37,6 +39,16 @@ try {
     const results = await p.evaluate(() => {
       const {S, GAME, cur, car, half} = window.testCar();
       const states = [], kits = [];
+      // 曲面深度若取到車身外，零件頂點會被拉回車身中央。
+      if (['chiron','jesko','sp3','gc8','gtr'].includes(cur)) {
+        S.body.getObjectByName(cur+'-ultra').traverse(o=>{
+          if (!o.isMesh || o.material.map) return;
+          const pos=o.geometry.attributes.position;
+          for(let i=0;i<pos.count;i++) {
+            if(!(Math.abs(pos.getX(i))>1.4)) throw Error(cur+' 的車頭或車尾零件超出取樣範圍');
+          }
+        });
+      }
       if (cur === 'supra') {
         for (const k of ['stock','track','bomex']) {
           S.setKit(k);
@@ -45,7 +57,7 @@ try {
       }
       let disposed = 0;
       function record() {
-        const group = S.body.getObjectByName(cur === 'supra' ? 'supra-ultra' : 'av12-ultra');
+        const group = S.body.getObjectByName(cur === 'aventador' ? 'av12-ultra' : cur + '-ultra');
         const map = S.paint.envMap;
         if (group) map.addEventListener('dispose', () => disposed++);
         let triangles = 0;
@@ -75,11 +87,13 @@ try {
     const [first, high, ultra, normal] = results.states;
     assert.deepEqual(first,trial ? ultra : normal);
     assert.deepEqual(high,normal);
-    assert.deepEqual(normal.slice(0,3),[false,false,false]);
-    assert.deepEqual(ultra.slice(0,3),[true,true,true]);
+    // 試玩 R34 原本各級都有專用的反射貼圖，降畫質須保留。
+    const shared = trial && key === 'gtr';
+    assert.deepEqual(normal.slice(0,3),[false,shared,false]);
+    assert.deepEqual(ultra.slice(0,3),[true,true,key === 'aventador' || key === 'supra']);
     assert.ok(ultra[3] > normal[3]);
-    console.log('ok 只有超高增加立體零件、反射與鍛造框');
-    assert.equal(results.disposed,trial ? 2 : 1);
+    console.log('ok 超高畫質增加立體零件、保留各車款的輪圈設定');
+    assert.equal(results.disposed,shared ? 0 : trial ? 2 : 1);
     assert.ok(results.states.every(s=>s[4]==='matte'));
     console.log('ok 降級釋放貼圖、恢復面數、保留消光漆');
     await p.close();
