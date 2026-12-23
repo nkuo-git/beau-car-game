@@ -725,6 +725,30 @@ for (const [k, cx, cz, lx, lz, nm] of LM7) {
 perf.edge = await shotAt('7i-hills-edge', S7.sp, 'air', { at: [S7.box[2] - 60, 25, (S7.box[1] + S7.box[3]) / 2], look: [S7.box[2] + 300, 40, (S7.box[1] + S7.box[3]) / 2 - 100] });
 console.log('7 perf', JSON.stringify(perf));
 // ==== 7s 第 72 批：內湖的街景（照 Nick 2026-11-07 的照片；nhstreet.js）====
+const scooters=await p.evaluate(()=>{
+  const D=window.__D(), V=D.VIL, N=V.neihu;
+  const items=V.colliders.filter(c=>c.im?.name.startsWith('nh-scooter-jn-'));
+  const crossings=N.data.cross.filter(c=>c.jn);
+  const clear=items.every(c=>crossings.every(({p,ang,w})=>{
+    const dx=c.x-p[0], dz=c.z-p[1], cs=Math.cos(ang), sn=Math.sin(ang);
+    return Math.abs(dx*cs+dz*sn)>2.35 || Math.abs(dz*cs-dx*sn)>w/2+.9;
+  }));
+  const bike=items[0];
+  if(!bike) return {};
+  const {x,z,im,ti}=bike, offset=ti*16;
+  const saved=im.instanceMatrix.array.slice(offset,offset+16);
+  const view=y=>N.update({position:{x,y,z}});
+  view(2);
+  const close=im.geometry;
+  view(180);
+  const far=im.geometry;
+  view(2);
+  const same=im.geometry===close && saved.every((n,i)=>im.instanceMatrix.array[offset+i]===n);
+  N.update(D.dcam);
+  return {count:items.length,clear,same,crossings:crossings.length,close:close.index.count/3,far:far.index.count/3};
+});
+check(scooters.count>100 && scooters.clear && scooters.crossings===4 && scooters.same && scooters.close>2*scooters.far,
+  '江南街機車避開行穿線，遠近切換後位置不變 '+JSON.stringify(scooters));
 const S7s = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I = V.info.neihu, st = I.street, ND = N.data.nodes, nx = (i) => ND[i * 2], nz = (i) => ND[i * 2 + 1];
   const segs = []; N.data.roads.forEach((r) => { if (r.cls > 4) return; for (let i = 1; i < r.n.length; i++) segs.push([nx(r.n[i - 1]), nz(r.n[i - 1]), nx(r.n[i]), nz(r.n[i]), r.w, r.ow]); });
   const segD = (px, pz, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9; let t = ((px - s[0]) * dx + (pz - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(s[0] + dx * t - px, s[1] + dz * t - pz); };
