@@ -338,6 +338,21 @@ function nhStreetBuild(ctx) {
       });
     }
   }
+  // 麗山國中斜對面。停在店前鋪面靠路的一側，留出巷口和行穿線。
+  if (N.lm?.lishan?.sign) {
+    const {p:[x,z],ang}=N.lm.lishan.sign, ux=Math.cos(ang), uz=Math.sin(ang);
+    for(const [start,count] of [[-104,8],[-88,6],[-60,8],[-47,5],[-34,9]]) {
+      for(let i=0;i<count;i++) {
+        const u=start+i*.96, v=11.86-.071*u, px=x+ux*u-uz*v, pz=z+uz*u+ux*v;
+        if(!ok(px,pz,3)||nearCross(px,pz,2.5)) continue;
+        const style=styles[Math.floor(hh(i+110+start,7)*styles.length)], key='ls-'+style;
+        const rot=rotOf(-uz,ux)+.09*Math.sin(u);
+        scooterTypes.set(key,style);
+        addInst('scooter',px,pz,rot,.97,WHITE,{t:'box',x:px,z:pz,hx:.85,hz:.35,rot,h:1.1},key);
+        info.scooters++;
+      }
+    }
+  }
   // 老公寓前的機車集中停在人行道外緣，騎樓下仍能通行。沿用可碰撞、可移除的機車模型。
   if(N.gangqian) {
     const {x,z,ux,uz}=N.gangqian, rot=rotOf(uz,-ux);

@@ -648,8 +648,14 @@ const LM = {};
   const parts = {
     bihu: { nm: '碧湖公園', outer: ring(314211284), g: { lake: ring(55038272), islet: ring(330357191), bridge: wayOf(236370956) } }, // 公園、碧湖（內湖大陂）、湖心小島、九曲橋
     nhps: { nm: '臺北市內湖區內湖國民小學', outer: relRing(4790869), g: { track: ring(608277929), pool: ring(608277923), court: ring(608283298), play: ring(1065754176), preschool: ring(1065754175), stage: ring(1065754177) } }, // 校地（圍牆）、操場、游泳池、籃球場
-    lishan: { nm: '臺北市立麗山國民中學', outer: relRing(4790962), g: { track: ring(173031168), field: ring(1067849369), court: ring(1067849370), southCourt: ring(1067849373), stage: ring(1067849371) } },
-    dgq: { nm: '大港墘公園', outer: ring(547805172), g: {} },
+    lishan: { nm: '臺北市立麗山國民中學', outer: relRing(4790962), g: { track: ring(173031168), field: ring(1067849369), court: ring(1067849370), southCourt: ring(1067849373), stage: ring(1067849371), lot: ring(243252945), eastLot: ring(243252974) } },
+    dgq: { nm: '大港墘公園', outer: ring(547805172), g: {
+      play: ring(606065891), ropes: ring(1178720726), plaza: ring(1178596126),
+      toilets: ring(1178596124), ramp: ring(1178720729), parking: ring(1178720725),
+      ...Object.fromEntries([606065882,606065883,606065884,606065885,606065886,606065887,606065888,
+        606065889,606065890,606319438,606319441,606370033,606370034,729461084,746352730,
+        1178596122,1178596123,1178596125,1178720723,1178720724].map(id=>['walk'+id,wayOf(id)])),
+    } },
     lib: { nm: '臺北市立圖書館西湖分館', outer: ring(168407498), g: {}, bld: 168407498 }, // 房子自己畫（一般的房子不要再畫一次）
     church: { nm: '湖光基督教會', outer: ring(371239214), g: {}, bld: 371239214 },
     mrt: { nm: '港墘站', outer: ring(243750311), g: {} }, // 捷運港墘站的站體（layer 2：本來就不當房子蓋）
@@ -659,6 +665,16 @@ const LM = {};
     const o = { nm: v.nm, p: fl(v.outer) };
     for (const [gk, gp] of Object.entries(v.g)) if (gp) o[gk] = fl(gp);
     const s = sg(v.outer, v.nm); if (s) o.sign = s;
+    // 內湖國小正門在江南街口，原本離主幹道最近的南翼穿堂是另一處入口。
+    if (k === 'nhps' && s) {
+      const a = v.outer.reduce((p,b)=>b[1]>p[1]?b:p);
+      const b = v.outer.find(p=>p[0]>a[0]+25 && Math.abs(p[1]-a[1])<22);
+      if (b) {
+        const ang = Math.atan2(b[1]-a[1],b[0]-a[0]);
+        o.passage = s.slice(0,2);
+        o.sign = [q(a[0]+11*Math.cos(ang)),q(a[1]+11*Math.sin(ang)),Math.round(ang*1000),v.nm];
+      }
+    }
     // 麗山國中有標 main 的出入口。用校界在該點的切線定校門方向。
     if (k === 'lishan') {
       const main = v.outer.findIndex(p => p === PT.get('1787109436'));
