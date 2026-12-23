@@ -21907,6 +21907,9 @@ function buildMrt(V, opt = {}) {
     addMesh(dgeo, signMat(dtex), sg, 'mrt-board');
     S.board = { cv: dc, g: dg, tex: dtex, txt: ['', ''] };
     addMesh(M.geometry(), mats.wall, sg, 'mrt-walls'); addMesh(G.geometry(), mats.glass, sg, 'mrt-glass'); addMesh(LI.geometry(), mats.light, sg, 'mrt-lights');
+    // 站外遠景保留建築、街景和玻璃，省略室內海報、電子看板與燈管。
+    S.interior = ['mrt-deco','mrt-board','mrt-lights'].map(name => sg.getObjectByName(name));
+    S.signs = sg.getObjectByName('mrt-signs');
     S.toW = toW; S.loc = (x, z) => { const dx = x - S.x, dz = z - S.z; return [dx * ux + dz * uz, dx * vx + dz * vz]; }; S.rot = rot;
     S.psd = []; for (const sd of [-1, 1]) for (const d of DOOR_U) S.psd.push({ sd, u: d, v: sd * PV0 }); // 月台門（門片兩片：另外的 InstancedMesh）
   }
@@ -22300,9 +22303,25 @@ function buildMrt(V, opt = {}) {
       if (sync) { const e = clock() / 1000 - abs; if (!Number.isFinite(e)) { /* 時鐘壞了：照 dt 走 */ } else if (Math.abs(e) > 2.5 && !P.ride && P.lvl < 2) abs += e; else abs += clamp(e * Math.min(1, dd), -0.25 * dd, 0.25 * dd); }
       lap = Math.floor(abs / CYCLE); time = abs - lap * CYCLE; trainsNow();
       if (camera) { camP[0] = camera.position.x; camP[1] = camera.position.z; }
-      let near = false; for (const S of stations) { const d = Math.hypot(S.x - camP[0], S.z - camP[1]); S.group.visible = d < 1500; if (d < 2600) near = true; }
-      carIM.visible = glsIM.visible = dorIM.visible = psdIM.visible = noseIM.visible = csIM.visible = stepIM.visible = gwIM.visible = near;
-      if (near) { drawTrains(); drawPsd(); drawSteps(); if (time - boardT > 1 || time < boardT) { boardT = time; drawBoards(); } zStep(dt); }
+      let near = false, detail = false;
+      for (const S of stations) {
+        const d = Math.hypot(S.x - camP[0], S.z - camP[1]);
+        S.group.visible = d < 1500;
+        S.signs.visible = d < 380;
+        for (const mesh of S.interior) mesh.visible = d < 180;
+        if (d < 180) detail = true;
+        if (d < 2600) near = true;
+      }
+      carIM.visible = glsIM.visible = dorIM.visible = noseIM.visible = csIM.visible = gwIM.visible = near;
+      psdIM.visible = stepIM.visible = detail;
+      if (near) {
+        drawTrains();
+        if (detail) {
+          drawPsd(); drawSteps();
+          if (time - boardT > 1 || time < boardT) { boardT = time; drawBoards(); }
+        }
+        zStep(dt);
+      }
       else if (Z.on) for (const a of Z.list) if (a.C) a.C.group.visible = false;
     },
     // 走路的人在 (px, pz)、腳下 py；回傳這一格要做的事
@@ -42539,7 +42558,7 @@ function createPedestrians(o = {}) {
     st.noRoute++;
     return false;
   }
-  // 修 10：內湖的人行道很窄：讓別人的時候不要讓到車道上（繞過停在人行道上的車才可以走到路上，那時候會看有沒有車來）
+  // 內湖的側線不能讓到車道上。繞過停車也要留在人行道，過街仍走斑馬線。
   const onLane = (p, x, z) => V.npcOnRoad && EDGES[p.route[p.ri]].kind === 'side' && V.npcOnRoad(x, z);
   function setWalk(p) { p.mode = 'walk'; p.run = p.age === 'kid' && R() < 0.45; p.lat = 0; p.latT = 0; }
   // 從現在的位置回到路網上（被撞、閃車、嚇跑之後）：最近、直直走得到的側線點
@@ -42811,11 +42830,18 @@ function createPedestrians(o = {}) {
       else if (same && (p.baseV < blockV + 0.25 || blockL > 1.6)) vt = Math.min(vt, Math.max(0, blockV + (blockL - 1.1) * 0.8));
       else {
         let side = blockLat > 0.05 ? -1 : blockLat < -0.05 ? 1 : 1; // 往沒有人的那邊（對面來的都往自己的右邊）
-        const gap = p.r + WS[11] + 0.12, lm = car ? 1.7 : 0.95; // 停著的車比較寬：可以讓遠一點（走到馬路上繞過去，那邊沒有車過來才走）
+        const gap = p.r + WS[11] + 0.12, lm = car ? 1.7 : 0.95; // 停著的車比較寬，可以在人行道內讓遠一點
         const want = clamp(p.lat + side * (gap - Math.abs(blockLat)), -lm, lm);
-        const cx = T.x + rx * want, cz = T.z + rz * want; p.latCar = car;
-        if (W.clearAt(cx, cz, 0.28) && (car ? !carComing(cx, cz, p.r + 0.3) : !onLane(p, cx, cz))) p.latT = want;
-        else { const w2 = clamp(p.lat - side * (gap + Math.abs(blockLat)), -lm, lm), x2 = T.x + rx * w2, z2 = T.z + rz * w2; if (W.clearAt(x2, z2, 0.28) && (car ? !carComing(x2, z2, p.r + 0.3) : !onLane(p, x2, z2))) p.latT = w2; else vt = Math.min(vt, blockL < 1 ? 0 : 0.4); }
+        const canPass = (offset) => {
+          const x = T.x + rx * offset, z = T.z + rz * offset;
+          return W.clearAt(x, z, 0.28) && !onLane(p, x, z) && (!car || !carComing(x, z, p.r + 0.3));
+        };
+        if (canPass(want)) p.latT = want;
+        else {
+          const other = clamp(p.lat - side * (gap + Math.abs(blockLat)), -lm, lm);
+          if (canPass(other)) p.latT = other;
+          else vt = Math.min(vt, blockL < 1 ? 0 : 0.4);
+        }
         if (blockL < 0.75) vt = Math.min(vt, 0.25);
       }
       // 迎面遇到認識的人：停下來聊天
@@ -42833,7 +42859,7 @@ function createPedestrians(o = {}) {
     }
     p.lat += clamp(p.latT - p.lat, -0.9 * h, 0.9 * h);
     if (p.lat !== 0) { // 往旁邊讓：不能讓到牆裡、樹裡（每一幀都看，讓不過去就少讓一點）
-      let la = p.lat; for (let k = 0; k < 6 && !(W.clearAt(tx + rx * la, tz + rz * la, p.r) && (p.latCar || !onLane(p, tx + rx * la, tz + rz * la))); k++) la *= 0.55;
+      let la = p.lat; for (let k = 0; k < 6 && !(W.clearAt(tx + rx * la, tz + rz * la, p.r) && !onLane(p, tx + rx * la, tz + rz * la)); k++) la *= 0.55;
       if (la !== p.lat) { if (la > -0.03 && la < 0.03) la = 0; p.lat = la; if (p.latT * la >= 0 && Math.abs(p.latT) > Math.abs(la)) p.latT = la; }
     }
     tx += rx * p.lat; tz += rz * p.lat;

@@ -1335,6 +1335,9 @@ function buildMrt(V, opt = {}) {
     addMesh(dgeo, signMat(dtex), sg, 'mrt-board');
     S.board = { cv: dc, g: dg, tex: dtex, txt: ['', ''] };
     addMesh(M.geometry(), mats.wall, sg, 'mrt-walls'); addMesh(G.geometry(), mats.glass, sg, 'mrt-glass'); addMesh(LI.geometry(), mats.light, sg, 'mrt-lights');
+    // 站外遠景保留建築、街景和玻璃，省略室內海報、電子看板與燈管。
+    S.interior = ['mrt-deco','mrt-board','mrt-lights'].map(name => sg.getObjectByName(name));
+    S.signs = sg.getObjectByName('mrt-signs');
     S.toW = toW; S.loc = (x, z) => { const dx = x - S.x, dz = z - S.z; return [dx * ux + dz * uz, dx * vx + dz * vz]; }; S.rot = rot;
     S.psd = []; for (const sd of [-1, 1]) for (const d of DOOR_U) S.psd.push({ sd, u: d, v: sd * PV0 }); // 月台門（門片兩片：另外的 InstancedMesh）
   }
@@ -1728,9 +1731,25 @@ function buildMrt(V, opt = {}) {
       if (sync) { const e = clock() / 1000 - abs; if (!Number.isFinite(e)) { /* 時鐘壞了：照 dt 走 */ } else if (Math.abs(e) > 2.5 && !P.ride && P.lvl < 2) abs += e; else abs += clamp(e * Math.min(1, dd), -0.25 * dd, 0.25 * dd); }
       lap = Math.floor(abs / CYCLE); time = abs - lap * CYCLE; trainsNow();
       if (camera) { camP[0] = camera.position.x; camP[1] = camera.position.z; }
-      let near = false; for (const S of stations) { const d = Math.hypot(S.x - camP[0], S.z - camP[1]); S.group.visible = d < 1500; if (d < 2600) near = true; }
-      carIM.visible = glsIM.visible = dorIM.visible = psdIM.visible = noseIM.visible = csIM.visible = stepIM.visible = gwIM.visible = near;
-      if (near) { drawTrains(); drawPsd(); drawSteps(); if (time - boardT > 1 || time < boardT) { boardT = time; drawBoards(); } zStep(dt); }
+      let near = false, detail = false;
+      for (const S of stations) {
+        const d = Math.hypot(S.x - camP[0], S.z - camP[1]);
+        S.group.visible = d < 1500;
+        S.signs.visible = d < 380;
+        for (const mesh of S.interior) mesh.visible = d < 180;
+        if (d < 180) detail = true;
+        if (d < 2600) near = true;
+      }
+      carIM.visible = glsIM.visible = dorIM.visible = noseIM.visible = csIM.visible = gwIM.visible = near;
+      psdIM.visible = stepIM.visible = detail;
+      if (near) {
+        drawTrains();
+        if (detail) {
+          drawPsd(); drawSteps();
+          if (time - boardT > 1 || time < boardT) { boardT = time; drawBoards(); }
+        }
+        zStep(dt);
+      }
       else if (Z.on) for (const a of Z.list) if (a.C) a.C.group.visible = false;
     },
     // 走路的人在 (px, pz)、腳下 py；回傳這一格要做的事
