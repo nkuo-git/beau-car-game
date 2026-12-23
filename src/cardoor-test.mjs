@@ -44,7 +44,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(600000);
 const errs = [], fails = [];
@@ -106,7 +106,13 @@ await p.addInitScript(() => {
   // 開著（want）到 t＝1 要幾格
   H.openFrames = (i) => { const R = H.rig(); let n = 0; for (; n < 120 && R.doors[i].t < 1; n++) step(1); return n; };
   H.shutFrames = (i) => { const R = H.rig(); let n = 0; for (; n < 120 && (R.doors[i].t > 0 || R.doors[i].on); n++) step(1); return n; };
-  H.board = (maxS = 10) => { const w = W(), modes = [], R = H.rig(); let n = 0, mx = 0; for (; n < maxS * 60; n++) { step(1); modes.push(w.mode); const r = H.rig(); if (r) for (const d of r.doors) mx = Math.max(mx, d.t); if (w.mode === 'off' && window.__D().drv) break; } return { modes: [...new Set(modes)], s: +(n / 60).toFixed(1), maxT: +mx.toFixed(2) }; };
+  // 量實際骨架。只看模式名稱會漏掉站直滑進車內的情形。
+  H.motion = () => {
+    const C = W().character, v = new window.__THREE.Vector3();
+    const height = name => C.group.getObjectByName(name).getWorldPosition(v).y - C.group.position.y;
+    return [height('hips'), height('footL'), height('footR')];
+  };
+  H.board = (maxS = 10, motion = null) => { const w = W(), modes = [], R = H.rig(); let n = 0, mx = 0; for (; n < maxS * 60; n++) { step(1); modes.push(w.mode); if (motion && w.mode === 'seat') motion.push(H.motion()); const r = H.rig(); if (r) for (const d of r.doors) mx = Math.max(mx, d.t); if (w.mode === 'off' && window.__D().drv) break; } return { modes: [...new Set(modes)], s: +(n / 60).toFixed(1), maxT: +mx.toFixed(2) }; };
   H.out = () => { const w = W(); let n = 0; for (; n < 600 && w.mode !== 'walk'; n++) step(1); step(10); return n; };
   H.start = () => { const d = window.__D().drv; d.setInput({ throttle: 1, brake: 1 }); window.__dstep(3); d.setInput({ throttle: 0, brake: 1 }); window.__dstep(80); d.setInput(null); window.__dstep(5); return d.engine; }; // AV12 要踩著煞車
   H.stop = (n = 90) => { const d = window.__D().drv; for (let i = 0; i < n; i++) { const v = d.telemetry().v; d.setInput(v > 0.15 ? { throttle: 0, brake: 1 } : v < -0.15 ? { throttle: 1, brake: 0 } : { throttle: 0, brake: 0, handbrake: 1 }); window.__dstep(1); } d.setInput(null); window.__dstep(2); };
@@ -137,9 +143,18 @@ if (FULL) {
   const in1 = await p.evaluate(() => {
     const D = window.__D(), W = D.walker, H = window.__H; let ok = false, k = 0;
     for (; k < 600 && !ok; k++) { ok = W.getIn(W.cars.find((c) => c.object === D.tripS.car)); if (!ok) H.step(1); }
-    const b = H.board(), D2 = window.__D(); return { ok, b, doors: H.doors(), drv: !!D2.drv, engine: D2.drv?.engine }; // __D() 是叫的那一下的樣子：坐好了再叫一次
+    const motion = [], b = H.board(10, motion), D2 = window.__D(); return { ok, b, motion, doors: H.doors(), drv: !!D2.drv, engine: D2.drv?.engine }; // __D() 是叫的那一下的樣子：坐好了再叫一次
   });
-  console.log('1', el(), JSON.stringify(in1));
+  const { motion: enter, ...entry } = in1;
+  console.log('1', el(), JSON.stringify(entry));
+  const transfer = (frames, name) => {
+    const first = frames[0], last = frames.at(-1);
+    check(frames.length >= 20 && first[0] - last[0] > 0.16 &&
+      frames.every(([h,l,r],i) => Number.isFinite(h+l+r) && (!i || Math.abs(h-frames[i-1][0]) < 0.085)) &&
+      frames.some(([,l,r]) => l-r > 0.07) && frames.some(([,l,r]) => r-l > 0.04),
+      name + '有屈膝、兩腳先後跨門檻，髖部高度連續（' + frames.length + ' 格）');
+  };
+  transfer(enter, '上車');
   check(in1.ok && in1.b.modes.join('>') === 'in>seat>off' && in1.b.maxT === 1 && in1.doors[DRV] === 1 && in1.drv && !in1.engine, `walking up to get in: the driver's door opened by itself, you sat down, the door is still open (doors ${JSON.stringify(in1.doors)}); engine off`);
   // ---- 2 發動、開出鐵捲門：時速 9 公里門自己甩上 ----
   const slam2 = await p.evaluate(() => {
@@ -155,12 +170,13 @@ if (FULL) {
   check(slam2.eng && slam2.fast > 0 && slam2.shut >= slam2.fast && slam2.frames <= 15 && !slam2.on && slam2.geo === GEO0 && slam2.out, `started the engine and drove out the roller door: past 9 km/h the open door slammed shut in ${slam2.frames} frames (car body back to its own meshes)`);
   // ---- 3 街上「下車」：門先開、人走出來、門開著；引擎還發動著。站在門旁邊：「上車 · GC8」＋「關車門」 ----
   const out3 = await p.evaluate(() => {
-    const D = window.__D(), H = window.__H, W = D.walker; const pressed = H.press2(); let mx = 0, n = 0;
-    for (; n < 600 && W.mode !== 'walk'; n++) { H.step(1); for (const d of H.rig().doors) mx = Math.max(mx, d.t); }
+    const D = window.__D(), H = window.__H, W = D.walker; const pressed = H.press2(), motion = []; let mx = 0, n = 0;
+    for (; n < 600 && W.mode !== 'walk'; n++) { H.step(1); if (W.mode === 'out') motion.push(H.motion()); for (const d of H.rig().doors) mx = Math.max(mx, d.t); }
     H.step(120); // 走出來以後 2 秒：門還開著
-    return { pressed, s: +(n / 60).toFixed(1), mx: +mx.toFixed(2), doors: H.doors(), voice: !!D.dvoice?.alive, engine: D.drv.engine, act: H.actText(), act2: H.act2(), near: window.__CDX().CD.near };
+    return { pressed, motion, s: +(n / 60).toFixed(1), mx: +mx.toFixed(2), doors: H.doors(), voice: !!D.dvoice?.alive, engine: D.drv.engine, act: H.actText(), act2: H.act2(), near: window.__CDX().CD.near };
   });
-  console.log('3', el(), JSON.stringify(out3));
+  transfer(out3.motion.reverse(), '下車');
+  console.log('3', el(), JSON.stringify({ ...out3, motion: undefined }));
   check(out3.pressed === '下車' && out3.doors[DRV] === 1 && out3.voice && out3.engine, `下車: the driver's door opened, you stepped out (${out3.s} s) and it stays open; the engine keeps running`);
   check(out3.act === `上車 · ${await p.evaluate(() => window.__H.nm())}` && out3.act2 === '關車門' && out3.near === DRV, `next to the open door: 「${out3.act}」 and 「${out3.act2}」`);
   const riOpen = await shot('3-open-out');

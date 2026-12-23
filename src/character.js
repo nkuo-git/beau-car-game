@@ -2155,12 +2155,12 @@ function footHome(M, k, out) { // 站好的時候腳在哪裡：腳跟平放的�
 }
 function resetFeet(S, M) { for (let k = 0; k < 2; k++) { const f = S.feet[k]; footHome(M, k, HOME); f.hx = HOME.hx; f.hz = HOME.hz; f.yaw = HOME.yaw; f.th = 0; f.air = false; f.s = 0; } }
 // 身體往前 dx、往左轉 dpsi：踩在地上的點在身體座標裡往後、反著轉（所以腳不會滑）
-function feetMove(S, dx, dpsi) {
-  if (!dx && !dpsi) return;
+function feetMove(S, dx, dpsi, dz = 0) {
+  if (!dx && !dz && !dpsi) return;
   const c = Math.cos(dpsi), s = Math.sin(dpsi);
   for (const f of S.feet) {
-    let x = f.hx - dx, z = f.hz; f.hx = x * c - z * s; f.hz = x * s + z * c; f.yaw -= dpsi;
-    x = f.ax - dx; z = f.az; f.ax = x * c - z * s; f.az = x * s + z * c; f.ayaw -= dpsi;
+    let x = f.hx - dx, z = f.hz - dz; f.hx = x * c - z * s; f.hz = x * s + z * c; f.yaw -= dpsi;
+    x = f.ax - dx; z = f.az - dz; f.ax = x * c - z * s; f.az = x * s + z * c; f.ayaw -= dpsi;
   }
 }
 const V_A = new THREE.Vector3(), V_B = new THREE.Vector3(), V_C = new THREE.Vector3(), Q_F = new THREE.Quaternion(), V_POLE = new THREE.Vector3();
@@ -2194,7 +2194,7 @@ function gaitStep(S, M, dt, speed, run) {
     } else { // 在空中
       if (!ft.air) liftOff(M, ft);
       ft.s = (ph - beta) / (1 - beta);
-      ft.lift = run ? (0.1 + 0.2 * Math.min(vh, 1.8)) * Lg : (0.07 + 0.09 * vh) * Lg * sstep(0, 0.3, step); // 第 34 批：走路腳抬高一點（膝蓋才會彎、不會像在滑）
+      ft.lift = run ? (0.1 + 0.2 * Math.min(vh, 1.8)) * Lg : (0.054 + 0.075 * vh) * Lg * sstep(0, 0.3, step); // 第 34 批：走路腳抬高一點（膝蓋才會彎、不會像在滑）
     }
   }
 }
@@ -2288,13 +2288,19 @@ function gaitBody(S, M, P, speed) {
     const aw = (0.06 + 0.05 * vh) * amp;
     P[CI.hy] += -(0.01 + 0.012 * vh) * s + 0.011 * s * (1 + vh) * amp * Math.cos(2 * TAU * (ph - 0.3));
     P[CI.hz] += -0.017 * s * (M.fem ? 1.25 : 1) * amp * Math.cos(TAU * (ph - 0.3));
-    P[CI.hw] += -aw * c2; P[CI.cw] += 1.5 * aw * c2;
+    P[CI.hw] -= aw * c2;
+    P[CI.cw] += 1.55 * aw * Math.cos(TAU * (ph - 0.035)); // 肩膀比骨盆晚一點轉
+    P[CI.cr] -= 0.022 * amp * Math.cos(TAU * (ph - 0.27));
     P[CI.hr] += 0.035 * (M.fem ? 1.5 : 1) * amp * Math.cos(TAU * (ph - 0.3));
     P[CI.hp] += -0.02 - 0.03 * vh; P[CI.sp] += -0.02 - 0.04 * vh;
-    const A = (0.15 + 0.35 * vh) * amp * (M.kid ? 1.2 : M.eld ? 0.55 : 1) * (M.fem ? 0.9 : 1); // 第 34 批：手擺大一點
+    const A = (0.13 + 0.31 * vh) * amp * (M.kid ? 1.2 : M.eld ? 0.55 : 1) * (M.fem ? 0.9 : 1); // 第 34 批：手擺大一點
     for (let k = 0; k < 2; k++) {
       const o = SO[k], sw = (k ? 1 : -1) * A * Math.cos(TAU * (ph - 0.05)); // 右手跟左腳一起往前
-      P[o + X_SF] += sw + 0.02; P[o + X_EL] += 0.1 + 0.1 * vh + 0.6 * Math.max(0, sw); P[o + X_SA] += 0.02 * vh; P[o + X_WF] += 0.1 * Math.max(0, -sw);
+      const forearm = (k ? 1 : -1) * A * Math.cos(TAU * (ph - 0.115));
+      P[o + X_SF] += sw - 0.04 * amp;
+      P[o + X_EL] += (0.08 + 0.12 * vh) * amp + 0.45 * Math.max(0, forearm);
+      P[o + X_SA] += 0.018 * vh + 0.025 * Math.abs(sw);
+      P[o + X_WF] -= 0.17 * forearm;
     }
   } else {
     P[CI.hy] += -(0.035 + 0.02 * vh) * s - 0.025 * s * Math.cos(2 * TAU * (ph - b / 2));
@@ -2354,6 +2360,39 @@ const recoilAmt = (S) => (S.rec > 3 ? 0 : S.rec < 0.035 ? S.rec / 0.035 : Math.e
 // 坐著：屁股（椅面）在 y＝0.45；骨盆稍微往後倒、背稍微彎
 const SEAT = 0.45;
 function sitHipJ(M) { return SEAT + 0.085 * M.s * M.limbK; }
+// 跨過門檻。髖部先後坐，肩和頭避開車頂，兩腳分時落地；左右車門互為鏡像。
+function transferPose(S, M, P, { q, side, low }) {
+  const drop = sstep(0.06, 0.69, q), bend = Math.sin(PI * sstep(0, 1, q));
+  const turn = side * bend, duck = (0.38 + 0.24 * low) * bend;
+  baseStand(M, P);
+  P[CI.hy] = lerp(P[CI.hy], sitHipJ(M) + M.hipsY - M.hipJY - 0.065 * low, drop);
+  P[CI.hx] -= 0.07 * M.s * bend;
+  P[CI.hz] += 0.044 * M.s * turn;
+  P[CI.hp] -= 0.23 * duck; P[CI.sp] -= 0.47 * duck; P[CI.cp] -= 0.30 * duck;
+  P[CI.cw] += 0.28 * turn; P[CI.cr] -= 0.10 * turn;
+  P[CI.kp] += 0.45 * duck; P[CI.kw] += 0.23 * turn;
+  for (let k = 0; k < 2; k++) {
+    const o = SO[k], outside = (k ? 1 : -1) === side;
+    P[o + X_SF] += (outside ? 0.28 : 0.78) * bend + 0.45 * drop;
+    P[o + X_SA] += (outside ? 0.49 : 0.12) * bend;
+    P[o + X_EL] += (outside ? 0.62 : 0.31) * bend + 0.51 * drop;
+    P[o + X_FI] += 0.38 * bend;
+  }
+  fk(P, S.Q); S.HP[0] = P[CI.hx]; S.HP[1] = P[CI.hy]; S.HP[2] = P[CI.hz];
+  for (let k = 0; k < 2; k++) {
+    const b = SIDE_B[k], sd = k ? 1 : -1, outside = sd === side;
+    const lift = outside ? sstep(0.49, 0.98, q) : sstep(0.04, 0.61, q);
+    const arc = Math.sin(PI * lift), reach = outside ? sstep(0.05, 0.72, q) : lift;
+    const x = 0.005 * M.s + (M.thigh + 0.04 * M.s) * reach;
+    const z = sd * (M.hipZ + 0.014 * M.s + 0.065 * M.s * arc);
+    V_A.set(x, M.ankleY + M.s * (0.16 * arc + 0.115 * lift), z);
+    V_POLE.set(1, 0.3, sd * (0.08 + 0.32 * arc));
+    footQ(-sd * (0.14 + 0.18 * arc), -0.23 * arc, Q_F);
+    ik2(M, S.Q, S.HP, b.thigh, b.shin, M.thigh, M.shin, V_A, V_POLE, true, Q_F, b.foot);
+  }
+  S.home = false; S.tuckY = 0;
+  toesIK(S, M);
+}
 function sitBody(S, M, P, o) {
   baseStand(M, P);
   P[CI.hy] = sitHipJ(M) + (M.hipsY - M.hipJY); P[CI.hx] = 0;
@@ -2599,9 +2638,12 @@ function animate(C, S, dt, o) {
   if (S.lastRy !== null && C.plant) { dpsi = Math.atan2(Math.sin(ry - S.lastRy), Math.cos(ry - S.lastRy)); if (Math.abs(dpsi) > 1.2) { dpsi = 0; S.home = false; } }
   S.lastRy = ry;
   let gait = false;
-  if (STAND[st]) {
+  if (o.transfer) {
+    transferPose(S, M, P, o.transfer);
+    if (o.transfer.kind === 'out') S.bt = S.bd;
+  } else if (STAND[st]) {
     if (!S.home) { resetFeet(S, M); S.home = true; }
-    feetMove(S, speed * dt, dpsi);
+    feetMove(S, o.stepX ?? speed * dt, dpsi, o.stepZ);
     baseStand(M, P);
     gait = st === 'walk' || st === 'run' || ((st === 'aim' || st === 'shoot') && speed > 0.15);
     if (gait) { gaitStep(S, M, dt, speed, st === 'run'); gaitBody(S, M, P, speed); } else { idleFeet(S, M, dt); idleBody(S, M, P, S.time); }

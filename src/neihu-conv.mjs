@@ -421,6 +421,34 @@ function placeAlong(r, side, R0) {
   const order = ROADS.map((r, i) => i).sort((a, b) => ROADS[a].cls - ROADS[b].cls);
   for (const i of order) for (const s of [1, -1]) placeAlong(ROADS[i], s, R0);
 }
+// 江南街的小彎多，短路段放不下一排房子。跨段沿中心線量距離，再補齊兩邊的店屋。
+// 已有建築、車道、巷口和人行道仍由佔用格保留。用獨立的亂數，避免改到其他區。
+for (const r of ROADS) if (r.nm === '江南街') {
+  const path = r.n.map(i => NODE[i]), dist = [0], R = rng(243);
+  for (let i=1; i<path.length; i++) dist.push(dist[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
+  function at(s) {
+    const i = dist.findIndex(d=>d>=s), a = path[i-1], b = path[i], t = (s-dist[i-1])/(dist[i]-dist[i-1]);
+    return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
+  }
+  for (const side of [-1,1]) {
+    for (let s=1; s+4.5<dist.at(-1);) {
+      let advance = 0.5;
+      fit: for (const w of [10.6,6.2,4.5]) {
+        if (s+w>dist.at(-1)) continue;
+        const a=at(s), b=at(s+w), l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+        const u=(b[0]-a[0])*side/l, v=(b[1]-a[1])*side/l;
+        for (const depth of [15,12,9.5,7]) {
+          const offset=r.w/2+r.sw+1.1+depth/2;
+          const p=rectPts((a[0]+b[0])/2-v*offset,(a[1]+b[1])/2+u*offset,u,v,(l-0.12)/2,depth/2);
+          if (!rectFree(p)) continue;
+          BLD.push({ p, f: R()<0.55?5:4, h:0, st:resStyles[Math.floor(R()*resStyles.length)], kind:'apartments', gen:1, e:[depth>=9?2:1,0,0,0], back:false });
+          paintPoly(p,2); FILL.n++; advance=w; break fit;
+        }
+      }
+      s+=advance;
+    }
+  }
+}
 // （舊的：圓外面一圈補的公寓；現在範圍外是山，不補）
 console.log(`buildings filled in: ${FILL.n}; total ${BLD.length}`);
 
@@ -619,8 +647,8 @@ const LM = {};
   const sg = (P, nm) => { const s = P && signAt(P); return s ? [q(s[0]), q(s[1]), Math.round(s[2] * 1000), nm] : null; };
   const parts = {
     bihu: { nm: '碧湖公園', outer: ring(314211284), g: { lake: ring(55038272), islet: ring(330357191), bridge: wayOf(236370956) } }, // 公園、碧湖（內湖大陂）、湖心小島、九曲橋
-    nhps: { nm: '臺北市內湖區內湖國民小學', outer: relRing(4790869), g: { track: ring(608277929), pool: ring(608277923), court: ring(608283298) } }, // 校地（圍牆）、操場、游泳池、籃球場
-    lishan: { nm: '臺北市立麗山國民中學', outer: relRing(4790962), g: {} },
+    nhps: { nm: '臺北市內湖區內湖國民小學', outer: relRing(4790869), g: { track: ring(608277929), pool: ring(608277923), court: ring(608283298), play: ring(1065754176), preschool: ring(1065754175), stage: ring(1065754177) } }, // 校地（圍牆）、操場、游泳池、籃球場
+    lishan: { nm: '臺北市立麗山國民中學', outer: relRing(4790962), g: { track: ring(173031168), field: ring(1067849369), court: ring(1067849370), southCourt: ring(1067849373), stage: ring(1067849371) } },
     dgq: { nm: '大港墘公園', outer: ring(547805172), g: {} },
     lib: { nm: '臺北市立圖書館西湖分館', outer: ring(168407498), g: {}, bld: 168407498 }, // 房子自己畫（一般的房子不要再畫一次）
     church: { nm: '湖光基督教會', outer: ring(371239214), g: {}, bld: 371239214 },
@@ -631,6 +659,14 @@ const LM = {};
     const o = { nm: v.nm, p: fl(v.outer) };
     for (const [gk, gp] of Object.entries(v.g)) if (gp) o[gk] = fl(gp);
     const s = sg(v.outer, v.nm); if (s) o.sign = s;
+    // 麗山國中有標 main 的出入口。用校界在該點的切線定校門方向。
+    if (k === 'lishan') {
+      const main = v.outer.findIndex(p => p === PT.get('1787109436'));
+      if (main >= 0) {
+        const a = v.outer[(main + v.outer.length - 1) % v.outer.length], b = v.outer[(main + 1) % v.outer.length];
+        o.sign = [...fl([v.outer[main]]), Math.round(Math.atan2(a[1]-b[1], a[0]-b[0])*1000), v.nm];
+      }
+    }
     if (v.bld) { const b = bldOf(v.bld); if (b) b.lm = 1; }
     LM[k] = o;
   }
