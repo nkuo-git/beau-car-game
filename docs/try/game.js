@@ -20761,7 +20761,7 @@ function mrtKeepOut(N) {
       [GQ_SPAN.west - 1, GQ_SPAN.east + 1, -GQ_EDGE, GQ_EDGE],
       [-1, 65, -53, -20], [-7, 27, 11, 23],
       // 公車亭到路緣都要留空，否則內湖路自動產生的圍牆會擋住候車區。
-      [10, 58, 16, 32], [19, 57, 32, 58], [-55, -10, 16, 27], [10, 29, 30, 47]);
+      [-64, 140, 19, 30], [10, 58, 16, 32], [19, 57, 32, 58], [-55, -10, 16, 27], [10, 29, 30, 47]);
     else R.push([-(PL + 2.5), PL + 2.5, -(PV1 + 1.8), PV1 + 1.8]);
     for (const e of entDefs(st.nm).map(entOf)) { const ua = Math.min(e.u0, e.u1 + 1.8 * e.dir), ub = Math.max(e.u0, e.u1 + 1.8 * e.dir); R.push([ua - 1.2, ub + 1.2, Math.min(e.v0, e.v1) - 1.2, Math.max(e.v0, e.v1) + 1.2]); R.push([e.bu0 - 1, e.bu1 + 1, Math.min(e.s * CV, e.v0), Math.max(e.s * CV, e.v0)]);
       // 站牌前的樹冠不要擋住出入口。
@@ -20863,12 +20863,38 @@ function gangqianShell(M, G, YP, ceil) {
     // 站底整片包覆，外緣折斜收向高架梁，端面不另掛站牌。
     const base = YP - 3.55;
     M.bx(west,east,base,YP-1.42,...[s*3.3,s*8].sort((a,b)=>a-b),ALU);
-    strip(west,east,[s*8,YP-1.42],[v,YP+0.15],2.13,WHITE,LGRY,WHITE);
+
     M.bx(west,east,base-0.2,base,...(s>0?[0,8]:[-8,0]),WHITE);
     for (const u of [west,east]) {
       const d = u === west ? -1 : 1;
       for (let z=4; z<10; z+=1.5) M.vqU(u+d*0.14,s*z-0.016,s*z+0.016,YP-1.45,sill,STEEL,d<0);
       M.bx(u-0.19,u+0.19,sill,ceil+2,s*8.5-0.14,s*8.5+0.14,orange);
+    }
+    // 兩端的折板、外側設備塔與百葉。站底往外懸挑，折角收回月台。
+    const span = (a,b) => s > 0 ? [a,b] : [-b,-a];
+    strip(west,east,[s*8,YP-1.42],[s*12.6,YP-0.24],2.13,ALU,LGRY,WHITE);
+    for (const [a,b,d] of [[west,west+5,-1],[east-5,east,1]]) {
+      const face = d < 0 ? a : b;
+      const panel = (l,r,y,h,col,off) => M.vqU(face+d*off,...span(l,r),y,h,col,d<0);
+      M.bx(a,b,YP-2.35,ceil+3.42,...span(11,13.25),WHITE,null,{ny:STEEL});
+      M.bx(a-0.42,b+0.42,ceil+3.42,ceil+3.76,...span(7.4,13.68),ALU);
+      M.bx(a-0.16,b+0.16,YP-1.4,sill+0.28,...span(8.8,11.1),WHITE);
+      M.bx(a,b,YP-2.44,YP-1.7,...span(10.4,13.52),LGRY);
+      panel(11.08,13.19,sill+0.35,ceil+2.96,rim,0.025);
+      for (let j=0;j<22;j++) {
+        const y=sill+0.43+j*0.26;
+        panel(11.1,13.17,y,y+0.13,ALU,0.05);
+      }
+      for (const y of [YP-1.38,YP+0.02,sill]) panel(3.45,13.24,y,y+0.036,rim,0.21);
+      for (const z of [9.1,10.82,12.23]) panel(z,z+0.035,YP-1.4,sill,rim,0.2);
+      M.bx(face-0.14,face+0.14,sill+0.89,sill+1.04,...span(3.4,11),ALU);
+      // 外緣直框、上簷和分片線
+      M.bx(face-0.33,face+0.33,YP-1.45,ceil+3.45,...span(12.78,13.3),WHITE);
+      M.bx(face-1.16,face+1.16,ceil+3.72,ceil+4.12,...span(5.3,13.79),LGRY);
+      for(let z=6;z<13;z+=1.18) M.vqU(face+d*1.17,...span(z,z+0.036),ceil+3.73,ceil+4.1,rim,d<0);
+      // 斜撐與深色陰影縫
+      strip(a,b,[s*7.85,base+0.18],[s*11.8,base+1.11],0.54,LGRY,rim,ALU);
+      M.bx(a,b,base-0.46,base-0.23,...span(2.2,8),ALU);
     }
     for (let u=west;u<east;u+=2) {
       if (s>0) M.hq(u,u+0.03,-8,8,base-0.22,STEEL,false);
@@ -20945,20 +20971,58 @@ function nhvsGate(M, LI, solid) {
     M.bx(u + 0.1, u + 4.9, 0.48, 0.94, 24.8, 26.3, [0.21, 0.39, 0.14]);
     solid(u, u + 5, 24.7, 26.4, 0.94);
   }
+  // 校門中心 u=38，兩側各延伸 100m。高工側在捷運出口背後，留出側門和車道。
+  const trees = [];
+  for (const [start,end] of [[-62,20],[54,138]]) {
+    for (let a=start; a<end; a+=4) {
+      const b=Math.min(end,a+4), z=27;
+      if (!solid(a,b,z,z+0.54,2.08)) continue;
+      M.bx(a,b,0,0.63,z,z+0.5,rose);
+      M.bx(a,b,0.63,0.72,z-0.04,z+0.54,CONC);
+      M.bx(a,a+0.35,0.7,2.14,z,z+0.5,rose);
+      M.bx(a-0.04,a+0.39,2.14,2.23,z-0.04,z+0.54,WHITE);
+      for (const y of [0.86,1.93]) M.bx(a,b,y,y+0.07,z+0.15,z+0.24,navy);
+      for (let x=a+0.48;x<b;x+=0.19) {
+        M.vqV(z+0.19,x,x+0.046,0.72,2.05,navy,false);
+        M.vqV(z+0.2,x,x+0.046,0.72,2.05,navy,true);
+      }
+      M.hq(a,b,27.55,30,0.09,[0.25,0.41,0.15]);
+      M.bx(a,b,0,1.15+0.2*Math.cos(a),z+0.56,z+1.45,[0.14,0.32,0.13]);
+      if ((a-start)%8===0 && (a>50 || a<-55 || a>2)) trees.push([a+1,24.8,6.6+Math.sin(a)]);
+      if ((a-start)%16===0 && (a>50 || a<-32 || a>2)) {
+        const x=a+0.5;
+        if (!solid(x-0.12,x+0.12,19,19.24,7)) continue;
+        M.prism(x,19.12,0.1,0,7,STEEL);
+        M.bx(x-0.07,x+0.07,6.9,7.04,17,19.16,STEEL);
+        M.bx(x-0.21,x+0.21,6.78,7.06,16.4,17.5,ALU);
+        LI.hq(x-0.15,x+0.15,16.48,17.4,6.77,WHITE,false);
+      }
+    }
+  }
   // 側門車道分隔桿與兩側樹冠。
   for (let v = 26; v <= 31; v++) {
     M.prism(50.2, v, 0.1, 0, 0.86, YEL);
     M.prism(50.2, v, 0.11, 0.62, 0.74, WHITE);
   }
-  for (const [u, v, h] of [[-53,25,6],[-48,25,7],[-43,25,6],[-38,25,7],[-33,25,6],[55, 27, 6], [52, 39, 7], [57, 42, 5], [23, 35, 7], [27, 43, 5]]) {
+  for (const [u, v, h] of [...trees,[-53,24,8],[-48,24,9],[-43,24,8],[-38,24,9],[-33,24,8],[55, 27, 6], [52, 39, 7], [57, 42, 5], [23, 35, 7], [27, 43, 5]]) {
+    if (!solid(u-0.27,u+0.27,v-0.27,v+0.27,h)) continue;
     M.prism(u, v, 0.27, 0, h, BROWN);
-    solid(u - 0.27, u + 0.27, v - 0.27, v + 0.27, h);
-    for (let k = 0; k < 4; k++) {
-      const x = u + 1.6 * Math.cos(k * 2), z = v + 1.4 * Math.sin(k * 2), y = h + k * 0.42;
-      const edge = i => [x + 2.65 * Math.cos(i * TAU / 7), y + 0.32 * Math.sin(i * 4), z + 2.65 * Math.sin(i * TAU / 7)];
-      for (let i = 0; i < 7; i++) {
-        M.tri(edge(i + 1), edge(i), [x, y + 2.1, z], [0.18 + k * 0.028, 0.42, 0.19]);
-        M.tri(edge(i), edge(i + 1), [x, y - 1.7, z], [0.12, 0.29, 0.14]);
+    // 不規則的兩圈枝葉，靠站牌的樹向路緣探出，底部留出行人淨空。
+    const overhang = u < -30;
+    for (let k=0; k<(overhang?6:4); k++) {
+      const x=u+1.65*Math.cos(k*2), z=v+1.4*Math.sin(k*2)-(overhang?0.97*k:0);
+      const y=h+Math.sin(u+k)*0.7+k*0.31, r=overhang?3.1:2.55;
+      const pt=(i,top)=>{
+        const angle=(i%7)*TAU/7+(top?0.23:0);
+        const radius=r*(0.84+0.17*Math.cos(angle*3+u+k));
+        return [x+radius*Math.cos(angle),y+(top?1:-0.79)+0.36*Math.sin(angle*2+u),z+radius*Math.sin(angle)];
+      };
+      for(let i=0;i<7;i++) {
+        const a=pt(i,false), b=pt(i+1,false), c=pt(i+1,true), d=pt(i,true);
+        const green=0.36+0.06*Math.sin(u+k+i);
+        M.tri(d,c,[x,y+2.35,z],[0.23,green+0.12,0.16]);
+        M.quad(b,a,d,c,[0.15,green,0.12]);
+        M.tri(a,b,[x,y-2.08,z],[0.11,green-0.09,0.09]);
       }
     }
   }
@@ -21121,6 +21185,11 @@ function gangqianStreet(M, G, LI, solid) {
   LI.hq(-51,-44,21,21.2,2.84,light,false);
   for(const u of [-51.7,-47.5,-43.3]) M.prism(u,23,0.1,0,2.86,STEEL);
   G.vqV(23,-51.7,-43.3,0.3,2.84,GQ_GLASS);
+  for (const x of [-51.7,-43.3]) {
+    M.bx(x-0.12,x+0.12,0.16,2.84,20.86,23,DARK);
+    for (const d of [-1,1]) M.vqU(x+d*0.13,21,22.86,0.45,2.54,[0.76,0.71,0.55],d<0);
+    solid(x-0.12,x+0.12,20.86,23,2.84);
+  }
   M.bx(-51,-44,0.39,0.52,22.22,22.87,BROWN);
   solid(-51.8,-43.2,22.22,23.1,2.86);
   for(const [a,b] of [[-55,-32],[-27,31],[42,48],[53,60]]) M.bx(a,b,0.04,0.18,18.25,18.49,RED);
@@ -57722,7 +57791,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 68; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 69; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
