@@ -480,6 +480,30 @@ const jn = await p.evaluate(()=>{
   return {names:new Set(names).size, towers:rows.filter(b=>b.f>8&&!b.jn.shops.length).length};
 });
 check(jn.names===area.signed && area.signed>=39 && jn.towers===2, '江南街固定店面、退縮住宅和拱門通車 '+JSON.stringify(jn));
+const campus = await p.evaluate(()=>{
+  const V=window.__D().VIL, N=V.neihu.data;
+  const {nhps,lishan,dgq}=N.lm;
+  const {p:[x,z],ang}=lishan.sign;
+  const fronts=N.bld.filter(b=>!b.mrt && b.ls);
+  const along=fronts.flatMap(b=>b.P.map(([X,Z])=>(X-x)*Math.cos(ang)+(Z-z)*Math.sin(ang)));
+  const stores=fronts.flatMap(b=>b.ls.shops.map(s=>s[2]).filter(Boolean));
+  const clear=(X,Z)=>!V.colliders.some(c=>{
+    const dx=X-c.x,dz=Z-c.z,cs=Math.cos(c.rot||0),sn=Math.sin(c.rot||0);
+    return c.t==='circle' ? Math.hypot(dx,dz)<c.r+.3 :
+      Math.abs(cs*dx-sn*dz)<c.hx+.3 && Math.abs(sn*dx+cs*dz)<c.hz+.3;
+  });
+  const open=Array.from({length:9},(_,i)=>clear(290,1245+i*.5)).every(Boolean);
+  return {west:Math.min(...along),east:Math.max(...along),stores,
+    gate:nhps.sign.p,wing:nhps.passage?.[0],open,arch:!clear(291.9,1247),
+    zones:[dgq.play,dgq.ropes,dgq.plaza].map(p=>p?.length)};
+});
+check(campus.west<=-100 && campus.east>=100 && area.lishanFront>=15 && area.parked>=25 &&
+  ['莉山早點','優希 兒童體操','文成教育'].every(s=>campus.stores.includes(s)),
+  '麗山國中校門兩側各百公尺、諧音店面和露天停車場 '+JSON.stringify(campus));
+check(Math.hypot(campus.gate[0]-961, campus.gate[1]-1148)<2 && campus.wing?.[0]>1040,
+  '內湖國小正門在江南街口，南翼穿堂另在公車站旁');
+check(area.paths===20 && campus.zones.every(n=>n>10) && campus.open && campus.arch,
+  '大港墘公園沿地圖步道、兩座遊戲區與廣場，草坡涵洞中間可通行、兩側擋得住');
 const entries = await p.evaluate(() => {
   const V=window.__D().VIL;
   return ['nhps','lishan'].map(key=>{
