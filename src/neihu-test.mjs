@@ -465,6 +465,21 @@ check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.col
 const area = I1.info.district;
 check(area.street>=20 && area.nhps>=5 && area.lishan>=3 && area.passage===1, '港墘到教會、兩校教室與穿堂 '+JSON.stringify(area));
 check(area.jiangnan>=60, '江南街沿街門面 '+area.jiangnan);
+const jn = await p.evaluate(()=>{
+  const V=window.__D().VIL, rows=V.neihu.data.bld.filter(b=>b.jn);
+  const names=rows.flatMap(b=>b.jn.shops.map(s=>s[2])).filter(Boolean);
+  // 由大街穿過拱門進巷，沿著車身的寬度檢查，避免側牆或舊房子的碰撞盒擋住。
+  for(let i=0;i<=40;i++) {
+    const x=625+i*.285, z=1387+i*.41;
+    for(const c of V.colliders) {
+      if(c.t!=='box'||!c.g) continue;
+      const dx=x-c.x, dz=z-c.z, cs=Math.cos(c.rot), sn=Math.sin(c.rot);
+      if(Math.abs(cs*dx-sn*dz)<c.hx+1 && Math.abs(sn*dx+cs*dz)<c.hz+1) return {blocked:i};
+    }
+  }
+  return {names:new Set(names).size, towers:rows.filter(b=>b.f>8&&!b.jn.shops.length).length};
+});
+check(jn.names===area.signed && area.signed>=39 && jn.towers===2, '江南街固定店面、退縮住宅和拱門通車 '+JSON.stringify(jn));
 const entries = await p.evaluate(() => {
   const V=window.__D().VIL;
   return ['nhps','lishan'].map(key=>{

@@ -185,6 +185,7 @@ function nhStreetBuild(ctx) {
   const tkey = (x, z) => Math.floor((x - AX) / TT) + ',' + Math.floor((z - AZ) / TT);
   const addInst = (kind, x, z, rot, s, c, col) => { const key = tkey(x, z); let L = tiles[kind].get(key); if (!L) tiles[kind].set(key, (L = [])); L.push([x, z, rot, s, c]); if (col) { col.tk = kind + '-' + key; col.ti = L.length - 1; colliders.push(col); tcols.push(col); } }; // tk 要跟 InstancedMesh 的名字（'nh-' 後面）一樣，下面才接得上 im（neihu-test 7s 會查）
   const SCOL = ['#e8e8e8', '#2b2b2b', '#c62f25', '#1f5fae', '#f3c623', '#6a6a6a', '#2a8a4a', '#ffffff', '#8a3a8a', '#d9d9d9', '#3b3b3b', '#f28c28'].map(col255);
+  const JN_COL = [1,5,0,10,9,1,3,7,1,2,5,10].map(i=>SCOL[i]);
   const CCOL = ['#e9e9e9', '#2a2a2a', '#8c8c8c', '#c62f25', '#1f3f7a', '#d9d9d9', '#ffffff', '#5a6a7a', '#f3c623', '#3a4a3a', '#ffffff', '#b0b0b0'].map(col255);
 
   // ---- 沿著路走：fn(x, z, ux, uz, rx, rz, s, L, poly)（rx rz＝開過去的右手邊）----
@@ -212,7 +213,8 @@ function nhStreetBuild(ctx) {
         const [u,v]=stationUV(px,pz);
         if(rd.key==='nh' && Math.abs(u)<204 && (Math.abs(v)<6 || (v>0 && u>-104) || (v<0 && u>-69 && u<110))) return;
         const rot = rotOf(rx * side, rz * side) + (hh(n, 4) - 0.5) * 0.3; // 車頭朝房子那邊
-        addInst('scooter', px, pz, rot, 0.95 + hh(n, 5) * 0.15, SCOL[Math.floor(hh(n, 6) * SCOL.length)], { t: 'box', x: px, z: pz, hx: 0.85, hz: 0.35, rot, h: 1.1 }); info.scooters++; });
+        const colors=jn && x>=495 && x<=685 ? JN_COL : SCOL;
+        addInst('scooter', px, pz, rot, 0.95 + hh(n, 5) * 0.15, colors[Math.floor(hh(colors===JN_COL?n+side:n, 6) * colors.length)], { t: 'box', x: px, z: pz, hx: 0.85, hz: 0.35, rot, h: 1.1 }); info.scooters++; });
     }
   }
   // 老公寓前的機車集中停在人行道外緣，騎樓下仍能通行。沿用可碰撞、可移除的機車模型。

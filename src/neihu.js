@@ -60,7 +60,45 @@ const NEIHU_KEEP = []; // race.src.js：賽道旁邊的樹不要種在聯外道�
 const RIDGE_Z = 232; // 越野車場（圍籬 z 196、外面一圈地形到 z 229）南邊：內湖北邊那道矮山脊從這裡起
 // 世界本來的草地（village.js 的 ground、race.src.js 的賽道草地）在哪裡：內湖的山在這上面平的地方壓低一點（草地蓋過去），範圍裡面挖掉（carveWorld）
 const worldGround = (x, z) => (x >= -1450 && x <= -62 && Math.abs(z) <= 880) || (x > -62 && x <= 1300 && Math.abs(z) <= 1150);
-const NEIHU_TEXT = [...new Set([...D.names.map((n) => n[0]).join(''), ...D.stations.map((s) => s[0]).join(''), ...D.nsigns.map((s) => s[3]).join(''), ...SHOPS.join(''), ...SHOP_PRE.join(''), ...SHOP_KIND.join(''), ...SHOP_SUB.join(''), ...BOARD.join(''), ...'地圖資料©OpenStreetMap貢獻者到了', ...NH_STREET_TEXT, ...MRT_TEXT, ...VD_TEXT, ...REST_TEXT, ...VDS_TEXT].filter((ch) => ch.charCodeAt(0) > 0x2e80))].join('');
+// 江南街兩旁的街廓。端點用遊戲公尺，面向街道時從右排到左。
+// 各戶記面寬比例、用途、虛構招牌、底色、字色和側招。看不清的店只做門窗。
+const JN_ROWS = [
+  [[499,1474],[517,1462.6],13,4,'white',[
+    [6,'meal','茗福燒臘','fff9dc','c44e37'],[7,'cart','汪家福州乾麵','732253','fff2bc']]],
+  [[519,1461.4],[526,1457],13,4,'white',[[8,'steps','韓饗宮','28242a','e7d6ac','韓式料理']]],
+  [[528,1455.5],[551,1443],13,5,'red',[
+    [5,'tea','珉茶','cfb073','362f2a'],[4,'plain'],[5,'wood','炭烤吐司','eddeca','654938'],
+    [5,'tea','得甄 烏龍茶','1960ae','fafafa']]],
+  [[553,1447],[578,1433],9,12,'stone',[]],
+  [[572,1428.8],[581,1423.7],5,1,'stone',[[9,'mart','萊樂福 24H','f3f0dd','225699']]],
+  [[595,1416],[624,1397.4],12,5,'orange',[
+    [5.7,'tea','可布可 熟成紅茶','123950','ffecca','紅茶'],[5.6,'cart','八芳雲吉 鍋貼','b52119','ffedaf','鍋貼'],
+    [2.3,'door'],[4.3,'meal','海南雞飯','f6c04c','382115','海南雞飯'],[4.6,'meal','豐和便當','f9dfc3','352827'],
+    [5,'tea','鮮喝到 台灣茶','f3f5eb','956c28','台灣茶'],[4.4,'plain','藍舍','1743a4','ffffff'],
+    [2.2,'door'],[5.6,'meal','港味榮華餐館','b72231','ffdeae'],[4,'shutter','早點 刈包','fff6e5','ae3434']]],
+  [[637.5,1388.3],[665,1363],10,5,'orange',[
+    [5,'tea','上羽林 鮮奶茶','282627','fef5e7','瑞康診療所'],[3.3,'salon','采藝造型','211e22','d6b67e'],
+    [4.7,'salon','小霖髮廊','13896f','f8fff1','髮廊'],[4,'meal','米咖盒餐','ffece4','984756'],
+    [4,'cart','大腹 雞湯粥麵','184932','efdb9b'],[4,'wood','沖繩飯糰','faf6ee','292622'],
+    [2.4,'door'],[4.8,'tea','一沐晴','829d91','ffffff'],[4.2,'meal','小辣椒早餐','e88c9c','64253c'],
+    [4,'plain','春禾','213353','edd5a6'],[5.4,'tea','多睡五分 茶','f8f7ef','434751']]],
+  [[676,1353],[688,1342],9,5,'grey',[
+    [5,'shutter','小楠亭','d05a2b','fff7de'],[4,'plain'],[5,'plain','行動配件','eee7cd','262738']]],
+  [[661,1334],[636,1357],9,12,'silver',[]],
+  [[620,1379],[600,1392],8,5,'sand',[
+    [6,'tea','約好紅茶商行','1c304e','e6c886'],[2,'door'],[5,'cart','通花魷魚羹','f4efda','c92322','魷魚羹'],
+    [6,'clinic','瑞光好牙醫','684337','ffefcf','牙醫'],[5,'cart','老灶牛肉麵','f5cf55','85291d']]],
+  [[600,1392],[584,1402.4],7,5,'grey',[
+    [4,'cart'],[5,'tea','珍煮單','332624','ecd2af'],[5,'tea','麥緹 鮮奶茶','222122','ede4cd']]],
+  [[561.5,1416],[546,1424.4],6,5,'red',[
+    [6,'meal','喜漁 酸菜魚','163776','fff9e4'],[2,'door'],[6,'print','晶典數位印刷','255bae','ffffff','數位印刷'],
+    [4,'cart','涼麵小館','ffffe5','7a4031'],[3,'wood','吐司堡','e8daca','493424']]],
+  [[532,1432],[520,1438],6,5,'red',[
+    [6,'wood'],[4,'plain'],[5,'meal','雞肉飯','802124','f4d8a9']]],
+  [[506,1446.5],[494,1454.5],6,4,'grey',[[4,'meal','堂湯屋','f9f7ed','282828'],[6,'shutter']]]
+];
+const JN_SIGNS = JN_ROWS.flatMap(row=>row[5]).filter(shop=>shop[2]);
+const NEIHU_TEXT = [...new Set([...D.names.map((n) => n[0]).join(''), ...D.stations.map((s) => s[0]).join(''), ...D.nsigns.map((s) => s[3]).join(''), ...JN_SIGNS.flat().join(''), ...SHOPS.join(''), ...SHOP_PRE.join(''), ...SHOP_KIND.join(''), ...SHOP_SUB.join(''), ...BOARD.join(''), ...'地圖資料©OpenStreetMap貢獻者到了', ...NH_STREET_TEXT, ...MRT_TEXT, ...VD_TEXT, ...REST_TEXT, ...VDS_TEXT].filter((ch) => ch.charCodeAt(0) > 0x2e80))].join('');
 function neihuFonts(ms = 1500) {
   const f = typeof document !== 'undefined' && document.fonts;
   if (!f || !f.load) return Promise.resolve();
@@ -236,6 +274,32 @@ function facadeAtlas(aniso) {
     put(63, (g2, w, h) => { for (let x = 0; x < w; x += 31) { g2.fillStyle = '#2e7d4a'; g2.fillRect(x, 0, 16, h); g2.fillStyle = '#f2f2ee'; g2.fillRect(x + 16, 0, 15, h); }
       // 第 63 格下半部仍是雨棚；上面空出的三小格給鐵窗、冷氣風扇和櫥窗。
       const rect = (x,y,w,h,c) => { g2.fillStyle=c; g2.fillRect(x,y,w,h); };
+      // 餐館的後場、茶鋪的茶罐和公寓的小磁磚。下面 35% 仍留給條紋雨棚。
+      rect(2,90,120,67,'#292522');
+      rect(5,93,114,9,'#6e5641'); rect(18,96,88,2,'#ffebb9');
+      rect(9,103,75,49,'#595350'); rect(15,115,65,5,'#afa28e');
+      for(let j=0;j<4;j++) {
+        rect(12+j*17,103,16,10,'#ecd3a1');
+        rect(14+j*17,104,11,7,['#8c3325','#c59441','#704e33','#b95c3e'][j]);
+        rect(14+j*17,126,12,9,'#9b9a90'); rect(13+j*17,124,14,2,'#cbc8b4');
+      }
+      rect(85,103,26,44,'#513e31'); rect(89,107,17,30,'#efe1c1');
+      for(let i=0;i<8;i++) rect(91,109+3*i,12-i%3,1,'#994339');
+      rect(4,136,112,4,'#c4bfaf'); rect(5,140,110,14,'#595047');
+      rect(125,90,84,67,'#241c1a');
+      for(let i=0;i<7;i++) rect(127+12*i,92,2,63,'#815534');
+      for(let i=0;i<2;i++) {
+        const y=110+i*19;
+        rect(128,y+10,78,3,'#a57952');
+        for(let j=0;j<6;j++){
+          const x=132+j*12;
+          rect(x,y,8,10,['#9a6a39','#b6af94','#423332'][j%3]);
+          rect(x,y-1,8,2,'#e8c27a'); rect(x+3,y+3,2,5,'#f0d9b9');
+        }
+      }
+      for(const x of [143,189]) {rect(x,91,1,9,'#b9a786'); rect(x-4,99,9,4,'#ffe3a5');}
+      rect(212,90,35,67,'#b4aba2');
+      for(let i=0;i<7;i++) for(let j=0;j<13;j++) rect(212+i*5,90+j*5,4,4,(i+3*j)%5?'#faf7f4':'#efefeb');
       rect(4,4,102,83,'#434d50');
       for (let i=0;i<3;i++) {
         const x = 6+i*33;
@@ -288,6 +352,32 @@ function shopAtlas(aniso) {
       const ch = [...nm], step = Math.min(36, (h - 14) / ch.length); g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = `900 ${Math.min(30, step * 0.86)}px ${SANS}`;
       ch.forEach((k, j) => g2.fillText(k, w / 2, 7 + step * (j + 0.5) + (h - 14 - step * ch.length) / 2));
     }); }
+  // 沿用同一張貼圖，右側未用的 128×1664 留給江南街，最多 40 橫招和 12 側招。
+  let side = 0, row = 0;
+  for (const [,kind,name,bg,fg,blade] of JN_SIGNS) {
+    if (row>=40 || (blade && side>=12) || uv[name]) throw new Error('江南街招牌重複或超出貼圖範圍');
+    reg(name,1920,34*row++,128,34,(p,w,h)=>{
+      p.fillStyle='#'+bg; p.fillRect(0,0,w,h);
+      if(kind==='mart') {
+        for(const y of [1,29]) { p.fillStyle='#2375c1'; p.fillRect(0,y,w,4); }
+        p.fillStyle='#f15b77'; p.fillRect(0,6,w,3);
+      } else if(kind==='tea'||kind==='meal') {
+        p.strokeStyle='#'+fg; p.strokeRect(3,3,w-6,h-6);
+      } else if(kind==='print'||kind==='salon') {
+        p.fillStyle='#8cdcaa'; p.fillRect(0,29,w,3);
+      }
+      T(p,name,64,kind==='mart'?19:17,kind==='mart'?16:22,'#'+fg,116);
+    });
+    if (!blade) continue;
+    reg('側'+name,1920+side%4*32,1360+Math.floor(side/4)*100,32,100,(p,w,h)=>{
+      const dark=kind==='clinic'?'#602269':blade.includes('診')?'#254789':'#'+bg;
+      const ink=blade.includes('診')?'#ffe277':'#'+fg;
+      p.fillStyle=dark; p.fillRect(0,0,w,h); p.strokeStyle=ink; p.strokeRect(2,2,w-4,h-4);
+      const dy=Math.min(29,88/blade.length);
+      [...blade].forEach((ch,j)=>T(p,ch,16,50+(j-(blade.length-1)/2)*dy,Math.min(dy,23),ink,26));
+    });
+    side++;
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
   return { tex: t, uv, names };
 }
@@ -514,8 +604,8 @@ function buildNeihu(V, opt = {}) {
     const m = Math.min(0.3, L * 0.05), y0 = 2.95, y1 = y0 - 0.38, x0 = a[0] + ux * m, z0 = a[1] + uz * m, x1 = c[0] - ux * m, z1 = c[1] - uz * m, U = (L - 2 * m) / 3;
     const striped = k1 < 0.3, ac = striped ? [255, 255, 255] : AWN[Math.floor(k2 * AWN.length)], cl = striped ? 63 : 20;
     const Pt = [[x0, y0, z0], [x1, y0, z1], [x1 + ox * dep, y1, z1 + oz * dep], [x0 + ox * dep, y1, z0 + oz * dep]];
-    quad3(g, Pt, [[0, 0], [U, 0], [U, 0.6], [0, 0.6]], cl, ac);
-    quad3(g, [Pt[0], Pt[3], Pt[2], Pt[1]], [[0, 0], [0, 0.6], [U, 0.6], [U, 0]], cl, shade(ac, 0.72));
+    quad3(g, Pt, [[0, 0], [U, 0], [U, 0.35], [0, 0.35]], cl, ac);
+    quad3(g, [Pt[0], Pt[3], Pt[2], Pt[1]], [[0, 0], [0, 0.35], [U, 0.35], [U, 0]], cl, shade(ac, 0.72));
     wallQ(g, Pt[3][0], Pt[3][2], Pt[2][0], Pt[2][2], y1 - 0.22, y1, 0, U, 0, 0.15, cl, ac, ac);
   }
   function roofBits(g, b, bi, P, n, rc, top, col, sCell, anyE) {
@@ -560,7 +650,7 @@ function buildNeihu(V, opt = {}) {
   const resSt = new Set([0, 1, 2, 3, 7, 8]);
   let nb = 0, nArc = 0, nShed = 0, vSigns = [];
   // 港墘到湖光教會以車站軸線定位。沿用每棟的輪廓、騎樓和分區網格，校舍另依校界辨認。
-  const district = { jiangnan: 0, street: 0, nhps: 0, lishan: 0, passage: 0 };
+  const district = { jiangnan: 0, signed: 0, street: 0, nhps: 0, lishan: 0, passage: 0 };
   const KO = typeof mrtKeepOut === 'function' && typeof NH_MRT_V2 !== 'undefined' && NH_MRT_V2 ? mrtKeepOut(N) : [];
   N.gangqian = KO.find(r=>r.nm==='港墘'); // 沿車站軸線安排路邊停車與行道樹
   const station = N.gangqian;
@@ -579,6 +669,252 @@ function buildNeihu(V, opt = {}) {
     const box = (u,v,w,d,lo,hi,col) => boxG(g,...pt(u,v),w/2,d/2,rotOf(ux,uz),lo,hi,col);
     const face = (u,v,w,lo,hi,col) => wallQ(g,...pt(u-w/2,v),...pt(u+w/2,v),lo,hi,0,1,0,1,20,col);
     return { L, pt, box, face, ux, uz };
+  }
+  // 先替換臨街的舊輪廓，讓小地圖、路邊物件和碰撞都讀到同一排新房子。
+  const jnPlates = [], jnSides = [];
+  function placeRows() {
+    const rows = JN_ROWS.map(([a,b,depth,f,style,shops])=>{
+      const {pt,L,ux,uz}=facade(null,a,b);
+      const P=[a,b,pt(L,-depth),pt(0,-depth)], rect=[...pt(L/2,-depth/2),L/2,depth/2,rotOf(ux,uz)];
+      const forecourt=shops.length ? 3.4 : 10;
+      const zone=[pt(0,forecourt),pt(L,forecourt),P[2],P[3]];
+      return {P,rect,col:[rect],e:[0,0,0,0],f,st:0,h:4+(f-1)*3.2,jn:{style,shops,zone}};
+    });
+    const near=([x,z])=>x>475&&x<710&&z>1290&&z<1500;
+    const inside=p=>near(p) && rows.some(r=>inPoly(r.jn.zone,p[0],p[1]));
+    // 保留原建物索引。沿著長邊也取樣，避免跨過空地的舊店面留在花台前面。
+    for(const b of N.bld) {
+      if(b.mrt||b.lm||!b.P.some(near)) continue;
+      if(b.P.some(([x,z],i)=>{
+        const [X,Z]=b.P[(i+1)%b.P.length];
+        for(let j=0;j<6;j++) if(inside([x+(X-x)*j/6,z+(Z-z)*j/6])) return true;
+        return false;
+      }) || rows.some(r=>inPoly(b.P,r.rect[0],r.rect[1]))) b.mrt=true;
+    }
+    N.trees=N.trees.filter(p=>!inside(p));
+    N.bld.push(...rows);
+    // 舊的 L 形房子臨街一側已換成店面，後段仍沿著斜巷。
+    const a=[538,1502], b=[514,1484], {pt,L,ux,uz}=facade(null,a,b);
+    const rect=[...pt(L/2,-3),L/2,3,rotOf(ux,uz)];
+    N.bld.push({P:[a,b,pt(L,-6),pt(0,-6)],rect,col:[rect],f:4,h:0,st:8,e:[0,0,0,0]});
+  }
+  function buildRow(g,b) {
+    const {style,shops}=b.jn, {pt,L,ux,uz,box,face}=facade(g,b.P[0],b.P[1]);
+    const depth=b.rect[3]*2, tall=!shops.length, top=b.h;
+    const tile={orange:[187,85,33],sand:[196,159,118],white:[216,211,197],red:[221,212,193],
+      grey:[151,157,153],stone:[194,166,137],silver:[203,209,209]}[style];
+    const band=style==='red'?[147,84,73]:style==='silver'?[89,103,114]:[124,118,107];
+    const ivory=[232,226,206], steel=[165,170,165], ink=[16,19,22], wood=[143,90,56], glass=[22,37,43];
+    const panel=(u,v,w,y,h,x1,x2,col=WHITE)=>wallQ(g,...pt(u-w/2,v),...pt(u+w/2,v),y,y+h,x1/248,x2/248,165/248,240/248,63,col);
+    const detail=(f,u,v,w,lo,hi,x1,x2,tint=WHITE)=>
+      wallQ(g,...f(u-w/2,v),...f(u+w/2,v),lo,hi,x1/248,x2/248,94/248,156/248,63,tint);
+    const glaze=(u,v,w,y,h,n)=>{
+      face(u,v,w,y,y+h,glass);
+      for(let i=0;i<n;i++) {
+        const x=u-w/2+(i+.5)*w/n;
+        face(x,v+.015,w/n-.06,y+.06,y+h-.06,i%3===1?[21,33,36]:[37,50,56]);
+        face(x,v+.025,w/n-.07,y+h*.74,y+h-.08,[67,87,99]);
+        face(x-w/n/2,v+.03,.042,y,y+h,steel);
+      }
+    };
+    const planter=(u,v,w,y)=>{
+      box(u,v,w,.48,y,y+.29,[142,111,88]);
+      box(u,v,w+.05,.54,y+.28,y+.34,[197,175,147]);
+      for(let k=0;k<5;k++) box(u+w*(k-2)/5,v,w*.215,.49,y+.33,y+.56+.22*Math.sin(k*7+u),[45,91+9*k,42]);
+    };
+    box(L/2,-depth/2,L,depth,0,top,tile);
+    const apron=tall?7:2.8;
+    box(L/2,apron/2,L,apron,.008,.106,[170,161,148]);
+    for(let i=1;i<apron/.62;i++) box(L/2,i*.62,L,.022,.106,.109,[117,110,99]);
+    for(let i=1;i<L/.7;i++) box(i*.7,apron/2,.018,apron,.106,.109,[125,118,105]);
+    if(!tall) box(L/2,apron-.045,L,.09,.109,.114,[187,47,39]);
+    // 巷口山牆的樓板帶繞過轉角，背面與側窗各自對齊樓層。
+    for(let i=1;i<=3;i++) {
+      const a=b.P[i], c=b.P[(i+1)%4], side=facade(g,a,c);
+      if(i===2 || tall) wallQ(g,...side.pt(0,.025),...side.pt(side.L,.025),0,top,0,Math.round(side.L/6),0,b.f/2,27,ivory);
+      else for(let y=4;y<top;y+=3.2) {
+        for(let k=0;k<6;k++) detail(side.pt,depth*(k+.5)/6,.02,depth/6,y+.52,y+3.2,213,245,tile);
+        side.face(depth/2,.04,depth,y,y+.52,band);
+        side.face(depth*.66,.05,1.16,y+1.45,y+2.24,glass);
+        side.face(depth*.66,.06,.06,y+1.45,y+2.24,ivory);
+      }
+    }
+    box(L/2,0,L+.13,.34,top,top+.34,band);
+    const count=Math.max(1,Math.round(L/(tall?3.6:5.1))), span=L/count;
+    for(let j=0;j<count;j++) {
+      const u=(j+.5)*span;
+      if(b.f>1 && j%3===0) {
+        box(u,-depth*.55,span*.9,depth*.46,top,top+2.45,tile);
+        box(u,-depth*.55,span*.96,depth*.5,top+2.45,top+2.6,band);
+      }
+      if(!tall && b.f>1 && j%3===1) {
+        for(const s of [-1,1]) box(u+s*span*.45,.12,.06,.08,top,top+1.94,steel);
+        box(u,-.98,span,2.85,top+1.94,top+2.03,[73,147,123]);
+      }
+      for(let f=1;f<b.f;f++) {
+        const y=4+(f-1)*3.2, k=(f*3+j*5)%7;
+        const stair=!tall&&j%3===1, bay=tall?j%3!==1:!stair;
+        const d=tall?(bay?.74:.12):(stair?.12:k===3?.46:1.02);
+        const w=span-(stair?1.58:tall?.83:.46);
+        box(u,d/2,span-.02,d,y,y+.42,band);
+        box(u,d/2,span-.04,d+.02,y+.42,y+.94,tile);
+        face(u,d+.03,span-.05,y+.4,y+.47,shade(band,.66));
+        if(!tall) {
+          detail(pt,u,d+.023,span-.05,y+.48,y+.94,213,245,tile);
+          face(u,.04,span-.05,y+.94,y+3.18,shade(tile,.56));
+          if(!stair && k%3===0) for(let i=-5;i<=5;i++) face(u+i*span/12,d+.04,.12,y+.59,y+.9,ivory);
+        }
+        if(tall || stair) {
+          box(u,d/2,span-.03,d,y+.94,y+3.19,tile);
+          if(tall&&bay&&style==='stone'&&j>count/2) panel(u,d+.03,w,y+1.08,1.78,6,104);
+          else glaze(u,d+.03,w,y+1.06,tall?1.86:1.2,stair?2:3);
+          face(u,d+.082,w+.18,y+.95,y+1.06,ivory);
+          if(tall) continue;
+        } else {
+          const closed=k===2||k===6;
+          const v=closed?d:.15;
+          if(closed) box(u,d/2,span-.08,d,y+.94,y+3.19,steel);
+          if(k%3===0) glaze(u,v+.03,w,y+.96,2,4);
+          else panel(u,v+.04,w,y+.96,2.09,6,104,k===4?[245,213,163]:WHITE);
+          if(!closed) {
+            for(const s of [-1,1]) box(u+s*(span/2-.12),d/2,.19,d,y+.93,y+3.19,tile);
+            face(u,d+.03,w,y+.97,y+1.05,ivory);
+            for(let n=-5;n<=5;n++) face(u+n*w/11,d+.035,.048,y+.54,y+1.04,steel);
+          }
+          if(k===3||k===5) planter(u,d+.18,w*.68,y+.98);
+          if(k===1||k===6) {
+            box(u,d+.18,w+.18,.84,y+2.98,y+3.08,[64,133,113]);
+            face(u,d+.61,w+.2,y+2.91,y+3.03,[50,92,81]);
+          }
+        }
+        if(k%2===0) {
+          const x=u+span/2-.64;
+          box(x,d+.22,.88,.48,y+1.1,y+1.75,ivory);
+          panel(x-.1,d+.48,.61,y+1.12,.61,111,165);
+        }
+      }
+    }
+    if(style==='red'||style==='white') {
+      const pole=L*.78;
+      box(pole,2.45,.18,.18,.08,9.1,[110,106,98]);
+      box(pole,2.45,.2,1.25,8.41,8.52,ink);
+      for(let i=0;i<5;i++) box(pole,2.45,.19,.19,.18+.27*i,.31+.27*i,i%2?ink:[184,132,30]);
+      for(const y of [4.51,4.7,7.5,8.6]) box(L/2,2.48,L,.025,y,y+.032,ink);
+    }
+    if(tall) {
+      glaze(L/2,.05,L-.3,.17,3.65,Math.round(L/1.5));
+      box(L/2,1.65,8,3.35,3.48,3.78,steel);
+      for(const s of [-1,1]) {
+        box(L/2+s*3.6,.6,.55,1.27,.1,3.51,band);
+        planter(L/2+s*L*.33,2,L*.28,.12);
+        for(const r of [.21,.38]) N.trees.push([...pt(L/2+L*s*r,4.4),.83]);
+      }
+      if(style==='stone') {
+        planter(L/2,6,6,.12);
+        for(let i=-5;i<=5;i++) box(L/2+i*.49,6,.23,.26,.74,.85,[215,79,72]);
+      } else for(let i=0;i<23;i++) face(4,.15,6,.2+i*.15,.33+i*.15,steel);
+      return;
+    }
+    // 店面各有櫃檯、餐車或玻璃門。兩側的橫招和雙面側招共用原來的招牌材質。
+    const scale=L/shops.reduce((sum,s)=>sum+s[0],0);
+    let edge=0;
+    for(const [weight,kind,name,bg,,blade] of shops) {
+      const w=scale*weight, u=edge+w/2;
+      edge+=w;
+      district.jiangnan++;
+      const trim=bg?col255('#'+bg):wood;
+      face(u,.02,w,.1,4,ink);
+      box(u-w/2+.08,.26,.16,.54,.1,4,tile);
+      if(kind==='door') {
+        glaze(u,.08,w-.24,.17,2.68,2);
+        for(let i=0;i<6;i++) face(u-w*.23,.16,w*.32,.59+i*.18,.74+i*.18,steel);
+        for(let i=0;i<5;i++) box(u,1.23-i*.25,w+.08,.28,2.77+i*.12,2.92+i*.12,[151,56,35]);
+        continue;
+      }
+      if(name) {
+        district.signed++;
+        box(u,.69,w-.04,1.36,2.88,3.93,trim);
+        const [x,z]=pt(u,1.39);
+        jnPlates.push([x,3.41,z,ux,uz,w-.12,.99,SH.uv[name],uz,-ux]);
+        if(blade) {
+          const [X,Z]=pt(u+w*.39,1.81);
+          for(const y of [4.26,6.12]) box(u+w*.39,1.2,.07,1.8,y,y+.09,ink);
+          jnSides.push([X,5.18,Z,uz,-ux,.95,2.73,SH.uv['側'+name]]);
+        }
+        if(u<w||edge>L-.1) {
+          const s=u<w?-1:1, end=L*(1+s)/2;
+          box(end+s*.09,-1.14,.23,5,2.88,3.93,trim);
+          const [X,Z]=pt(end+s*.23,-1.14);
+          jnSides.push([X,3.41,Z,-uz,ux,4.95,.99,SH.uv[name],s*ux,s*uz]);
+        }
+      }
+      if(kind==='shutter') {
+        for(let j=0;j<26;j++) face(u,.19,w-.2,.12+j*.106,.217+j*.106,[83,82,78]);
+      } else if(['tea','mart','meal','cart','wood'].includes(kind)) {
+        const cart=kind==='cart', mart=kind==='mart', tea=kind==='tea';
+        const cw=w*(mart?.22:cart?.58:.63), x=u-.11*w, v=cart?1.35:.68;
+        const counter=cart?(blade==='鍋貼'?trim:steel):tea?wood:trim;
+        if(mart) panel(u,.06,w-.35,.33,2.27,172,243);
+        else if(tea) detail(pt,u,.06,w-.35,.33,2.4,126,207);
+        else detail(pt,u,.06,w-.35,.33,2.4,4,120,cart?WHITE:[228,194,176]);
+        box(u,.63,w-.2,1.31,2.8,2.88,ink);
+        box(u,.85,w*.62,.09,2.77,2.81,[255,242,190]);
+        if(tea||kind==='wood') {
+          for(const s of [-1,1]) for(let j=0;j<3;j++) box(u+s*(w*.5-.16-.09*j),.24,.055,.25,.12,2.8,wood);
+        }
+        box(x,v,cw,.65,.12,1.04,counter);
+        box(x,v,cw+.09,.76,1.04,1.13,cart?ivory:steel);
+        if(tea||kind==='wood') for(let i=-6;i<=6;i++) face(x+cw*i/14,v+.343,.043,.13,1.04,shade(wood,.57));
+        if(cart||mart) {
+          for(const s of [-1,1]) box(x+s*(cw/2-.05),v+.22,.045,.06,1.1,1.83,steel);
+          box(x,v,cw,.69,1.8,1.9,steel);
+          for(let i=-1;i<=1;i++) {
+            box(x+i*cw*.29,v,cw*.25,.44,1.13,1.2,steel);
+            for(let j=-1;j<=1;j++) box(x+i*cw*.29+j*.13,v,.112,.28,1.2,1.31,blade==='鍋貼'?ivory:[182,112+22*i,42]);
+          }
+        } else {
+          if(tea) {
+            for(let i=0;i<4;i++) box(x+i*.14,v,.105,.105,1.13,1.36,i%2?ivory:trim);
+            box(x-cw*.31,v,.37,.32,1.13,1.54,ink);
+            face(x-cw*.31,v+.17,.32,1.28,1.5,glass);
+          } else for(let i=-1;i<=1;i++) {
+            box(x+i*cw*.28,v,.43,.3,1.13,1.22,ivory);
+            box(x+i*cw*.28,v,.35,.24,1.22,1.28,i===0?[76,123,42]:[180,102,37]);
+          }
+          if(!tea) for(let i=0;i<2;i++) {
+            box(x-.4+i*.56,1.49,.28,.28,.13,.49,ink);
+            box(x-.4+i*.56,1.49,.38,.38,.49,.55,wood);
+          }
+        }
+        face(u+w*.31,.14,w*.22,1.45,2.48,ivory);
+        for(let i=0;i<7;i++) face(u+w*.31,.17,w*.18,1.54+i*.13,1.58+i*.13,trim);
+        if(tea && w>3.85) {
+          planter(u+w*.38,.65,.58,.12);
+          for(const y of [2.18,2.29]) face(u+w*.31,.18,w*.19,y,y+.03,wood);
+        }
+        if(kind==='wood') {
+          for(let j=-5;j<=5;j++) face(u+j*w*.08,.09,.06,.32,2.68,wood);
+          box(u,.97,w-.12,1.95,2.66,2.79,[197,164,103]);
+        }
+        if(cart && style!=='orange') box(u,1.16,w-.08,2.32,2.73,2.83,[48,111,77]);
+      } else {
+        glaze(u,.05,w-.31,.18,2.79,4);
+        if(kind==='steps') {
+          for(let i=0;i<3;i++) box(u,1.07-i*.2,w-.56,2.1-i*.4,.11+i*.14,.25+i*.14,band);
+          planter(u+w*.34,.64,.87,.54);
+        }
+        if(kind==='salon'||kind==='print'||kind==='clinic') {
+          face(u,.19,w-.25,.98,1.27,kind==='clinic'?ivory:trim);
+          box(u-w*.23,.35,w*.34,.56,.16,.79,ivory);
+          box(u-w*.23,.35,w*.32,.54,.79,1.18,kind==='print'?steel:glass);
+        }
+        if(kind==='clinic') {
+          face(u,.21,.2,1.56,2.24,ivory);
+          face(u,.21,.68,1.8,2,ivory);
+        }
+        if(!name) box(u,.84,w-.06,1.7,2.76,2.96,style==='red'?wood:steel);
+      }
+    }
   }
   // 江南街路口的側面也會看到。只挑臨街且朝外的一面，避免把店畫在隔壁的牆裡。
   function onJiangnan(a,c,L) {
@@ -710,12 +1046,20 @@ function buildNeihu(V, opt = {}) {
   const schoolGround = KO.filter(r => r.site === 'nhvs');
   { let nk = 0; if (KO.length) N.bld.forEach((b) => { if (!b.lm && b.P && mrtHits(KO, b.P)) { b.mrt = true; nk++; } }); N.mrtGone = nk; N.mrtIn = KO.length ? (x, z) => mrtHits(KO, [[x, z]]) : null; } { const mi = N.mrtIn; if (typeof vdNear === 'function') N.mrtIn = (x, z) => (mi ? mi(x, z) : false) || vdNear(x, z, 2) || N.inBig(x, z, 0.4); } // 第 92 批：高架橋、交流道下面不放樹、路燈、招牌、機車（交流道低低的，會穿過去） // 第 80 批（Nick「可把會與捷運站重疊的房子去除」）：跟捷運站重疊的房子不蓋
   { let nv = 0; if (typeof vdNear === 'function') N.bld.forEach((b) => { if (b.lm || b.mrt || !b.P) return; const P = b.P; let hit = false; for (let i = 0; i < P.length && !hit; i++) { const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), m = Math.max(1, Math.ceil(L / 3)); for (let j = 0; j <= m && !hit; j++) hit = vdNear(a[0] + ((c[0] - a[0]) * j) / m, a[1] + ((c[1] - a[1]) * j) / m, 3); } if (hit) { b.mrt = true; nv++; } }); N.vdGone = nv; } // 第 91 批：被圓環高架橋（往內湖那段）蓋到的房子不蓋
+  placeRows();
   const NS = nhStreetPrep({ N, nx, nz, names: D.names }); let nFix = 0; N.bld.forEach((b, bi) => { if (NS.arcadeFix(b, bi)) nFix++; }); // 第 72 批：江南街、內湖路、環山路邊的房子照真的樓層、江南街補騎樓、一棟換成工地
   N.bld.forEach((b, bi) => {
     if (b.lm || b.mrt) return; // 地標的房子（西湖圖書館、湖光教會）：下面自己做
     if (b.site) { nb++; return; } // 第 72 批：工地（nhstreet.js 自己蓋）
     const P = b.P, n = P.length; let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= n; cz /= n;
     const g = bank('wall', cx, cz, TB);
+    if (b.jn) {
+      buildRow(g,b);
+      const [x,z,hx,hz,rot]=b.rect;
+      colliders.push({t:'box',x,z,hx,hz,rot,h:b.h,g:GB+bi});
+      nb++;
+      return;
+    }
     const school = LISHAN && inPoly(LISHAN,cx,cz) ? 'lishan' :
       N.lm?.nhps && inPoly(N.lm.nhps.p,cx,cz) ? 'nhps' : null;
     const street = !school && !b.back && churchEnd && P.some(p => along(p)>0 && along(p)<=churchEnd && Math.abs(across(p))<43);
@@ -835,6 +1179,23 @@ function buildNeihu(V, opt = {}) {
     nb++;
   });
 
+  // 兩排橘色公寓之間跨巷子的拱梁。最低處在車頂上方，巷口不設柱子。
+  {
+    const g=bank('wall',630,1393,TB);
+    const {L,pt,box}=facade(g,[624,1397.4],[637.5,1388.3]);
+    const stone=[181,165,144];
+    for(const end of [0,L]) box(end,-.28,.48,.94,4.13,7.01,stone);
+    const height=u=>5.36+2.1*(1-(2*u/L-1)**2);
+    for(let i=0;i<16;i++) {
+      const a=L*i/16, b=L*(i+1)/16;
+      const p=(u,v,h)=>{const [x,z]=pt(u,v);return [x,height(u)+h,z];};
+      const uv=[[.2,.2],[.8,.2],[.8,.8],[.2,.8]];
+      quad3(g,[p(b,.2,0),p(a,.2,0),p(a,.2,.68),p(b,.2,.68)],uv,20,stone);
+      quad3(g,[p(a,-.72,0),p(b,-.72,0),p(b,-.72,.68),p(a,-.72,.68)],uv,20,stone);
+      quad3(g,[p(a,.2,0),p(b,.2,0),p(b,-.72,0),p(a,-.72,0)],uv,20,shade(stone,.65));
+      quad3(g,[p(a,-.72,.68),p(b,-.72,.68),p(b,.2,.68),p(a,.2,.68)],uv,20,[207,195,176]);
+    }
+  }
   // ==== 聯外道路：越野車場的水泥路在村子南邊的口 LINK_J (−112, 94) → 往南直走 → 轉往東 → 內湖西北角的環山路二段（入口） ====
   //      第 85 批（內湖隧道變長 4 倍）：往南直走到內湖隧道北邊的洞口（z 215.5）→ 照著隧道彎（hills.js NTUN_LINK：往西南、再繞回來往東）→ 東邊的洞口出來往東直走 25 公尺出山 → 轉往入口
   const LK = (() => {
@@ -1088,6 +1449,21 @@ function buildNeihu(V, opt = {}) {
       const lo = end ? from : -to, hi = end ? to : -from; line(P, (lo + hi) / 2, hi - lo, y, WHT, 0, 0, s - 0.25, s + 0.25);
     }
   });
+  // 江南街兩處巷口的黃網線，行穿線留在網線外。
+  for(const [x,z,ang] of [[580,1415.4,-.56],[625,1386.8,-.68]]) {
+    const c=Math.cos(ang), s=Math.sin(ang);
+    const point=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const stripe=(a,b)=>line([a,b],0,.105,.054,YEL,0,0,0,20);
+    for(const side of [-1,1]) {
+      stripe(point(-5,5*side),point(5,5*side));
+      stripe(point(5*side,-5),point(5*side,5));
+      for(let k=-6;k<=6;k+=3) {
+        const a=Math.max(-5,-5-k), b=Math.min(5,5-k);
+        stripe(point(a,side*(a+k)),point(b,side*(b+k)));
+      }
+      N.cross.push({p:point(side*7.7,0),ang,w:10.2});
+    }
+  }
   // 聯外道路的標線
   { const P = LKP, L = plen(P), Ls = plen(LKP.slice(0, LK.nS + 1)); line(P, -0.13, 0.13, 0.05, YEL, 0, 0, 6, L - 20); line(P, 0.13, 0.13, 0.05, YEL, 0, 0, 6, L - 20); line(P, -6.45, 0.15, 0.05, WHT, 0, 0, 6, Ls); line(P, 6.45, 0.15, 0.05, WHT, 0, 0, 6, Ls); }
   // 斑馬線
@@ -1211,6 +1587,7 @@ function buildNeihu(V, opt = {}) {
     if (!one) sq([[b[0], y - h / 2, b[1]], [a[0], y - h / 2, a[1]], [a[0], y + h / 2, a[1]], [b[0], y + h / 2, b[1]]], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], WHITE, shg);
   };
   const shopUV = (i) => SH.uv['h' + ((i * 97) % SHOP_NH)]; // 第 i 家店用哪一塊招牌：97 跟 340 互質＝340 家以內不重複
+  for (const args of jnPlates) shopPlate(...args);
   for (const s of shopPl) shopPlate(s.x, (s.y0 + s.y1) / 2, s.z, s.ux, s.uz, s.w, s.y1 - s.y0, shopUV(s.s), s.fx, s.fz);
   const plate = (x, y, z, ux, uz, w, h, uv, two = true) => { // 直立的牌子（中心 x y z，沿 (ux, uz) 寬 w、高 h），兩面都看得到字
     const a = [x - ux * w / 2, z - uz * w / 2], b = [x + ux * w / 2, z + uz * w / 2], [u0, v0, u1, v1] = uv;
@@ -1298,6 +1675,8 @@ function buildNeihu(V, opt = {}) {
     for (let i = 0; i < n; i++) { const off = -w / 2 + (i + 0.5) * (w / n), x = bar.p[0] + vx * off, z = bar.p[1] + vz * off; if (uv) plate(x, 0.85, z, vx, vz, w / n - 0.15, 0.62, uv, true); for (const s of [-1, 1]) boxG(gw, x + vx * s * (w / n / 2 - 0.2), z + vz * s * (w / n / 2 - 0.2), 0.05, 0.05, 0, 0, 1.2, [235, 235, 235], 20); }
     colliders.push({ t: 'box', x: bar.p[0], z: bar.p[1], hx: w / 2 + 0.5, hz: 0.35, rot: rotOf(vx, vz), h: 1.2, noCrush: true }); // 第 9 批：路封起來的欄杆（範圍的邊）不輾
   }
+  // 同一家店的轉角和側招跟其他雙面燈箱一起排，正面招牌只算一次。
+  for (const args of jnSides) shopPlate(...args);
   for (const s of vSigns) { // 直立招牌：從牆往外伸 0.9 公尺、兩面都有字
     const uv = SH.uv['v' + ((s.s * 29) % SHOP_NV)]; if (!uv) continue; const x = s.x + s.ox * 0.55, z = s.z + s.oz * 0.55, ymid = s.y0 + s.h / 2; // 第 76 批：shopAtlas 的直立招牌（29 跟 84 互質）
     shopPlate(x, ymid, z, s.ox, s.oz, 0.9, s.h, uv);
