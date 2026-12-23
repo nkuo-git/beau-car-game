@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
+import { sportDepth } from './sport-detail.js';
 import { nightU } from './masks.js';
 
 // 由 body-q 的剖面量得。燈罩同時繞過葉子板、向上接引擎蓋，兩個方向都要連續。
@@ -115,12 +116,33 @@ export function detailSupra(car) {
     section(bezel,[[.966,.012],[.945,.016],[.917,.012]]);
     if (cover) section(clear,[[.963,.016],[.88,.032],[.73,.042],[.55,.046],[.3,.048],[0,.049]]);
   }
+  const backX=sportDepth(body.getObjectByName('paint').geometry);
+  const noseX=sportDepth(car.noses.bomex.geometry);
+  const back=(z,y,d)=>vec(backX(-1,Math.max(.005,Math.abs(z)),y)-d,y,z);
+  const nose=(z,y,d)=>vec(noseX(1,Math.max(.005,Math.abs(z)),y)+d,y,z);
+  function bead(m,fn,r,parent=root,n=36) {
+    const path=new THREE.CatmullRomCurve3(Array.from({length:n+1},(_,i)=>fn(i/n)));
+    add(m,new THREE.TubeGeometry(path,n,r,6),parent);
+  }
+  // 行李廂與保桿接縫、第三煞車燈，保留兩側尾燈中間的鈑件。
+  bead(black,t=>back(1.57*t-.785,.662+.012*(2*t-1)**2,.002),.0035,root,78);
+  surface(bezel,(t,v)=>back(.343*t-.1715,.859+v*.022,.006),36,3);
+  bead(red,t=>back(.298*t-.149,.87,.012),.006);
+  bead(black,t=>back(.35*t-.175,.715-.007*Math.sin(Math.PI*t),.002),.004);
+  // 前下巴向前延伸，進氣口下面一條折邊連到兩側。
+  const lip=(t,v)=>{
+    const z=.835*(2*t-1);
+    return nose(z,.154+.029*v,.038-.035*v);
+  };
+  surface(black,lip,96,5,sport);
+  bead(bezel,t=>lip(t,0),.007,sport,72);
+  bead(black,t=>nose(1.55*t-.775,.544,.002),.003,sport,72);
   for (const s of [-1,1]) {
     const front=(z,y,d)=>vec(.001*supraSection(supraHead.map(row=>supraSection(row,(z-.3)*20)),(y-.56)*50)+d,y,s*z);
     housing(front,[[.342,.588],[.38,.64],[.446,.681],[.602,.693],[.735,.69],[.789,.668],
       [.8,.624],[.775,.585],[.717,.568],[.52,.561],[.39,.565]],.568,.633,true);
     // 內側大反光碗、中間魚眼、外側小燈。銀圈內再嵌黑色遮光環。
-    for (const [z,y,r,h] of [[.453,.618,.085,.045],[.613,.625,.073,.045],[.733,.623,.042,.034]]) {
+    for (const [z,y,r,h] of [[.446,.619,.078,.046],[.6,.625,.067,.044],[.732,.623,.039,.033]]) {
       const ring=(m,...profile)=>lathe(m,front,z,y,r,h,profile);
       ring(steel,[1,.009],[.98,.017],[.9,.025],[.85,.025]);
       ring(silver,[.92,.024],[.88,.028],[.82,.025]);
@@ -129,6 +151,11 @@ export function detailSupra(car) {
       if (z>.5) ring(lens,[.61,.021],[.57,.027],[.41,.032],[.22,.035],[0,.036]);
       else ring(lens,[.26,.023],[.19,.03],[0,.032]);
       ring(white,[.72,.022],[.69,.024]);
+      // 鏡片上緣反光與反射碗的放射刻紋。
+      surface(white,(t,v)=>{
+        const a=.69+1.34*t, f=.43+.043*v;
+        return front(z+r*f*Math.cos(a),y+h*f*Math.sin(a),.035);
+      },14,1);
       if (z<.5) {
         for (let j=0;j<18;j++) surface(steel,(t,v)=>{
           const a=(j+t*.38)*tau/18, f=.32+.32*v;
@@ -151,6 +178,14 @@ export function detailSupra(car) {
       ring(rim,[.92,.02],[.87,.026],[.001,.023]);
       ring(color,[.83,.025],[.81,.03],[.73,.03],[.68,.028],[.64,.033],[.5,.034],[.47,.031],[.4,.035],[0,.037]);
       ring(rim,[.35,.036],[.32,.037]);
+      for(let j=0;j<28;j++) surface(rim,(t,v)=>{
+        const a=(j+.29*t)*tau/28, f=.45+.32*v;
+        return rear(z+.058*f*Math.cos(a),.77+.056*f*Math.sin(a),.036-.004*v);
+      },2,2);
+      surface(white,(t,v)=>{
+        const a=.76+1.82*t, f=.79+.033*v;
+        return rear(z+.059*f*Math.cos(a),.77+.056*f*Math.sin(a),.038);
+      },20,1);
     }
     // 後輪前的進氣口往下收尖，外緣順著側裙抬起。
     const side=(x,y,d)=>vec(x,y,s*(.902-.09*(x+.8)+.15*(y-.44)-.47*(y-.44)**2+d));
@@ -179,6 +214,19 @@ export function detailSupra(car) {
     for (const [m,a,b,h] of [[black,.056,0,.012],[silver,.046,.04,.018],[reflector,.04,0,.019],[lens,.028,0,.022]]) {
       surface(m,(t,v)=>fog(.6+(a+(b-a)*v)*Math.cos(t*tau),.345+(a+(b-a)*v)*Math.sin(t*tau),h+.004*v),32,1,sport);
     }
+    // 橘色轉向燈下方的直立導風孔、橫向紋路與霧燈反光罩。
+    const duct=(z,y,d)=>nose(s*z,y,d);
+    housing(duct,[[.700,.433],[.755,.43],[.766,.385],[.751,.313],[.705,.318],[.692,.367]],.728,.37,false,black,sport);
+    for(let j=0;j<4;j++) bead(steel,t=>duct(.71+t*.117,.335+.023*j,.012),.003,sport,12);
+    for(let i=0;i<12;i++) surface(silver,(t,v)=>{
+      const a=tau*(i+.53*t)/12, r=.021+.018*v;
+      return fog(.6+r*Math.cos(a),.345+r*Math.sin(a),.028-.005*v);
+    },3,1,sport);
+    // 牌照凹槽兩側倒角和固定扣。
+    surface(bezel,(t,v)=>vec(-2.199-.069*v,.451+.17*t,s*(.209+.049*v)),4,3);
+    // 後保桿下緣的暗色導流板。
+    surface(black,(t,v)=>back(s*(.06+.453*t),.254+.046*v,.012+.019*v),26,3);
+    for (const z of [.17,.34]) add(bezel,new THREE.BoxGeometry(.14,.064,.014).rotateZ(.16).translate(-2.199,.242,s*z));
     // GT 翼端板固定螺栓隨尾翼切換。
     for(const x of [-1.82,-1.68]) {
       add(silver,rimCyl(.009,.009,.008,8,s*.882,x,1.285),wingBolts);
@@ -201,8 +249,8 @@ export function detailSupra(car) {
   add(silver,new THREE.TorusGeometry(.062,.005,8,48).rotateY(Math.PI/2).translate(-2.326,.266,-.572));
   add(black,new THREE.CircleGeometry(.059,40).rotateY(-Math.PI/2).translate(-2.294,.266,-.572));
   // 後牌框和牌照燈。車牌是虛構的遊戲編號。
-  box(bezel,-2.245,.538,0,.04,.188,.48);
-  box(black,-2.266,.539,0,.008,.165,.452);
+  box(bezel,-2.191,.538,0,.024,.192,.445);
+  box(black,-2.204,.539,0,.008,.167,.419);
   const plate=document.createElement('canvas');
   plate.width=512; plate.height=208;
   const ctx=plate.getContext('2d');
@@ -214,12 +262,12 @@ export function detailSupra(car) {
   plateMat.map=new THREE.CanvasTexture(plate);
   plateMat.map.colorSpace=THREE.SRGBColorSpace;
   const tag=new THREE.Mesh(new THREE.PlaneGeometry(.353,.143),plateMat);
-  tag.position.set(-2.272,.538,0);
+  tag.position.set(-2.211,.538,0);
   tag.rotation.y=-Math.PI/2;
   root.add(tag);
   for(const s of [-1,1]) {
-    box(steel,-2.271,.611,s*.105,.012,.007,.044);
-    box(white,-2.278,.607,s*.105,.005,.005,.035);
+    box(steel,-2.211,.611,s*.105,.012,.007,.044);
+    box(white,-2.218,.607,s*.105,.005,.005,.035);
   }
   for (const [parent,batch] of batches) for(const [m,parts] of batch) {
     const mesh=new THREE.Mesh(rimMerge(parts),m);

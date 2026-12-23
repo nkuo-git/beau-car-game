@@ -463,6 +463,7 @@ const I1 = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I =
 console.log('1', el(), JSON.stringify(I1));
 check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.colliders > 5000, `neihu built: ${I1.info?.buildings} buildings, ${I1.info?.meshes} meshes, ${I1.info?.tris} tris, ${I1.info?.colliders} colliders, ${I1.info?.ms} ms`);
 const area = I1.info.district;
+check(area.corners===5 && area.pines===4, '港墘路口有雙塔、公寓、派出所與四座綠島');
 check(area.street>=20 && area.nhps>=5 && area.lishan>=3 && area.passage===1, '港墘到教會、兩校教室與穿堂 '+JSON.stringify(area));
 check(area.jiangnan>=60, '江南街沿街門面 '+area.jiangnan);
 const jn = await p.evaluate(()=>{

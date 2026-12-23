@@ -390,6 +390,7 @@ function nhStreetBuild(ctx) {
       // 港墘的中央是橋墩與綠籬，校園及出口改種闊葉樹。
       const [u,v]=stationUV(px,pz);
       if(Math.abs(u)<204 && (Math.abs(v)<6 || Math.abs(u)<65 || (v>0 && u>-104 && u<136))) return;
+      if(Math.hypot(px-613,pz-1110)<51) return; // 港墘路口四座綠島另種南洋杉
       addInst('palm', px, pz, hh(n, 20) * TAU, 0.85 + hh(n, 21) * 0.3, [255, 255, 255], { t: 'circle', x: px, z: pz, r: 0.3, h: 9 }); info.palms++; });
   }
   // ==== 4 路燈（三條路；look.js 晚上最近的幾支真的有光：燈頭在 pole + f·2.2、高 7.6）====

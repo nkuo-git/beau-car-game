@@ -543,7 +543,15 @@ function inject(shader, tex) {
 export function patchPaint(mat, tex) {
   mat.userData.lamp = true; // 第 98 批：這個材質有車燈（熄火 lampOff 就不亮）
   mat.onBeforeCompile = (shader) => {
-    inject(shader, tex); shader.uniforms.uNight = nightU(mat); // 第 98 批：熄火的車燈不亮
+    inject(shader, tex);
+    // 牌照凹槽收在後保桿內。只變形車漆，不動車門骨架或碰撞用的原網格。
+    if (mat.defines.SUPRA_OPTICS) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    if (position.x < -2.12) {
+      float well = (1.0-smoothstep(0.222,0.294,abs(position.z))) *
+                   (1.0-smoothstep(0.083,0.125,abs(position.y-0.533)));
+      transformed.x += 0.065*well;
+    }`);
+    shader.uniforms.uNight = nightU(mat); // 第 98 批：熄火的車燈不亮
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += uNight * (vec3(2.4, 2.3, 2.0) * lamp * (1.0 - 0.5 * lens) + vec3(1.3, 0.04, 0.02) * red);
