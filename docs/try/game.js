@@ -23181,7 +23181,19 @@ function buildNeihu(V, opt = {}) {
   // ---- 格子（tile）：材質 + 格子 → Geo ----
   const banks = new Map();
   const TB = 250, TG = 500;
-  const bank = (mat, x, z, size) => { const i = Math.floor((x - AX) / size), j = Math.floor((z - AZ) / size), key = mat + ':' + i + ',' + j; let b = banks.get(key); if (!b) banks.set(key, (b = { mat, g: new Geo(mat === 'wall'), cx: AX + (i + 0.5) * size, cz: AZ + (j + 0.5) * size, size })); return b.g; };
+  // 全區合計不到一萬一千個三角形的地面、人行道與小牌子，依材質合成四區。
+  // 保留房子、道路和標線原本的細格，讓遠處的高面數模型仍可單獨隱藏。
+  const sparse = new Set(['ground','area','walk','sign2','sign3']);
+  const bank = (mat, x, z, size) => {
+    if (sparse.has(mat)) size = 1200;
+    const i = Math.floor((x - AX) / size), j = Math.floor((z - AZ) / size), key = mat + ':' + i + ',' + j;
+    let b = banks.get(key);
+    if (!b) {
+      b = { mat, g: new Geo(mat === 'wall'), cx: AX + (i + 0.5) * size, cz: AZ + (j + 0.5) * size, size };
+      banks.set(key,b);
+    }
+    return b.g;
+  };
   const WHITE = [255, 255, 255];
   // 直立的面（牆）：從 a 到 b、y0..y1，正面朝 (a→b) 的右手邊（從上面看、z 往下：順時針的多邊形的外面）
   function wallQ(g, ax, az, bx, bz, y0, y1, u0, u1, v0, v1, cell, c0, c1 = c0) {
