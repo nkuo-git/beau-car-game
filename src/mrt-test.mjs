@@ -1,7 +1,7 @@
 import { PW_CHROME } from './pw.mjs';
 // 第 78 批（Nick 2026-11-08「內湖的捷運站要從地面建起 要有正反方向的捷運開來開去 要真的可以搭…要可以自己走進捷運站並等車 每過一段時間來一班車」）：捷運站
 // 瀏覽器（SwiftShader）：港墘站、文德站蓋好（三層）、街上的柱子和樓梯都不在車道上、時刻（兩個方向、90 秒一班、停 15 秒）；
-//   走上出口 1 的樓梯（高度 0 → 6、換成大廳那一層的碰撞）→ 天橋 → 大廳 → 走過閘門（嗶）→ 斜坡上月台（12.6）→ 月台的牌子；
+//   走上出口 1 的樓梯（高度 0 → 12.6、換成大廳那一層的碰撞）→ 大廳 → 走過閘門（嗶）→ 月台 → 跨線天橋換月台（12.6）→ 月台的牌子；
 //   時間跳到往文德的車快到：叮咚、車停好、門開（車門、月台門一起）→ 走進車廂 → 門關了＝上車了、跟著車走 → 「下一站 文德」→ 到了（終點站）→「下車」在月台上 →
 //   走下斜坡、過閘門、天橋、出口 2 的樓梯回到街上（碰撞換回來）；車還停在港墘；截圖（街上、大廳、月台、車上、晚上）＋draw calls
 // 第 87 批 11：捷運站裡的小動物（大廳、月台、走路不穿牆、擋人、上車坐車到文德下車、從隧道來的下車、看得到）；列車的 key 過 180 秒不換
@@ -19,7 +19,9 @@ const three = path.join(dir, '../node_modules/three');
 const [prefix = '../out/mrt/mt'] = process.argv.slice(2);
 if (path.dirname(prefix) !== '.') fs.mkdirSync(path.dirname(prefix), { recursive: true });
 const types = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
-const hook = 'window.__G = () => GAME;'
+const hook = 'window.__stationView = (u,v,y,a,b,h) => { const S=VIL.mrt.stations[0], [x,z]=S.toW(u,v), [tx,tz]=S.toW(a,b), cam=dcam.clone();'
+  + ' cam.position.set(x,y,z); cam.lookAt(tx,h,tz); cam.fov=65; cam.updateProjectionMatrix(); renderer.render(TR.scene,cam); return renderer.domElement.toDataURL(); };'
+  + 'window.__G = () => GAME;'
   + ' window.__rinfo = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });'
   + ' window.__D = () => ({ on: DRIVE.on, drv, VIL, GAR, dcam, tripS, cur, built, walker, LOOK, MRTS, NPC, trip, indoor, M: VIL && VIL.mrt, leaveCar, tripPose });'
   + ' window.__npcPause = (off) => { if (off) { if (!NPC) return; window.__npcKeep = NPC; NPC.g.visible = false; NPC.MOV.length = 0; drv?.removeColliders(\'traffic\'); NPC = null; } };'
@@ -46,7 +48,7 @@ const srv = http.createServer((req, res) => {
   res.end(fs.readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 960, height: 576 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(300000);
 const errs = [];
@@ -86,10 +88,10 @@ check(!!info, 'VIL.mrt built (buildMrt returned the station API)');
 if (!info) { await b.close(); srv.close(); console.log('\n1 FAIL'); process.exit(1); }
 const I = info.info, ST = info.st;
 check(I.stations.join('/') === '港墘/文德' && ST[0].nm === '港墘' && ST[1].nm === '文德' && ST[1].s > ST[0].s + 900, `two stations on the Wenhu line: ${ST.map((s) => `${s.nm} s=${s.s}`).join(', ')} (文德 is ${r1(ST[1].s - ST[0].s)} m east)`);
-check(info.YT === 11.5 && info.YP === 12.6 && info.YC === 6 && I.meshes >= 10 && I.tris > 15000 && I.tris < 80000, `three levels: street 0, concourse ${info.YC}, platform ${info.YP} (track ${info.YT}); ${I.meshes} meshes, ${I.tris} triangles, built in ${I.ms} ms`);
+check(info.YT === 11.5 && info.YP === 12.6 && info.YC === 6 && I.meshes >= 10 && I.tris > 15000 && I.tris < 80000, `street 0, Wende concourse ${info.YC}, Gangqian concourse and platforms ${info.YP} (track ${info.YT}); ${I.meshes} meshes, ${I.tris} triangles, built in ${I.ms} ms`);
 check(I.T === 180 && I.H === 90 && I.dwell === 15 && I.dirs.length === 2 && I.dirs.every((d) => d.dwells.length === 2 && d.dwells.every((w) => Math.abs(w.t1 - w.t0 - 15) < 0.01)) && I.maxTrains === 4,
   `timetable: both directions, a train every ${I.H} s (cycle ${I.T}), dwell ${I.dwell} s at both stations, up to ${I.maxTrains} trains at once (dir +1 phase ${I.dirs[0].phase}, dir −1 phase ${I.dirs[1].phase})`);
-check(ST.every((s) => s.ent.length === 2 && s.cols1 > 20 && s.cols2 > 20) && ST.every((s) => s.gates.join(',') === '-8,16'), `each station has 2 entrances and colliders for the concourse (${ST.map((s) => s.cols1).join('/')}) and platform (${ST.map((s) => s.cols2).join('/')}); gates ${ST.map((s) => s.gates.join('+')).join(', ')}`);
+check(ST.every((s) => s.ent.length === 2 && s.cols1 > 20 && s.cols2 > 20) && ST[0].gates.join(',') === '-13.5,13.5' && ST[1].gates.join(',') === '-8,16', `each station has 2 entrances and colliders for the concourse (${ST.map((s) => s.cols1).join('/')}) and platform (${ST.map((s) => s.cols2).join('/')}); gates ${ST.map((s) => s.gates.join('+')).join(', ')}`);
 check(info.street >= 20 && info.onRoad.length === 0, `${info.street} street colliders (columns, stair walls), none on a carriageway (${info.onRoad.length ? JSON.stringify(info.onRoad) : 'ok'})`);
 
 // 直接量成品網格，避免站房又移回對稱位置，或出口旁的大樓再次被避讓區刪掉。
@@ -115,10 +117,37 @@ const exterior = await p.evaluate(() => {
 check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
   `Gangqian roof follows the mapped platform, exit 1 under a building, pier corners clear of lanes ${JSON.stringify(exterior)}`);
 
+// 量實際牆體與玻璃。中央車道上方沒有另掛的大廳。
+const low = await p.evaluate(() => {
+  const S=window.__D().M.stations[0];
+  return ['mrt-walls','mrt-glass'].map(name=>{
+    const p=S.group.getObjectByName(name).geometry.attributes.position;
+    let n=0;
+    // 逐面檢查兩邊車道的淨空，不能把分隔島上柱子的水平接縫算成走道。
+    for (let i=0; i<p.count; i+=4) {
+      const ids=[i,i+1,i+2,i+3];
+      const vs=ids.map(j=>p.getZ(j)), ys=ids.map(j=>p.getY(j));
+      if (ids.every(j=>Math.abs(p.getX(j))>61)) continue;
+      const lo=Math.min(...vs), hi=Math.max(...vs);
+      if ((lo<8 && hi>3 || lo<-3 && hi>-8) && Math.min(...ys)<8 && Math.max(...ys)>5) n++;
+    }
+    return n;
+  });
+});
+check(low.every(n=>n===0),'港墘站下方沒有橫跨車道的低層走道');
+
 // 上車，開到港墘站旁邊（街上看）；再下車
 await p.evaluate(() => { const W = window.__D().walker; let ok = false; for (let k = 0; k < 600 && !ok; k++) { ok = W.getIn(W.cars.find((c) => c.key === 'gc8')); if (!ok) window.__wstep(1); } for (let n = 0; n < 1200 && !(window.__D().drv && W.mode === 'off'); n++) window.__wstep(1); });
 const pos = (u, v, si = 0) => p.evaluate(([u, v, si]) => { const M = window.__D().M, S = M.stations[si], [x, z] = S.toW(u, v); return { x, z, h: S.rot }; }, [u, v, si]);
 let q = await pos(-75, -9); await p.evaluate((q) => { const D = window.__D(); D.drv.teleport({ x: q.x, z: q.z, heading: q.h }); window.__dstep(40); }, q);
+// 固定街道與室內視角，直接輸出遊戲畫布供比對。
+for (const [name,...args] of [
+  ['gate',38,9,2.3,36,28,4.5], ['station',-58,7,2.3,-15,9,9], ['east',79,-10,2.4,32,-12,10],
+  ['hall',0,-22,14.3,0,-10,14.3], ['platform',-6,5,14.2,10,6,14.6], ['bridge',19,-6.7,18.4,19,7,18.2],
+]) {
+  const data=await p.evaluate(a=>window.__stationView(...a),args);
+  fs.writeFileSync(prefix+'-view-'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+}
 const s1 = await shot('1-street-west');
 q = await pos(60, 12); await p.evaluate((q) => { const D = window.__D(); D.drv.teleport({ x: q.x, z: q.z, heading: q.h + Math.PI }); window.__dstep(40); }, q);
 const s1b = await shot('1-street-east');
@@ -129,7 +158,7 @@ const out = await p.evaluate(() => { const D = window.__D(); for (let i = 0; i <
 console.log('  out of car', JSON.stringify(out));
 check(out.mode === 'walk' && out.lvl === 0, `got out of the GC8 on the street by 港墘站 (car parked at ${out.car})`);
 
-// ---- 2 走進站：出口 1 的樓梯 → 天橋 → 大廳 → 閘門 → 斜坡 → 月台 ----
+// ---- 2 走進站：出口 1 的樓梯 → 大廳 → 閘門 → 月台 → 天橋 ----
 console.log('== 2 走進港墘站 ==');
 const st = () => p.evaluate(() => { const D = window.__D(), t = D.walker.telemetry(), M = D.M, S = M.stations[Math.max(0, D.MRTS.si)], [u, v] = D.MRTS.si >= 0 ? S.loc(t.x, t.z) : [null, null];
   return { x: +t.x.toFixed(1), z: +t.z.toFixed(1), y: +D.walker.character.group.position.y.toFixed(2), u: u == null ? null : +u.toFixed(1), v: v == null ? null : +v.toFixed(1), lvl: D.MRTS.lvl, si: D.MRTS.si, ride: !!M.ride, act: t.action, tags: D.walker.colliderTags ? D.walker.colliderTags() : null }; });
@@ -151,25 +180,38 @@ const ys = await p.evaluate(() => { const D = window.__D(); D.walker.setInput({ 
 w = await st();
 console.log('2', el(), 'stairs', JSON.stringify(ys), JSON.stringify(w));
 const mono = ys.every((y, i) => i === 0 || y >= ys[i - 1] - 0.01);
-check(w.y === 6 && w.lvl === 1 && w.si === 0 && mono && ys.some((y) => y > 1 && y < 5), `walked up 出口 1: height 0 → ${w.y} step by step (${ys.filter((y, i) => i % 3 === 0).join(' ')}), now on the concourse level (lvl ${w.lvl}, station ${w.si})`);
+check(w.y === 12.6 && w.lvl === 1 && w.si === 0 && mono && ys.some((y) => y > 1 && y < 5), `walked up 出口 1: height 0 → ${w.y} step by step (${ys.filter((y, i) => i % 3 === 0).join(' ')}), now on the concourse level (lvl ${w.lvl}, station ${w.si})`);
 await shot('2-stairs-top');
 w = await walk(60);
-check(w.lvl === 1 && w.y === 6 && w.u >= e1.bu0 && w.u <= e1.bu1, `沿著出口 1 的連廊走到天橋 (u ${w.u}, y ${w.y})`);
-w = await walkTo(e1.u0 + 1.5 * e1.dir, e1.v0, 0, 6, (Math.PI / 2) * e1.s); // 平台上，面向大廳（−v）
-w = await walk(60 * 6);
-console.log('  bridge → hall', JSON.stringify(w));
-check(w.y === 6 && w.lvl === 1 && Math.abs(w.v) < 10, `over the footbridge into the concourse (v ${w.v}, still ${w.y} m up)`);
+check(w.lvl === 1 && w.y === 12.6 && w.u >= e1.bu0 && w.u <= e1.bu1, '沿著出口 1 的連廊走到大廳');
+await walkTo(18.5,e1.v0,0,12.6,-Math.PI/2);
+w=await walk(90);
+check(w.y===12.6 && w.lvl===1 && w.v>-23 && w.v<-14,'1 號出口與大廳同高 '+JSON.stringify(w));
+await walkTo(0.6,-19,0,12.6,-Math.PI/2);
 const s3 = await shot('3-hall');
-w = await walkTo(-16, 0.825, 0, 6, 0); await toasts(); w = await walk(60 * 8); const tg = await toasts(); // 走過閘門（u −8）
-console.log('  gates', JSON.stringify(w), JSON.stringify(tg));
-if (!(w.u > -8)) console.log('  animals near the gates', JSON.stringify((await p.evaluate(() => window.__D().M.animals())).filter((q) => q.si === 0 && q.lvl === 1 && Math.abs(q.u + 8) < 3))); // 第 89 批：偶爾走不過閘門（大概是小動物站在閘門口）：印出來
-check(w.u > -8 && w.lvl === 1 && tg.some((s) => /嗶/.test(s)), `walked through the gate row at u −8 (now u ${w.u}): toast ${JSON.stringify(tg.find((s) => /嗶/.test(s)))}`);
-w = await walkTo(-3, 5.5, 0, 6, 0); // 斜坡下面（u 0…12 往上到月台）
-const ysr = await p.evaluate(() => { const D = window.__D(); D.walker.setInput({ x: 0, y: 1 }); const ys = []; for (let i = 0; i < 60 * 4; i++) { window.__wstep(1); if (i % 30 === 0) ys.push(+D.walker.character.group.position.y.toFixed(2)); } D.walker.setInput(null); return ys; });
-w = await st();
-console.log('  ramp', JSON.stringify(ysr), JSON.stringify(w));
-check(w.y === 12.6 && w.lvl === 2 && ysr.some((y) => y > 7 && y < 12) && ysr.every((y, i) => i === 0 || y >= ysr[i - 1] - 0.01), `up the stairs to the platform: ${ysr[0]} → ${w.y} (lvl ${w.lvl})`);
+await toasts();
+w=await walk(155);
+const tg=await toasts();
+check(w.y===12.6 && w.v>-10.4 && w.lvl===2 && tg.some(t=>/嗶/.test(t)),'通過閘門直達同層月台 '+JSON.stringify(w));
+for(const d of [-1,1]) {
+  await walkTo(8*d,-6.75,0,12.6,d>0?0:Math.PI);
+  w=await walk(150);
+  check(w.y===16.9 && !w.ride && Math.abs(w.u)>17,'上跨軌天橋 '+JSON.stringify(w));
+  await walkTo(19*d,-6.75,0,16.9,-Math.PI/2);
+  w=await walk(180);
+  check(w.y===16.9 && w.v>5 && !w.ride,'跨過軌道不會上車 '+JSON.stringify(w));
+  await walkTo(19*d,6.75,0,16.9,d>0?Math.PI:0);
+  w=await walk(155);
+  check(w.y===12.6 && w.lvl===2 && Math.abs(w.u)<9,'下到對面月台 '+JSON.stringify(w));
+}
 const s4 = await shot('4-platform');
+await walkTo(west.u1-1.2,west.v0+1.3,0,0,0);
+w=await walk(326);
+check(w.y===12.6 && w.lvl===1 && w.u>west.uS && w.u<west.u0,'高工側 2 號出口走上平台 '+JSON.stringify(w));
+await walkTo(-0.6,17.4,0,12.6,Math.PI/2);
+await toasts();
+w=await walk(130);
+check(w.lvl===2 && w.y===12.6 && w.v<10.4 && (await toasts()).some(t=>/嗶/.test(t)),'高工側通過閘門直達往文德月台 '+JSON.stringify(w));
 check(s3.calls > 40 && s3.calls < 400 && s4.calls > 40 && s4.calls < 400, `concourse ${s3.calls} calls / ${s3.tris} tris, platform ${s4.calls} / ${s4.tris}`);
 
 // ---- 3 等車、上車 ----
@@ -280,9 +322,9 @@ check(b89.floor > 100 && b89.over === 0, `the platform floor marks (下車／排
 check(b80.carN >= 4 && b80.noseN === b80.carN / 2, `train noses at both ends of every train: ${b80.noseN} noses for ${b80.carN / 4} trains on the line now`);
 check(b80.gone >= 1 && b80.gone < 30, `${b80.gone} Neihu houses overlapping the stations were removed`);
 const escR = await p.evaluate(() => { const D = window.__D(), M = D.M, S = M.stations[0], e = S.ent[0]; const vE = e.v0 + e.s * 3.7, [x, z] = S.toW(e.u1 + 1.5 * e.dir, vE); M.py = 0; D.walker.teleport({ x, z, heading: S.rot + (e.dir > 0 ? Math.PI : 0) }); window.__wstep(3);
-  const ys = []; D.walker.setInput({ x: 0, y: 0.35 }); for (let i = 0; i < 60 * 14; i++) { window.__wstep(1); if (i % 60 === 0) ys.push(+D.walker.character.group.position.y.toFixed(2)); } D.walker.setInput(null); for (let i = 0; i < 60 * 4; i++) window.__wstep(1); ys.push(+D.walker.character.group.position.y.toFixed(2)); return { ys, lvl: D.MRTS.lvl }; });
+  const ys = []; D.walker.setInput({ x: 0, y: 0.35 }); for (let i = 0; i < 60 * 20; i++) { window.__wstep(1); if (i % 60 === 0) ys.push(+D.walker.character.group.position.y.toFixed(2)); } D.walker.setInput(null); for (let i = 0; i < 60 * 4; i++) window.__wstep(1); ys.push(+D.walker.character.group.position.y.toFixed(2)); return { ys, lvl: D.MRTS.lvl }; });
 console.log('  escalator', JSON.stringify(escR));
-check(escR.ys[0] === 0 && escR.ys[escR.ys.length - 1] === 6 && escR.lvl === 1 && escR.ys.every((y, i) => i === 0 || y >= escR.ys[i - 1] - 0.01), `slow walk onto the 出口 1 escalator carries you up 0 → 6 (${escR.ys.join(' ')}), concourse level`);
+check(escR.ys[0] === 0 && escR.ys[escR.ys.length - 1] === 12.6 && escR.lvl === 1 && escR.ys.every((y, i) => i === 0 || y >= escR.ys[i - 1] - 0.01), `slow walk onto the 出口 1 escalator carries you up 0 → 12.6 (${escR.ys.join(' ')}), concourse level`);
 await shot('10-escalator');
 
 // ---- 11 第 87 批（Nick「捷運站也要有生物」）：捷運站裡的小動物；列車的 key 過 180 秒不會換（以前坐車剛好碰到就被當成開進隧道） ----
@@ -293,10 +335,10 @@ const wrap = await p.evaluate(() => { const M = window.__D().M; M.setTime(178.5)
 console.log('  wrap', JSON.stringify(wrap));
 check(wrap.t < 10 && wrap.a.length >= 2 && wrap.gone.every((g) => { const s = +g.split('@')[1]; return s < I.sA + 150 || s > I.sB - 150; }) && wrap.same >= wrap.a.length - wrap.gone.length,
   `the clock wrapped 180 → ${wrap.t} s and every train between the tunnels kept its key (${wrap.same}/${wrap.a.length}; gone only into a tunnel: ${JSON.stringify(wrap.gone)}) — a rider is not dropped halfway`);
-w = await walkTo(-16, 0.825, 0, 6, 0); // 港墘的大廳
+w = await walkTo(0.6, -17, 0, 12.6, 0); // 港墘的大廳
 const zooAt = () => p.evaluate(() => { const D = window.__D(), M = D.M, A = M.animals(), bad = [];
   for (const a of A) { if (a.lvl !== 1 && a.lvl !== 2) continue; if (!['idle', 'walk', 'queue'].includes(a.st)) continue; const S = M.stations[a.si];
-    const yOk = a.y === (a.lvl === 2 ? M.YP : M.YC), floor = a.lvl === 2 ? Math.abs(a.v) > 3.3 && Math.abs(a.v) < 10.4 && Math.sign(a.v) === a.sd && Math.abs(a.u) < 60 : Math.abs(a.v) < 11 && Math.abs(a.u) < 40;
+    const yOk = a.y === (a.lvl === 2 || a.si === 0 ? M.YP : M.YC), floor = a.lvl === 2 ? Math.abs(a.v) > 3.3 && Math.abs(a.v) < 10.4 && Math.sign(a.v) === a.sd && Math.abs(a.u) < 60 : a.si === 0 ? S.ent.some(e=>e.s*a.v>10.4 && e.s*a.v<e.vTop && a.u>=(e.s<0?-6:e.bu0) && a.u<=(e.s<0?e.bu1:6)) : Math.abs(a.v) < 11 && Math.abs(a.u) < 40;
     const inCol = M.cols(a.si, a.lvl).some((c) => { const [cu, cv] = S.loc(c.x, c.z); return Math.abs(a.u - cu) < c.hx - 0.02 && Math.abs(a.v - cv) < c.hz - 0.02; });
     if (!yOk || !floor || inCol) bad.push({ ...a, yOk, floor, inCol }); }
   return { A, bad }; });
@@ -305,8 +347,8 @@ const nOf = (A, f) => A.filter(f).length;
 const zs = { n: z.A.length, built: nOf(z.A, (a) => a.built), kinds: [...new Set(z.A.map((a) => a.k))].sort().join(','), hall: [0, 1].map((si) => nOf(z.A, (a) => a.si === si && a.lvl === 1)), plat: [0, 1].map((si) => [-1, 1].map((sd) => nOf(z.A, (a) => a.si === si && a.lvl === 2 && a.sd === sd))) };
 console.log('11', el(), JSON.stringify(zs), 'bad', JSON.stringify(z.bad));
 check(zs.n >= 12 && zs.built === zs.n && zs.kinds === 'cham,pig,pinky' && zs.hall.every((n) => n === 4) && zs.plat.every((s) => s.every((n) => n >= 1 && n <= 7)),
-  `animals live in both stations: ${zs.n} in all (pig, pinky, chameleon all there), concourse ${zs.hall.join('/')} (2 outside + 2 inside the gates), platforms ${zs.plat.map((s) => s.join('+')).join(' / ')} (each side)`);
-check(z.bad.length === 0, `every standing / walking animal is on its floor (concourse y 6, platform y 12.6 on its own side of the tracks) and not inside a wall, gate or bench (${z.bad.length ? JSON.stringify(z.bad.slice(0, 3)) : 'ok'})`);
+  `animals live in both stations: ${zs.n} in all (pig, pinky, chameleon all there), concourse ${zs.hall.join('/')} (2 per concourse section), platforms ${zs.plat.map((s) => s.join('+')).join(' / ')} (each side)`);
+check(z.bad.length === 0, `every standing / walking animal is on its floor (concourse y 12.6 or 6, platform y 12.6 on its own side of the tracks) and not inside a wall, gate or bench (${z.bad.length ? JSON.stringify(z.bad.slice(0, 3)) : 'ok'})`);
 const mv = await p.evaluate(() => { const D = window.__D(), M = D.M, Z = M.zoo; const live = Z.list.filter((a) => !a.free && (a.lvl === 1 || a.lvl === 2) && a.si >= 0);
   const p0 = live.map((a) => [a.x, a.z]); let fast = 0, wrong = 0, maxSp = 0, walking = 0; let last = live.map((a) => [a.x, a.z, a.st]);
   for (let i = 0; i < 60 * 14; i++) { window.__wstep(1); if (i % 15 !== 14) continue;
@@ -321,7 +363,7 @@ const blk = await p.evaluate(() => { const D = window.__D(), M = D.M, Z = M.zoo,
   const a = Z.list.find((a) => !a.free && a.si === 0 && a.lvl === 1 && a.C && (a.st === 'idle' || a.st === 'walk')); if (!a) return null;
   a.st = 'idle'; a.t = 60; a.wp = null; a.v = 0; const N = a.N, S = N.S, [au, av] = S.loc(a.x, a.z);
   let spot = null; for (let r = 2.4; r < 4 && !spot; r += 0.3) for (let k = 0; k < 16 && !spot; k++) { const an = (k / 16) * Math.PI * 2, u = au + Math.cos(an) * r, v = av + Math.sin(an) * r; let ok = true; for (let t = 0; t <= 1.0001 && ok; t += 0.05) { const i = Math.floor((au + (u - au) * t - N.U0) / 0.25), j = Math.floor((av + (v - av) * t - N.V0) / 0.25); ok = N.free[j * N.nu + i] === 1; } if (ok) spot = [u, v]; }
-  if (!spot) return { noSpot: true }; const [x, z] = S.toW(spot[0], spot[1]); M.py = 6; W.teleport({ x, z, heading: Math.atan2(-(a.z - z), a.x - x) }); window.__wstep(3);
+  if (!spot) return { noSpot: true }; const [x, z] = S.toW(spot[0], spot[1]); M.py = N.y; W.teleport({ x, z, heading: Math.atan2(-(a.z - z), a.x - x) }); window.__wstep(3);
   const movers = M.movers.filter((m) => m.t === 'circle').length; let dmin = Infinity; W.setInput({ x: 0, y: 1 });
   for (let i = 0; i < 60 * 5; i++) { window.__wstep(1); const t = W.telemetry(); dmin = Math.min(dmin, Math.hypot(t.x - a.x, t.z - a.z)); } W.setInput(null); a.t = 1;
   return { kind: a.kind, r: +Math.min(0.42, a.C.radius || 0.35).toFixed(2), dmin: +dmin.toFixed(2), movers }; });
