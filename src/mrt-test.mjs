@@ -99,6 +99,7 @@ const exterior = await p.evaluate(() => {
   const D = window.__D(), M = D.M, S = M.stations[0], pos = S.group.getObjectByName('mrt-walls').geometry.attributes.position;
   let fenceStart=Infinity, fenceEnd=-Infinity, vents=0;
   let west = Infinity, east = -Infinity, high = 0, piers = 0, blocked = 0;
+  const approach = [[], []];
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i), y = pos.getY(i), v = pos.getZ(i);
     if ((Math.abs(v-27.19)<0.01 || Math.abs(v-21.19)<0.01) && y<2.1) {
@@ -114,15 +115,21 @@ const exterior = await p.evaluate(() => {
   }
   for (const c of M.street) {
     const [u, v] = S.loc(c.x, c.z);
-    if (Math.abs(u) > 65 || Math.abs(v) > 2) continue;
-    piers++;
+    if (Math.abs(u) > 205 || Math.abs(v) > 3 || c.h < 8) continue;
+    if (u < -32 || u > 62) approach[u<0?0:1].push(Math.round(u));
+    else piers++;
     for (const a of [-c.hx, c.hx]) for (const b of [-c.hz, c.hz]) {
       const r = D.VIL.neihu.roadAt(...S.toW(u + a, v + b));
       if (r && r.d < r.w / 2) blocked++;
     }
   }
-  return { west, east, high, piers, blocked, fenceStart, fenceEnd, vents };
+  return { west, east, high, piers, blocked, fenceStart, fenceEnd, vents, approach };
 });
+const [westPiers,eastPiers] = exterior.approach;
+const supported = xs => xs.sort((a,b)=>a-b).every((u,i)=>!i || u-xs[i-1]<=33);
+check(Math.min(...westPiers)<-180 && Math.max(...eastPiers)>160 &&
+  supported([-205,...westPiers,-28]) && supported([57,...eastPiers,180]) && !exterior.blocked,
+  '港墘站兩端高架有連續橋墩，柱腳四角都在車道外 '+JSON.stringify(exterior.approach));
 check(exterior.vents===3,'港墘站東西兩端都有百葉立面');
 check(exterior.fenceStart<-95 && exterior.fenceEnd>133,'圍牆從籃球場延伸到停車場，港墘路口依校界退縮');
 check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
@@ -153,6 +160,9 @@ const pos = (u, v, si = 0) => p.evaluate(([u, v, si]) => { const M = window.__D(
 let q = await pos(-75, -9); await p.evaluate((q) => { const D = window.__D(); D.drv.teleport({ x: q.x, z: q.z, heading: q.h }); window.__dstep(40); }, q);
 // 固定街道與室內視角，直接輸出遊戲畫布供比對。
 for (const [name,...args] of [
+  ['west',-182,9,2.55,-135,9,5], ['eastRoad',188,-9,2.55,150,-10,4.5],
+  ['exit1',96,-10,2.55,62,-17,5], ['gateWide',39,9,2.55,39,27,4.8],
+  ['entry',40,31,2.1,43,52,8], ['court',20,129,3,10,141,9],
   ['campus',23,164,157,24,77,0], ['field',-74,55,4,-60,95,2],
   ['westShops',-143,-9,2.4,-110,-24,6], ['eastShops',101,-6,2,94,-24,6],
   ['garden',13,92,2,33,115,9], ['gate',38,9,2.3,36,28,4.5], ['station',-58,7,2.3,-15,9,9], ['east',79,-10,2.4,32,-12,10],
@@ -492,6 +502,30 @@ const t12 = await toasts();
 console.log('  terminal', JSON.stringify(tw2), JSON.stringify(t12));
 check(tw2.at != null && tw2.walkOut && tw2.outAt != null && !tw2.ride && tw2.lvl === 2 && tw2.si === 1 && tw2.y === 12.6 && Math.abs(tw2.v) > 3.3 && Math.abs(tw2.v) < 10.4 && tw2.maxStep < 0.3 && t12.some((s) => /終點站，大家都要下車/.test(s)) && !t12.some((s) => /^終點站，請下車$/.test(s)),
   `stayed on at 文德 (the end of the line, arrived t ${tw2.at}): when the doors were about to close you walked out of the nearest door yourself (out at t ${tw2.outAt}; biggest step ${tw2.maxStep} m in ${tw2.n} frames, no jump) and stand on the platform (u ${tw2.u}, v ${tw2.v}, y ${tw2.y}); toasts ${JSON.stringify(t12)}`);
+// 固定重現：文德站第三節靠樓梯，從兩端下車都得先經過相鄰車廂。
+const detour = await p.evaluate(t => {
+  const M = window.__D().M, S = M.stations[1];
+  M.setTime(t + 0.25); window.__wstep(1);
+  const tr = M.trains().find(t => t.dir === 1 && t.si === 1);
+  const riders = M.zoo.list.filter(a => !a.free && a.lvl === 1 && !a.spot).slice(0,2);
+  for (const [i,a] of riders.entries()) {
+    const lu = i ? 3.6 : -3.6;
+    Object.assign(a, { st: 'ride', lvl: 3, si: 0, ride: { key: tr.key, ci: 2, lu, lv: 0, lh: 0 } });
+  }
+  window.__wstep(2);
+  let maxStep = 0;
+  for (let i=0; i<60*14; i++) {
+    const prev = riders.map(a => [a.x,a.z]);
+    window.__wstep(1);
+    riders.forEach((a,j) => { maxStep = Math.max(maxStep,Math.hypot(a.x-prev[j][0],a.z-prev[j][1])); });
+  }
+  return { maxStep, onPlatform: riders.filter(a => {
+    const [,v] = S.loc(a.x,a.z);
+    return !a.free && a.si===1 && a.lvl===2 && v>3.3 && v<10.4 && ['idle','walk','queue'].includes(a.st);
+  }).length };
+}, dwell.phase + dw1.t0);
+check(detour.onPlatform===2 && detour.maxStep<0.1, '文德第三節兩端的小動物都沿車內走道下到月台 '+JSON.stringify(detour));
+
 // 12e 列車照時鐘跑：每支手機同一班車的 key 一樣（從 1970 年算第幾班）、在同一個地方
 const clk = await p.evaluate(() => { const M = window.__D().M, I = M.info; M.syncNow(); window.__wstep(1); const now = Date.now() / 1000;
   const tr = M.trains().map((t) => { const d = I.dirs.find((q) => q.dir === t.dir), n = +t.key.split(':')[1]; return { key: t.key, off: +(n * I.H + d.phase + t.tau - now).toFixed(2) }; });
