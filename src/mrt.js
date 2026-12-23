@@ -669,7 +669,38 @@ function buildMrt(V, opt = {}) {
     // 四周的牆：下面白板、上面玻璃；天橋接進來的地方開口
     const wallV = (sd) => { const v = sd * CV, gaps = S.ent.filter((e) => e.s === sd).map((e) => [e.bu0, e.bu1]).sort((p, q) => p[0] - q[0]); let u = -CU; for (const [g0, g1] of gaps) { if (g0 > u) { M.bx(u, g0, YC, YC + 0.6, v - 0.08, v + 0.08, WALL); G.vqV(v, u, g0, YC + 0.6, CEIL1, windowCol, sd > 0); cols1.push(box(u, g0, v - 0.1, v + 0.1, YC - 0.3, CEIL1)); } M.bx(g0 - 0.1, g0, YC, CEIL1, v - 0.1, v + 0.1, WHITE); M.bx(g1, g1 + 0.1, YC, CEIL1, v - 0.1, v + 0.1, WHITE); u = g1; } if (u < CU) { M.bx(u, CU, YC, YC + 0.6, v - 0.08, v + 0.08, WALL); G.vqV(v, u, CU, YC + 0.6, CEIL1, windowCol, sd > 0); cols1.push(box(u, CU, v - 0.1, v + 0.1, YC - 0.3, CEIL1)); } for (let t = -CU; t <= CU + 0.01; t += 5.5) if (!gaps.some(([g0, g1]) => t > g0 - 0.2 && t < g1 + 0.2)) M.bx(t - 0.08, t + 0.08, YC, CEIL1, v - 0.1, v + 0.1, WHITE); };
     wallV(1); wallV(-1);
-    for (const su of [-1, 1]) { const u = su * CU; M.bx(u - 0.08, u + 0.08, YC, YC + 0.6, -CV, CV, WALL); G.vqU(u, -CV, CV, YC + 0.6, CEIL1, windowCol, su < 0); cols1.push(box(u - 0.1, u + 0.1, -CV, CV, YC - 0.3, CEIL1)); for (let t = -CV; t <= CV + 0.01; t += 6) M.bx(u - 0.1, u + 0.1, YC, CEIL1, t - 0.08, t + 0.08, WHITE); }
+    // 港墘大廳和出口連通道迎向車流的端面：收邊鋁板，不透出室內路線圖。
+    function cladEnd(u, dir, lo, hi, top) {
+      const edge = u + dir * 0.12, face = edge + dir * 0.012;
+      const band = (a, b, y0, y1, col) => M.vqU(face, a, b, y0, y1, col, dir < 0);
+      M.bx(u - 0.1, u + 0.1, YC - 0.38, top, lo, hi, ALU);
+      M.vqU(edge, lo, hi, YC - 0.38, top, STEEL, dir < 0);
+      const n = Math.ceil((hi - lo) / 1.85), w = (hi - lo) / n;
+      for (let k = 0; k < n; k++) {
+        const a = lo + k * w + 0.015, b = lo + (k + 1) * w - 0.015;
+        band(a, b, YC - 0.36, YC + 0.45, ALU);
+        band(a, b, YC + 0.48, top - 0.55, WHITE);
+        band(a, b, top - 0.52, top, ALU);
+      }
+    }
+    for (const su of [-1, 1]) {
+      const u = su * CU;
+      if (gang) {
+        cladEnd(u, su, -CV, CV, CEIL1);
+        // 接上月台底，中央軌道下方保留檢修百葉。
+        M.bx(u - 0.1, u + 0.1, CEIL1, YP - 1.42, -CV, CV, ALU);
+        M.vqU(u + su * 0.12, -3.8, 3.8, CEIL1, YC + 4, DARK, su < 0);
+        for (let k = 0; k < 4; k++) {
+          const y = CEIL1 + k * 0.15;
+          M.vqU(u + su * 0.16, -3.8, 3.8, y, y + 0.06, STEEL, su < 0);
+        }
+      } else {
+        M.bx(u - 0.08, u + 0.08, YC, YC + 0.6, -CV, CV, WALL);
+        G.vqU(u, -CV, CV, YC + 0.6, CEIL1, windowCol, su < 0);
+        for (let t = -CV; t <= CV + 0.01; t += 6) M.bx(u - 0.1, u + 0.1, YC, CEIL1, t - 0.08, t + 0.08, WHITE);
+      }
+      cols1.push(box(u - 0.1, u + 0.1, -CV, CV, YC - 0.3, CEIL1));
+    }
     // 閘門（每排 9 個機身、8 個 0.65 的口，兩頭欄杆到牆）
     for (const GU of S.gates) { const n = 9, bw = 1.0, pw = 0.65, span = n * bw + (n - 1) * pw, v0 = -span / 2;
       for (let i = 0; i < n; i++) { const a = v0 + i * (bw + pw), b = a + bw; M.bx(GU - 0.2, GU + 0.2, YC, YC + 1.0, a, b, STEEL, null, { py: ALU }); M.hq(GU - 0.12, GU + 0.12, a + 0.3, a + 0.7, YC + 1.004, GREEN, true); cols1.push(box(GU - 0.22, GU + 0.22, a, b, YC - 0.3, YC + 1.1)); if (i < n - 1) { M.bx(GU - 0.02, GU + 0.02, YC + 0.45, YC + 0.95, b, b + pw, [0.6, 0.78, 0.86], ['pu', 'nu']); } }
@@ -685,7 +716,15 @@ function buildMrt(V, opt = {}) {
       const R2 = (a, b) => [Math.min(a, b), Math.max(a, b)];
       // 翼：地板、下面鋁板＋上面玻璃的牆、斜的屋頂（中間高）、柱子
       M.bx(b0, b1, YC - 0.4, YC, lo, hi, CONC, null, { py: TILE2 }); M.hq(b0 + 0.6, b1 - 0.6, lo, hi, YC + 0.004, [0.84, 0.80, 0.72], true); M.hq((b0 + b1) / 2 - 0.08, (b0 + b1) / 2 + 0.08, lo, hi, YC + 0.005, BROWN, true);
-      for (const uu of [b0, b1]) { M.bx(uu - 0.06, uu + 0.06, YC, YC + 1.0, lo, hi, ALU); G.vqU(uu, lo, hi, YC + 1.0, YC + 3.2, windowCol, uu === b0); M.bx(uu - 0.08, uu + 0.08, YC + 3.2, YC + 3.35, lo, hi, BROWN); cols1.push(box(uu - 0.08, uu + 0.08, lo, hi, YC - 0.3, YC + 3.3)); }
+      for (const uu of [b0, b1]) {
+        if (gang) cladEnd(uu, uu === b0 ? -1 : 1, lo, hi, YC + 3.35);
+        else {
+          M.bx(uu - 0.06, uu + 0.06, YC, YC + 1.0, lo, hi, ALU);
+          G.vqU(uu, lo, hi, YC + 1.0, YC + 3.2, windowCol, uu === b0);
+          M.bx(uu - 0.08, uu + 0.08, YC + 3.2, YC + 3.35, lo, hi, BROWN);
+        }
+        cols1.push(box(uu - 0.08, uu + 0.08, lo, hi, YC - 0.3, YC + 3.3));
+      }
       { const um = (b0 + b1) / 2, ey = YC + 3.35, ry = YC + (gang ? 3.65 : 4.5); for (const [ea, eb] of [[b0 - 0.5, um], [b1 + 0.5, um]]) M.quad([ea, ey, lo], [ea, ey, hi], [eb, ry, hi], [eb, ry, lo], canopy); M.hq(b0, b1, lo, hi, YC + 3.3, WHITE, false);
         for (const vv of [lo, hi]) M.tri([b0 - 0.5, ey, vv], [b1 + 0.5, ey, vv], [um, ry, vv], canopy); }
       for (let vv = lo + 0.2; vv <= hi - 0.19; vv += Math.max(2, (hi - lo - 0.4) / Math.max(1, Math.round((hi - lo) / 5)))) for (const uu of [b0, b1]) M.bx(uu - 0.09, uu + 0.09, YC, YC + 3.2, vv - 0.09, vv + 0.09, WHITE);
@@ -845,7 +884,6 @@ function buildMrt(V, opt = {}) {
       for (const sd of [-1, 1]) {
         const u = (sd < 0 ? GQ_SPAN.west : GQ_SPAN.east) + sd * 0.16;
         for (const q of [-1, 1]) plateUV(u, YP - 0.13, q * 7, 6.74, 0.95, uvOf(R.street), sd > 0 ? 'pu' : 'nu');
-        plateUV(sd * (CU + 0.24), YC - 0.04, 0, 8, 1.13, uvOf(R.street), sd > 0 ? 'pu' : 'nu');
       }
       plateUV(25.4, 1.18, 26.57, 9.4, 1.47, uvOf(R.school), 'nv');
       plateUV(64.35, 5.51, -26.78, 9.15, 1.32, uvOf(R.exit[0]), 'pu');

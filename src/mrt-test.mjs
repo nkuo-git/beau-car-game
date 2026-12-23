@@ -115,6 +115,26 @@ const exterior = await p.evaluate(() => {
 check(exterior.west >= -34 && exterior.west < -28 && exterior.east >= 60 && exterior.east <= 64 && exterior.high > 20 && exterior.piers >= 6 && !exterior.blocked,
   `Gangqian roof follows the mapped platform, exit 1 under a building, pier corners clear of lanes ${JSON.stringify(exterior)}`);
 
+// 從車道望向大廳兩端，不應再看到一整排透明玻璃或透出的路線圖。
+const ends = await p.evaluate(() => {
+  const M = window.__D().M, S = M.stations.find(s => s.nm === '港墘');
+  const count = (name, side) => {
+    const pos = S.group.getObjectByName(name).geometry.attributes.position;
+    let n = 0;
+    for (let k = 0; k < pos.count; k += 4) {
+      const u = side * pos.getX(k);
+      if (u < 21.99 || u > 22.2) continue;
+      const ids = [k, k + 1, k + 2, k + 3];
+      if (!ids.every(i => side * pos.getX(i) === u)) continue;
+      const ys = ids.map(i => pos.getY(i));
+      if (Math.min(...ys) < M.YC + 2 && Math.max(...ys) > M.YC + 2) n++;
+    }
+    return n;
+  };
+  return [-1, 1].map(side => [count('mrt-walls', side), count('mrt-glass', side)]);
+});
+check(ends.every(([walls, glass]) => walls > 0 && glass === 0), '港墘站大廳兩端為實牆，沒有橫跨車道的玻璃牆');
+
 // 上車，開到港墘站旁邊（街上看）；再下車
 await p.evaluate(() => { const W = window.__D().walker; let ok = false; for (let k = 0; k < 600 && !ok; k++) { ok = W.getIn(W.cars.find((c) => c.key === 'gc8')); if (!ok) window.__wstep(1); } for (let n = 0; n < 1200 && !(window.__D().drv && W.mode === 'off'); n++) window.__wstep(1); });
 const pos = (u, v, si = 0) => p.evaluate(([u, v, si]) => { const M = window.__D().M, S = M.stations[si], [x, z] = S.toW(u, v); return { x, z, h: S.rot }; }, [u, v, si]);
