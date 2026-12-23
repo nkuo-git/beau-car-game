@@ -502,6 +502,30 @@ const t12 = await toasts();
 console.log('  terminal', JSON.stringify(tw2), JSON.stringify(t12));
 check(tw2.at != null && tw2.walkOut && tw2.outAt != null && !tw2.ride && tw2.lvl === 2 && tw2.si === 1 && tw2.y === 12.6 && Math.abs(tw2.v) > 3.3 && Math.abs(tw2.v) < 10.4 && tw2.maxStep < 0.3 && t12.some((s) => /終點站，大家都要下車/.test(s)) && !t12.some((s) => /^終點站，請下車$/.test(s)),
   `stayed on at 文德 (the end of the line, arrived t ${tw2.at}): when the doors were about to close you walked out of the nearest door yourself (out at t ${tw2.outAt}; biggest step ${tw2.maxStep} m in ${tw2.n} frames, no jump) and stand on the platform (u ${tw2.u}, v ${tw2.v}, y ${tw2.y}); toasts ${JSON.stringify(t12)}`);
+// 固定重現：文德站第三節靠樓梯，從兩端下車都得先經過相鄰車廂。
+const detour = await p.evaluate(t => {
+  const M = window.__D().M, S = M.stations[1];
+  M.setTime(t + 0.25); window.__wstep(1);
+  const tr = M.trains().find(t => t.dir === 1 && t.si === 1);
+  const riders = M.zoo.list.filter(a => !a.free && a.lvl === 1 && !a.spot).slice(0,2);
+  for (const [i,a] of riders.entries()) {
+    const lu = i ? 3.6 : -3.6;
+    Object.assign(a, { st: 'ride', lvl: 3, si: 0, ride: { key: tr.key, ci: 2, lu, lv: 0, lh: 0 } });
+  }
+  window.__wstep(2);
+  let maxStep = 0;
+  for (let i=0; i<60*14; i++) {
+    const prev = riders.map(a => [a.x,a.z]);
+    window.__wstep(1);
+    riders.forEach((a,j) => { maxStep = Math.max(maxStep,Math.hypot(a.x-prev[j][0],a.z-prev[j][1])); });
+  }
+  return { maxStep, onPlatform: riders.filter(a => {
+    const [,v] = S.loc(a.x,a.z);
+    return !a.free && a.si===1 && a.lvl===2 && v>3.3 && v<10.4 && ['idle','walk','queue'].includes(a.st);
+  }).length };
+}, dwell.phase + dw1.t0);
+check(detour.onPlatform===2 && detour.maxStep<0.1, '文德第三節兩端的小動物都沿車內走道下到月台 '+JSON.stringify(detour));
+
 // 12e 列車照時鐘跑：每支手機同一班車的 key 一樣（從 1970 年算第幾班）、在同一個地方
 const clk = await p.evaluate(() => { const M = window.__D().M, I = M.info; M.syncNow(); window.__wstep(1); const now = Date.now() / 1000;
   const tr = M.trains().map((t) => { const d = I.dirs.find((q) => q.dir === t.dir), n = +t.key.split(':')[1]; return { key: t.key, off: +(n * I.H + d.phase + t.tau - now).toFixed(2) }; });

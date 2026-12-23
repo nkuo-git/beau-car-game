@@ -1857,12 +1857,12 @@ function buildMrt(V, opt = {}) {
     for (const b of Z.list) if (b !== a && !b.free && b.lvl === a.lvl && b.si === a.si && b.st !== 'ride' && Math.hypot(b.x - fx, b.z - fz) < 0.75 && Math.hypot(b.x - a.x, b.z - a.z) > 0.2) return true;
     return false;
   }
-  function zMove(a, dt, check) { // 沿著 a.wp 走；走到最後一點回傳 true
+  function zMove(a, dt, check, speed = a.spd) { // 沿著 a.wp 走；走到最後一點回傳 true
     const tg = a.wp[a.wi], dx = tg[0] - a.x, dz = tg[1] - a.z, d = Math.hypot(dx, dz);
-    if (d < 0.06) { a.wi++; a.v = a.spd; return a.wi >= a.wp.length; }
+    if (d < 0.06) { a.wi++; a.v = speed; return a.wi >= a.wp.length; }
     const dh = wrapA(Math.atan2(-dz, dx) - a.hd), turn = 3.4 * dt; a.hd = wrapA(a.hd + clamp(dh, -turn, turn));
     if (check && zBlocked(a, a.x + Math.cos(a.hd) * 0.75, a.z - Math.sin(a.hd) * 0.75)) { a.v = 0; a.blk += dt; return false; }
-    a.blk = 0; const sp = a.spd * (Math.abs(dh) > 1.0 ? 0.3 : 1), s = Math.min(d, sp * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; a.v = sp; return false;
+    a.blk = 0; const sp = speed * (Math.abs(dh) > 1.0 ? 0.3 : 1), s = Math.min(d, sp * dt); a.x += (dx / d) * s; a.z += (dz / d) * s; a.v = sp; return false;
   }
   function zDoorsOK(S, si, sd) { // 這一邊哪幾個車門前面可以站（樓梯旁邊那兩個不行）
     const N = zNavOf(si, 2); return DOOR_U.filter((du) => zOk(N, du, sd * ZQV));
@@ -1883,12 +1883,25 @@ function buildMrt(V, opt = {}) {
     a.bk = a.wp.length - 2; a.wi = 0; a.st = 'board'; a.t = delay; a.tkey = tr.key; a.tci = cl[0]; zUnspot(a); const e = a.wp[a.wp.length - 1]; a.fx = e[0]; a.fz = e[1]; return true;
   }
   function zAlight(a, tr, delay) { // 從最近的（可以站的）車門走出去、站到月台上
-    const si = tr.si, sd = tr.dir, S = stations[si], N = zNavOf(si, 2), c = tr.cars[a.ride.ci], ok = zDoorsOK(S, si, sd);
-    let dlu = Math.abs(a.ride.lu - DOOR_X) < Math.abs(a.ride.lu + DOOR_X) ? DOOR_X : -DOOR_X;
-    for (const d of [dlu, -dlu]) { const [du] = S.loc(...carW(c, d, 0)); if (ok.some((o) => Math.abs(o - du) < 0.5)) { dlu = d; break; } }
-    const [du] = S.loc(...carW(c, dlu, 0)), k = zNear(N, du + (zr() - 0.5) * 1.6, sd * (ZQV + 0.3 + zr() * 1.2)); if (k < 0) { zGone(a); return; }
-    a.wp = [carW(c, dlu, 0.2), carW(c, dlu, CAR_W + 0.15), S.toW(du, sd * (PV0 + 0.45)), S.toW(zU(N, k), zV(N, k))]; a.wi = 0;
-    Object.assign(a, { st: 'alight', t: delay, si, sd, N, comp: N.comp[k], tkey: tr.key, ride: null, lvl: 2 }); const e = a.wp[3]; a.fx = e[0]; a.fz = e[1];
+    const si = tr.si, sd = tr.dir, S = stations[si], N = zNavOf(si, 2);
+    // 文德站第三節的兩個門都在樓梯旁。沿車內走道找全列車最近的可用門。
+    const [u] = S.loc(a.x, a.z);
+    const doors = zDoorsOK(S, si, sd).sort((a,b) => Math.abs(a-u) - Math.abs(b-u));
+    for (const du of doors) {
+      const door = zCarOf(tr, S, du, sd);
+      if (!door) continue;
+      const k = zNear(N, du + (zr() - 0.5) * 1.6, sd * (ZQV + 0.3 + zr() * 1.2));
+      if (k < 0) continue;
+      const c = tr.cars[door[0]], dlu = Math.sign(door[1]) * DOOR_X;
+      const end = S.toW(zU(N, k), zV(N, k));
+      a.wp = [carW(c, dlu, 0.2), carW(c, dlu, CAR_W + 0.15), S.toW(du, sd * (PV0 + 0.45)), end];
+      // 要跨車廂時加快腳步，在關門前走完。下車後仍用原本的走速。
+      const exitSpeed = Math.max(a.spd, (Math.abs(du-u) + 4.5) / 8.5);
+      Object.assign(a, { st: 'alight', wi: 0, t: delay, si, sd, N, comp: N.comp[k], tkey: tr.key,
+        ride: null, lvl: 2, exitSpeed, fx: end[0], fz: end[1] });
+      return;
+    }
+    zGone(a);
   }
   function zPlaceRider(a, tr, sd) { // 從隧道開出來的車上本來就有的：站在可以下車的車門旁邊
     const si = tr.si, S = stations[si], ok = zDoorsOK(S, si, sd); if (!ok.length) return false;
@@ -1935,7 +1948,7 @@ function buildMrt(V, opt = {}) {
         const tr = zAct(a.tkey); if (!tr || tr.si !== a.si || tr.tau > tr.seg.t1 - 2.4) { if (tr && a.wi >= a.bk) zRide(a, tr, a.tci); else if (!tr && a.wi >= a.bk) zGone(a); else { a.st = 'idle'; a.t = 0.5; a.wp = null; a.v = 0; const k = zNear(a.N, ...a.N.S.loc(a.x, a.z), a.comp); if (k >= 0) { const [x, z] = a.N.S.toW(zU(a.N, k), zV(a.N, k)); a.x = x; a.z = z; } } continue; } // 車門要關了（關門前 2 秒）：還沒走進車門＝回月台
         if (a.t > 0) { a.t -= dt; a.v = 0; continue; }
         if (zMove(a, dt, a.wi < a.bk - 1)) zRide(a, tr, a.tci);
-      } else if (a.st === 'alight') { if (a.t > 0) { a.t -= dt; const tr = zAct(a.tkey); if (!tr) { zGone(a); continue; } a.v = 0; continue; } if (zMove(a, dt, false)) { a.st = 'idle'; a.t = 0.8 + zr() * 2; a.wp = null; a.v = 0; } }
+      } else if (a.st === 'alight') { if (a.t > 0) { a.t -= dt; const tr = zAct(a.tkey); if (!tr) { zGone(a); continue; } a.v = 0; continue; } if (zMove(a, dt, false, a.exitSpeed)) { a.st = 'idle'; a.t = 0.8 + zr() * 2; a.wp = null; a.v = 0; } }
       else if (a.st === 'walk') { if (zMove(a, dt, true)) { a.wp = null; a.v = 0; if (a.spot) { a.st = 'queue'; a.t = 10 + zr() * 20; a.hd = a.N.S.rot + (a.sd > 0 ? Math.PI / 2 : -Math.PI / 2); } else { a.st = 'idle'; a.t = 2 + zr() * 6; } } else if (a.blk > 1.6) { a.st = 'idle'; a.t = 0.3 + zr() * 0.6; a.wp = null; a.v = 0; zUnspot(a); a.fx = a.x; a.fz = a.z; } }
       else if (a.st === 'idle' || a.st === 'queue') { a.v = 0; a.t -= dt; if (a.t <= 0) zPick(a); }
     }
