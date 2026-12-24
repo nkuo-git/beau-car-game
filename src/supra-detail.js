@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
-import { sportDepth } from './sport-detail.js';
+import { sportDepth, sculptRear } from './rear-shape.js';
 import { nightU } from './masks.js';
 
 // 由 body-q 的剖面量得。燈罩同時繞過葉子板、向上接引擎蓋，兩個方向都要連續。
@@ -222,8 +222,6 @@ export function detailSupra(car) {
       const a=tau*(i+.53*t)/12, r=.021+.018*v;
       return fog(.6+r*Math.cos(a),.345+r*Math.sin(a),.028-.005*v);
     },3,1,sport);
-    // 牌照凹槽兩側倒角和固定扣。
-    surface(bezel,(t,v)=>vec(-2.199-.069*v,.451+.17*t,s*(.209+.049*v)),4,3);
     // 後保桿下緣的暗色導流板。
     surface(black,(t,v)=>back(s*(.06+.453*t),.254+.046*v,.012+.019*v),26,3);
     for (const z of [.17,.34]) add(bezel,new THREE.BoxGeometry(.14,.064,.014).rotateZ(.16).translate(-2.199,.242,s*z));
@@ -249,8 +247,6 @@ export function detailSupra(car) {
   add(silver,new THREE.TorusGeometry(.062,.005,8,48).rotateY(Math.PI/2).translate(-2.326,.266,-.572));
   add(black,new THREE.CircleGeometry(.059,40).rotateY(-Math.PI/2).translate(-2.294,.266,-.572));
   // 後牌框和牌照燈。車牌是虛構的遊戲編號。
-  box(bezel,-2.191,.538,0,.024,.192,.445);
-  box(black,-2.204,.539,0,.008,.167,.419);
   const plate=document.createElement('canvas');
   plate.width=512; plate.height=208;
   const ctx=plate.getContext('2d');
@@ -265,16 +261,14 @@ export function detailSupra(car) {
   tag.position.set(-2.211,.538,0);
   tag.rotation.y=-Math.PI/2;
   root.add(tag);
-  for(const s of [-1,1]) {
-    box(steel,-2.211,.611,s*.105,.012,.007,.044);
-    box(white,-2.218,.607,s*.105,.005,.005,.035);
-  }
   for (const [parent,batch] of batches) for(const [m,parts] of batch) {
     const mesh=new THREE.Mesh(rimMerge(parts),m);
     if (m===clear) mesh.renderOrder=2;
     parent.add(mesh);
   }
+  const undoRear=sculptRear(car,'supra');
   return look=>{
+    undoRear();
     look?.forgetCarPart(shadow);
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {

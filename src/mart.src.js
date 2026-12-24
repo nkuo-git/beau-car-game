@@ -308,16 +308,7 @@ function trunkCut(S, P) {
           for (let k = gp.start; k + 2 < gp.start + gp.count && k + 2 < cnt; k += 3) { const a = I(k), b = I(k + 1), c = I(k + 2);
             if (inside[a] && inside[b] && inside[c]) { lid.push(a, b, c); any = true; } else if (BX && touch(a, b, c)) clip(a, b, c); else rest.push(a, b, c); }
           gl.push({ start: l0, count: lid.length - l0, materialIndex: gp.materialIndex }); gr.push({ start: r0, count: rest.length - r0, materialIndex: gp.materialIndex }); }
-        sp = null;
-        if (any) { let attrs = g.attributes, N = n;
-          if (nv.length) { attrs = {}; N = n + nv.length; // 切出來的新點：每個 attribute 多 nv.length 個（照 t 內插；法線再變回長度 1）
-            for (const [k, a] of Object.entries(g.attributes)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
-              for (let i = 0; i < n; i++) for (let c = 0; c < s2; c++) arr[i * s2 + c] = get(i, c);
-              for (let j = 0; j < nv.length; j++) { const [i0, i1, t] = nv[j], o = (n + j) * s2; for (let c = 0; c < s2; c++) arr[o + c] = arr[i0 * s2 + c] + (arr[i1 * s2 + c] - arr[i0 * s2 + c]) * t;
-                if ((k === 'normal' || k === 'tangent') && s2 >= 3) { const L = Math.hypot(arr[o], arr[o + 1], arr[o + 2]) || 1; arr[o] /= L; arr[o + 1] /= L; arr[o + 2] /= L; } }
-              attrs[k] = new THREE.BufferAttribute(arr, s2); } }
-          const mk = (arr, gs) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) q.setAttribute(k, a); q.setIndex(new (N > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(arr, 1)); if (g.groups.length) for (const x of gs) q.addGroup(x.start, x.count, x.materialIndex); q.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); q.boundingBox = g.boundingBox; return q; };
-          sp = { lid: mk(lid, gl), rest: mk(rest, gr), added: nv.length }; }
+        sp = any ? splitCarGeometry(g, n, nv, lid, rest, gl, gr) : null;
         cache.set(key, sp);
       }
       if (sp) parts.push({ mesh: ob, g0: ob.geometry, sp, rel });
@@ -354,12 +345,32 @@ function trunkSplit(V, on) { // 打開：車身換成「剩下的」、蓋子掛
   if (!V.hinge || V.cut === on) return; V.cut = on;
   const C = trunkCut(V.S, V.P);
   if (on) {
-    for (const p of C.parts) { p.mesh.geometry = p.sp.rest; const m = new THREE.Mesh(p.sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'lid-' + (p.mesh.name || 'part'); V.inner.add(m); V.lids.push(m); }
+    for (const p of C.parts) { p.mesh.geometry = p.sp.rest; const m = new THREE.Mesh(p.sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'lid-' + (p.mesh.name || 'part');
+      if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];
+      V.inner.add(m); V.lids.push(m);
+    }
     V.hinge.rotation.set(0, 0, 0); V.hinge.updateMatrixWorld(true); V.moved = C.moved.map((w) => ({ w, par: w.parent })); for (const x of V.moved) V.inner.attach(x.w);
   } else {
     for (const p of C.parts) p.mesh.geometry = p.g0;
     for (const m of V.lids) m.removeFromParent(); V.lids.length = 0;
     V.hinge.rotation.set(0, 0, 0); V.hinge.updateMatrixWorld(true); for (const x of V.moved || []) x.par.attach(x.w); V.moved = null;
+  }
+}
+// 換畫質前先裝回整片車殼，避免切過的行李廂沿用舊車尾和已卸下的零件。
+function reshapeTrunk(S, change) {
+  const V = MART.vis, opened = V?.S === S && V.cut;
+  const angle = opened && V.hinge.rotation.clone();
+  if (opened) trunkSplit(V, false);
+  for (const { sp } of S._lidCut.parts) {
+    sp.lid.dispose();
+    sp.rest.dispose();
+  }
+  S._lidCut = null;
+  try { change(); } finally {
+    if (opened) {
+      trunkSplit(V, true);
+      V.hinge.rotation.copy(angle);
+    }
   }
 }
 function trunkDrop() {

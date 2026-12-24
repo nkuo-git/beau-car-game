@@ -22,7 +22,7 @@ try {
       const anchor = 'const RACE = { on: false, frame: raceFrame };';
       // 只測載入與切換零件，避免每次切換同時重畫整間車庫。
       const body = (await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {').replace(anchor, anchor +
-        'window.testCar = () => ({S, GAME, cur, car: CARS[cur], half: lookCaps(renderer).half});');
+        'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, car: CARS[cur], half: lookCaps(renderer).half});');
       await r.fulfill({ response, body });
     });
     await p.addInitScript(({key, trial}) => {
@@ -36,9 +36,26 @@ try {
     }, {key,trial});
     await p.goto(srv.url + (trial ? '/try' : '') + '/index.html');
     await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
-    const results = await p.evaluate(() => {
+    const results = await p.evaluate(trial => {
       const {S, GAME, cur, car, half} = window.testCar();
-      const states = [], kits = [];
+      const states = [], kits = [], shape = [];
+      const shell = S.body.getObjectByName('paint');
+      function measure() {
+        const g=shell.geometry, d=g.morphAttributes.position?.[0];
+        if (!d) return 0;
+        if (!g.morphTargetsRelative || shell.morphTargetInfluences[0] !== 1 ||
+            g.morphAttributes.normal[0].count !== d.count || g.attributes.position.count !== d.count) {
+          throw Error('車尾變形資料與車身不符');
+        }
+        let min=0, max=0, shoulder=0;
+        for(let i=0;i<d.count;i++) {
+          const x=d.getX(i), z=d.getZ(i);
+          if (g.attributes.position.getX(i)>-.8 && (x || z)) throw Error('車尾修改影響了前半部');
+          min=Math.min(min,x); max=Math.max(max,x); shoulder=Math.max(shoulder,Math.abs(z));
+        }
+        if (!(shoulder>.015 && max-min>.05 && min>-.16 && max<.2)) throw Error('車身深度異常 '+[min,max,shoulder]);
+        return Math.round((max-min)*1000);
+      }
       // 曲面深度若取到車身外，零件頂點會被拉回車身中央。
       if (['chiron','jesko','sp3','gc8','gtr'].includes(cur)) {
         S.body.getObjectByName(cur+'-ultra').traverse(o=>{
@@ -57,6 +74,7 @@ try {
       }
       let disposed = 0;
       function record() {
+        if (trial) shape.push(measure());
         const group = S.body.getObjectByName(cur === 'aventador' ? 'av12-ultra' : cur + '-ultra');
         const map = S.paint.envMap;
         if (group) map.addEventListener('dispose', () => disposed++);
@@ -71,11 +89,34 @@ try {
         document.querySelector('#lookRow [data-l="'+lv+'"]').click();
         record();
       }
-      return { cur, half, kits, states, disposed, money: GAME.money, count: GAME.owned.size };
-    });
+      // 已經切開車體時切換畫質，測量的是實際掛在車上的那片網格。
+      if (trial && (cur==='gtr' || cur==='supra')) {
+        const {doorRig,trunkVis,trunkSplit,trunkDrop}=window.testCar();
+        const doors=doorRig(S,cur);
+        doors.snap(0,1);
+        for(const lv of [2,0]) {
+          S.setDetailQuality(lv);
+          if(!doors.open(0) || measure()!== (lv?shape[0]:0)) throw Error('車門開啟時車身變形錯誤');
+        }
+        doors.snap(0,0);
+        const trunk=trunkVis(S);
+        trunkSplit(trunk,true);
+        for(const lv of [2,0]) {
+          S.setDetailQuality(lv);
+          if(!trunk.cut || measure()!== (lv?shape[0]:0)) throw Error('行李廂開啟時車身變形錯誤');
+        }
+        trunkDrop();
+      }
+      return { cur, half, kits, states, disposed, shape, money: GAME.money, count: GAME.owned.size };
+    }, trial);
     console.log(results);
     assert.deepEqual(errors, []);
     assert.equal(results.cur,key);
+    if (trial) {
+      assert.deepEqual(results.shape,[results.shape[0],0,results.shape[0],0]);
+      assert.ok(results.shape[0]>50);
+      console.log('ok',key,'只有超高畫質重塑車尾和後葉子板');
+    }
     if (key === 'supra') {
       assert.deepEqual(results.kits,[[true,false],[false,true],[false,true]]);
       console.log('ok 原廠、賽道、改裝套件有對應的前保桿零件');

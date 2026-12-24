@@ -558,13 +558,6 @@ function patchPaint(mat, tex) {
   mat.userData.lamp = true; // 第 98 批：這個材質有車燈（熄火 lampOff 就不亮）
   mat.onBeforeCompile = (shader) => {
     inject(shader, tex);
-    // 牌照凹槽收在後保桿內。只變形車漆，不動車門骨架或碰撞用的原網格。
-    if (mat.defines.SUPRA_OPTICS) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    if (position.x < -2.12) {
-      float well = (1.0-smoothstep(0.222,0.294,abs(position.z))) *
-                   (1.0-smoothstep(0.083,0.125,abs(position.y-0.533)));
-      transformed.x += 0.065*well;
-    }`);
     shader.uniforms.uNight = nightU(mat); // 第 98 批：熄火的車燈不亮
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -2211,8 +2204,6 @@ function detailSupra(car) {
       const a=tau*(i+.53*t)/12, r=.021+.018*v;
       return fog(.6+r*Math.cos(a),.345+r*Math.sin(a),.028-.005*v);
     },3,1,sport);
-    // 牌照凹槽兩側倒角和固定扣。
-    surface(bezel,(t,v)=>vec(-2.199-.069*v,.451+.17*t,s*(.209+.049*v)),4,3);
     // 後保桿下緣的暗色導流板。
     surface(black,(t,v)=>back(s*(.06+.453*t),.254+.046*v,.012+.019*v),26,3);
     for (const z of [.17,.34]) add(bezel,new THREE.BoxGeometry(.14,.064,.014).rotateZ(.16).translate(-2.199,.242,s*z));
@@ -2238,8 +2229,6 @@ function detailSupra(car) {
   add(silver,new THREE.TorusGeometry(.062,.005,8,48).rotateY(Math.PI/2).translate(-2.326,.266,-.572));
   add(black,new THREE.CircleGeometry(.059,40).rotateY(-Math.PI/2).translate(-2.294,.266,-.572));
   // 後牌框和牌照燈。車牌是虛構的遊戲編號。
-  box(bezel,-2.191,.538,0,.024,.192,.445);
-  box(black,-2.204,.539,0,.008,.167,.419);
   const plate=document.createElement('canvas');
   plate.width=512; plate.height=208;
   const ctx=plate.getContext('2d');
@@ -2254,16 +2243,14 @@ function detailSupra(car) {
   tag.position.set(-2.211,.538,0);
   tag.rotation.y=-Math.PI/2;
   root.add(tag);
-  for(const s of [-1,1]) {
-    box(steel,-2.211,.611,s*.105,.012,.007,.044);
-    box(white,-2.218,.607,s*.105,.005,.005,.035);
-  }
   for (const [parent,batch] of batches) for(const [m,parts] of batch) {
     const mesh=new THREE.Mesh(rimMerge(parts),m);
     if (m===clear) mesh.renderOrder=2;
     parent.add(mesh);
   }
+  const undoRear=sculptRear(car,'supra');
   return look=>{
+    undoRear();
     look?.forgetCarPart(shadow);
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {
@@ -2324,35 +2311,6 @@ supraRim.own=true;
 
 // ---- sport-detail.js ----
 // 依實車模型取樣車頭與車尾的深度。只在開啟超高畫質時建立，曲面配件做好就放掉。
-
-function sportDepth(geometry) {
-  // 5 mm 網格，只取右半部（車身對稱）。用三角形內插，避免大燈轉角浮空。
-  const W=228, H=214, data=new Float32Array(W*H*2);
-  const p=geometry.attributes.position, I=geometry.index?.array;
-  for(let i=0;i<(I?.length ?? p.count);i+=3) {
-    const a=I?I[i]:i, b=I?I[i+1]:i+1, c=I?I[i+2]:i+2;
-    const x=p.getX(a), dx=p.getX(b)-x, ex=p.getX(c)-x;
-    if(Math.abs(x)<1.36) continue;
-    const z=p.getZ(a)*200, y=p.getY(a)*200, zb=p.getZ(b)*200, yb=p.getY(b)*200, zc=p.getZ(c)*200, yc=p.getY(c)*200;
-    const dz=zb-z, dy=yb-y, ez=zc-z, ey=yc-y, det=dz*ey-ez*dy;
-    if (Math.abs(det)<1e-7) continue;
-    const z0=Math.max(0,Math.ceil(Math.min(z,zb,zc))),z1=Math.min(W-1,Math.max(z,zb,zc));
-    const y0=Math.max(0,Math.ceil(Math.min(y,yb,yc))),y1=Math.min(H-1,Math.max(y,yb,yc));
-    for(let j=y0;j<=y1;j++) for(let k=z0;k<=z1;k++) {
-      const u=((k-z)*ey-(j-y)*ez)/det, v=((j-y)*dz-(k-z)*dy)/det;
-      if(u<-.00001||v<-.00001||u+v>1.00001) continue;
-      const idx=(x<0?W*H:0)+j*W+k;
-      data[idx]=Math.max(data[idx],Math.abs(x+u*dx+v*ex));
-    }
-  }
-  return (end,z,y)=>{
-    const u=Math.abs(z)*200, v=y*200, j=Math.floor(v),k=Math.floor(u);
-    const i=(end<0?W*H:0)+j*W+k;
-    const a=THREE.MathUtils.lerp(data[i],data[i+1],u-k);
-    const b=THREE.MathUtils.lerp(data[i+W],data[i+W+1],u-k);
-    return end*THREE.MathUtils.lerp(a,b,v-j);
-  };
-}
 
 // 零件依材質合併。只在玩家車庫和自己駕駛的車上使用。
 function sportDetail(car,key) {
@@ -2438,8 +2396,6 @@ function sportDetail(car,key) {
     m.map=new THREE.CanvasTexture(c); m.map.colorSpace=THREE.SRGBColorSpace;
     const plate=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);
     plate.rotation.y=-Math.PI/2; plate.position.set(x,y,0); group.add(plate);
-    box(dark,x+.018,y,0,.033,h+.018,w+.022);
-    for(const s of [-1,1]) box(chrome,x-.003,y,s*w*.462,.006,.009,.009);
   }
   const depth=sportDepth(body.getObjectByName('paint').geometry);
   const surface=(s,e)=>(z,y,d)=>V(depth(e,z,y)+e*d,y,s*z);
@@ -2581,7 +2537,9 @@ function sportDetail(car,key) {
     }
   }
   for (const [m,g] of batches) group.add(new THREE.Mesh(rimMerge(g),m));
+  const undoRear=sculptRear(car,key);
   return look=>{
+    undoRear();
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();
@@ -2598,6 +2556,357 @@ function sportDetail(car,key) {
       map.dispose();
     }
   };
+}
+
+// ---- rear-shape.js ----
+// 超高畫質的車尾鈑件。車頭朝 +X，Y 向上，Z 是車寬；單位都是公尺。
+// 用相對變形保留原始座標，讓漆面投影、車損、開門、一般畫質仍然用同一份車身。
+function sportDepth(geometry) {
+  // 5 mm 網格，只取右半部（車身對稱）。用三角形內插，避免大燈轉角浮空。
+  const W=228, H=214, data=new Float32Array(W*H*2);
+  const p=geometry.attributes.position, I=geometry.index?.array;
+  for(let i=0;i<(I?.length ?? p.count);i+=3) {
+    const a=I?I[i]:i, b=I?I[i+1]:i+1, c=I?I[i+2]:i+2;
+    const x=p.getX(a), dx=p.getX(b)-x, ex=p.getX(c)-x;
+    if(Math.abs(x)<1.36) continue;
+    const z=p.getZ(a)*200, y=p.getY(a)*200, zb=p.getZ(b)*200, yb=p.getY(b)*200, zc=p.getZ(c)*200, yc=p.getY(c)*200;
+    const dz=zb-z, dy=yb-y, ez=zc-z, ey=yc-y, det=dz*ey-ez*dy;
+    if (Math.abs(det)<1e-7) continue;
+    const z0=Math.max(0,Math.ceil(Math.min(z,zb,zc))),z1=Math.min(W-1,Math.max(z,zb,zc));
+    const y0=Math.max(0,Math.ceil(Math.min(y,yb,yc))),y1=Math.min(H-1,Math.max(y,yb,yc));
+    for(let j=y0;j<=y1;j++) for(let k=z0;k<=z1;k++) {
+      const u=((k-z)*ey-(j-y)*ez)/det, v=((j-y)*dz-(k-z)*dy)/det;
+      if(u<-.00001||v<-.00001||u+v>1.00001) continue;
+      const idx=(x<0?W*H:0)+j*W+k;
+      data[idx]=Math.max(data[idx],Math.abs(x+u*dx+v*ex));
+    }
+  }
+  return (end,z,y)=>{
+    const u=Math.abs(z)*200, v=y*200, j=Math.floor(v),k=Math.floor(u);
+    const i=(end<0?W*H:0)+j*W+k;
+    const a=THREE.MathUtils.lerp(data[i],data[i+1],u-k);
+    const b=THREE.MathUtils.lerp(data[i+W],data[i+W+1],u-k);
+    return end*THREE.MathUtils.lerp(a,b,v-j);
+  };
+}
+
+function rearProfile(key) {
+  const ramp=(a,b,t)=>{
+    const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const band=(t,a,b,c,d)=>ramp(a,b,t)*ramp(d,c,t);
+  const square=t=>t*t;
+  // 正值縮進車內，負值往車後凸。每台的縱剖面分開畫，沿著車寬收肩。
+  function panel(z,y,shell) {
+    switch(key) {
+      case 'supra': {
+        // 圓弧保桿最鼓處在牌照兩側，上面是跨過兩個燈座的鴨尾。
+        const pod=band(z,.11,.195,.694,.81)*band(y,.658,.718,.807,.874);
+        const bumper=band(y,.245,.43,.54,.673);
+        const rim=band(y,.785,.887,.92,.985);
+        const well=shell?ramp(.296,.212,z)*band(y,.385,.451,.625,.662):0;
+        return (.115*square(z)-.076)*bumper + .031*pod - .048*rim*ramp(.86,.56,z)
+          + .027*band(y,.574,.657,.67,.714)+.155*well;
+      }
+      case 'gc8': {
+        // 上窄下寬的兩截保桿、後掠的角燈，以及行李廂蓋下緣的凹線。
+        const well=ramp(.296,.194,z)*band(y,.238,.299,.501,.562);
+        const bumper=band(y,.235,.351,.475,.585);
+        return bumper*(.156*z*z-.055)+.094*well
+          + .022*band(y,.475,.56,.581,.632)
+          + .016*band(y,.561,.637,.772,.854)*ramp(.29,.455,z)
+          - .027*band(y,.77,.851,.884,.948)*ramp(.767,.38,z);
+      }
+      case 'gtr': {
+        // 行李廂立面後傾，四個圓燈座內縮，保桿在左右輪拱前收圓。
+        const light=Math.min(Math.hypot(z-.636,y-.795)-.101,Math.hypot(z-.442,y-.779)-.079);
+        // 牌照、倒車燈和後霧燈在同一片平板上。折角留在兩顆燈外側。
+        const well=ramp(.458,.342,z)*band(y,.25,.347,.552,.613);
+        const bumper=band(y,.23,.381,.52,.657)*(.129*z*z-.058);
+        return bumper*(1-well)+(.017-z*z/14)*well
+          +.014*band(y,.557,.611,.642,.716)
+          +.018*ramp(.059,-.024,light)+.033*band(y,.649,.744,.82,.978)*ramp(.24,.8,z)
+          -.034*band(y,.831,.938,.966,1.008)*ramp(.85,.57,z);
+      }
+      case 'aventador':
+        // 六角形散熱口向內斜切，燈眉向外探。中央三出尾管留在原位。
+        return .083*band(z,.245,.382,.645,.81)*band(y,.374,.5,.649,.779)
+          +.028*band(y,.416,.56,.683,.784)
+          -.046*band(y,.713,.793,.818,.953)*ramp(.91,.56,z)
+          +.051*band(y,.78,.824,.866,.906)*ramp(.235,.37,z)
+          -.046*band(y,.31,.414,.45,.56)*ramp(.23,.48,z);
+      case 'chiron':
+        // 尾帶下整塊中空，兩邊由後葉子板捲回中央，頂面有一道中央脊。
+        return .105*band(y,.24,.376,.48,.558)*ramp(.85,.66,z)
+          +.058*z*z*band(y,.44,.6,.77,.945)
+          -.048*band(y,.46,.532,.57,.716)
+          -.034*band(y,.599,.823,.864,.965)*ramp(.262,0,z);
+      case 'jesko':
+        // 飛翼下的中央排氣座突出，兩邊散熱孔深陷，尾端向上收尖。
+        return band(y,.255,.433,.56,.682)*(.12*ramp(.084,.36,z)*ramp(.823,.673,z)+.018)
+          -.049*band(y,.56,.669,.704,.846)*ramp(.945,.59,z)
+          +.032*band(y,.676,.73,.778,.845)*ramp(.35,.58,z);
+      case 'sp3':
+        // 百葉依高度逐片後掠，兩側向內繞。下半部挖出兩條擴散器通道。
+        return .109*band(y,.224,.379,.493,.566)*band(z,.084,.28,.546,.747)
+          +.112*z*z*band(y,.437,.657,.877,.964)
+          -.073*band(y,.676,.884,.904,.978)*ramp(.86,.43,z)
+          +.042*band(y,.507,.561,.59,.647);
+    }
+  }
+  const arch={supra:.046,gtr:.037,gc8:.031,aventador:.047,chiron:.043,jesko:.046,sp3:.056}[key];
+  const end={supra:2.115,gtr:2.2,gc8:1.913,aventador:2.11,chiron:2.12,jesko:2.072,sp3:2.09}[key];
+  return (x,y,z,shell,out)=>{
+    const w=Math.abs(z), u=-x;
+    // 只加寬後輪上方的肩線，輪胎、車底和車門前緣不動。
+    const swell=arch*band(u,.81,1.37,1.66,end+.09)*band(y,.39,.684,.764,1.022)*ramp(.65,.872,w);
+    // 左側尾管保留圓形出口，不能隨保桿的下緣往上捲。
+    const pipe=!shell && ((key==='gc8' && z<-.34 && z>-.46 && y<.315) ||
+      (key==='gtr' && z<-.345 && z>-.529 && y<.28) ||
+      (key==='supra' && z<-.49 && z>-.65 && y<.34));
+    const depth=pipe?0:ramp(end-.36,end,u)*panel(w,y,shell);
+    return out.set(depth,0,Math.sign(z)*swell);
+  };
+}
+
+// 依局部變形的反轉置矩陣修正法線，保留原廠倒角與硬邊，斜看也有連續的高光。
+function rearTarget(g,offset,shell) {
+  const {position:p,normal:n}=g.attributes;
+  const pos=new Float32Array(3*p.count), nor=new Float32Array(3*p.count);
+  const v=new THREE.Vector3(), a=v.clone(), b=v.clone(), c=v.clone(), normal=v.clone();
+  const J=new THREE.Matrix3(), h=.001;
+  let moved=false;
+  for(let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    if(x>-.81 || y>1.023 || y<.22) continue;
+    offset(x,y,z,shell,v);
+    if(v.lengthSq()<1e-14) continue;
+    moved=true;
+    v.toArray(pos,3*i);
+    offset(x+h,y,z,shell,a).sub(v).multiplyScalar(1/h);
+    offset(x,y+h,z,shell,b).sub(v).multiplyScalar(1/h);
+    offset(x,y,z+h,shell,c).sub(v).multiplyScalar(1/h);
+    J.set(1+a.x,b.x,c.x,0,1,0,a.z,b.z,1+c.z).invert().transpose();
+    normal.fromBufferAttribute(n,i);
+    a.copy(normal).applyMatrix3(J).normalize().sub(normal).toArray(nor,3*i);
+  }
+  if(!moved) return false;
+  g.morphTargetsRelative=true;
+  g.morphAttributes.position=[new THREE.BufferAttribute(pos,3)];
+  g.morphAttributes.normal=[new THREE.BufferAttribute(nor,3)];
+  return true;
+}
+
+function sculptRear(car,key) {
+  const {body}=car, offset=rearProfile(key), shell=body.getObjectByName('paint').geometry;
+  const root=body.getObjectByName((key==='aventador'?'av12':key)+'-ultra');
+  const targets=new Map(), changed=[];
+  const skip=new Set([...Object.values(car.wings),car.cabin]);
+  function visit(o) {
+    if(skip.has(o) || o.name==='interior' || o.name==='door-rig' || o.userData.seated) return;
+    if(o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) {
+      const g=o.geometry;
+      // 只處理車身座標系的模型。輪子、鉸鏈及獨立的排氣管有自己的軸心。
+      const local=o.position.lengthSq()===0 && o.quaternion.w===1 && o.scale.x===1 && o.scale.y===1 && o.scale.z===1;
+      if(local) {
+        if(!targets.has(g)) {
+          if(!g.boundingBox) g.computeBoundingBox();
+          targets.set(g,g.boundingBox.min.x<-.81 && g.boundingBox.max.y>.22 && !g.morphAttributes.position && rearTarget(g,offset,g===shell));
+        }
+        if(targets.get(g)) {
+          o.updateMorphTargets();
+          o.morphTargetInfluences[0]=1;
+          changed.push(o);
+        }
+      }
+    }
+    for(const child of o.children) visit(child);
+  }
+  visit(body);
+  rearTrim(car,key,root,offset,shell);
+  return ()=>{
+    for(const [g,active] of targets) if(active) {
+      // 釋放顯示卡上的變形貼圖，下次繪製使用原始頂點。
+      g.dispose();
+      delete g.morphAttributes.position;
+      delete g.morphAttributes.normal;
+      g.morphTargetsRelative=false;
+    }
+    for(const o of changed) {
+      o.morphTargetInfluences=undefined;
+      o.morphTargetDictionary=undefined;
+    }
+  };
+}
+
+// 先算出變形後的剖面，再把包邊、導風口內壁與燈罩放在同一片曲面上。
+function rearTrim(car,key,root,offset,shell) {
+  const pos=shell.attributes.position.clone(), d=shell.morphAttributes.position[0];
+  for(let i=0;i<pos.array.length;i++) pos.array[i]+=d.array[i];
+  const profile=sportDepth({attributes:{position:pos},index:shell.index});
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const skin=(z,y,h=0)=>V(profile(-1,Math.max(.005,Math.abs(z)),y)-h,y,z);
+  const trim=[],satin=[],clear=[],body=[],chrome=[],red=[];
+  function grid(list,fn,n=48,m=3) {
+    const g=new THREE.PlaneGeometry(1,1,n,m), p=g.attributes.position;
+    for(let j=0;j<=m;j++) for(let i=0;i<=n;i++) {
+      const v=fn(i/n,j/m);
+      p.setXYZ(j*(n+1)+i,v.x,v.y,v.z);
+    }
+    g.computeVertexNormals();
+    list.push(g);
+  }
+  const line=(list,fn,r=.004,n=64)=>{
+    const path=new THREE.CatmullRomCurve3(Array.from({length:n+1},(_,i)=>fn(i/n)));
+    list.push(new THREE.TubeGeometry(path,n,r,6));
+  };
+  const curve=(points,closed=true)=>new THREE.CatmullRomCurve3(points.map(([z,y])=>V(z,y,0)),closed);
+  // 車牌下沉；外沿接鈑金，四面都能從側邊看到槽壁。
+  const plates={
+    supra:[-2.216,.536,.206,.086,.057,.027],
+    gc8:[-2.087,.395,.194,.095,.081,.048],
+    aventador:[-2.308,.611,.255,.082,.075,.049],
+    chiron:[-2.173,.406,.26,.077,.044,.032],
+    jesko:[-2.237,.49,.178,.055,.03,.016]
+  };
+  if(plates[key]) {
+    const [x,y,w,h,dw,dh]=plates[key];
+    const tag=root.children.find(o=>o.isMesh && o.material.map && o.position.x<-1.8);
+    if(tag) {
+      tag.position.x=x-.007;
+      trim.push(new THREE.BoxGeometry(.041,h*2,w*2).translate(x+.02,y,0));
+      for(const s of [-1,1]) {
+        chrome.push(new THREE.BoxGeometry(.011,.007,.026).translate(x-.006,y+h-.008,s*w*.59));
+      }
+    }
+    if(key==='supra' || key==='gc8' || key==='aventador') {
+      const frame=(t,v)=>{
+        const a=2*Math.PI*t,c=Math.cos(a),s=Math.sin(a);
+        const norm=(c**10+s**10)**(-.1);
+        const z=(w+v*dw)*c*norm,Y=y+(h+v*dh)*s*norm;
+        const p=skin(z,Y,.004);
+        p.x=Math.min(p.x,THREE.MathUtils.lerp(x,p.x,v));
+        return p;
+      };
+      grid(satin,frame,96,9);
+      line(trim,t=>frame(t,0),.006,96);
+      line(body,t=>frame(t,1),.005,96);
+    }
+  }
+  if(key==='gtr') {
+    // 橢圓鈦尾管的實體筒身一直伸回消音器。
+    chrome.push(new THREE.CylinderGeometry(.047,.047,.169,40,1,true).rotateZ(Math.PI/2)
+      .scale(1,.92,1.6).translate(-2.249,.215,-.437));
+    trim.push(new THREE.CircleGeometry(.047,40).rotateY(-Math.PI/2)
+      .scale(1,.92,1.6).translate(-2.308,.215,-.437));
+  }
+  for(const side of [-1,1]) {
+    const face=(z,y,h)=>skin(side*z,y,h);
+    if(key==='supra'||key==='gc8'||key==='gtr') {
+      const [w,Y,b,lip]=key==='supra'?[.827,.663,.327,.868]:
+        key==='gc8'?[.756,.578,.281,.843]:[.826,.64,.313,.933];
+      // 連續的膠條及其下方翻邊，外側往前繞，與保桿同弧度。
+      const seam=(t,v)=>face(w*t,Y+.009*t*t-.014*v,.003+.009*v);
+      line(trim,t=>seam(t,0),.004);
+      grid(body,seam,64,3);
+      grid(body,(t,v)=>face((w-.053)*t,b+.015*t*t-.031*v,.004+.013*Math.sin(v*Math.PI)),56,4);
+      // 行李廂蓋下緣的折線和把手。
+      const width=key==='gtr'?.297:key==='gc8'?.391:.162;
+      line(trim,t=>face(width*t,Y+.042+.004*t*t,.004),.0035);
+      grid(satin,(t,v)=>face(.096*t,Y+.062+.01*v,.007+.015*v),16,2);
+      // 靠近尾翼根部的鈑件上折，在視線高度形成一條清楚的邊。
+      grid(body,(t,v)=>face((w-.19)*t,lip-.012*t*t+.025*v,.002+.016*Math.sin(v*Math.PI)*(1-t*t)),48,6);
+    }
+    if(key==='gtr') {
+      for(const [z,y,r] of [[.636,.795,.101],[.442,.779,.079]]) {
+        // 黑色燈筒、內縮的鋁環和一片向外拱的透明圓罩。
+        const ring=(t,f,h)=>{
+          const a=2*Math.PI*t,u=z+r*f*Math.cos(a),Y=y+r*f*Math.sin(a);
+          const x=-2.27+u*u/14;
+          return offset(x,Y,side*u,false,V()).add(V(x-h,Y,side*u));
+        };
+        grid(trim,(t,v)=>ring(t,1.001+.103*v,.013+.008*Math.sin(Math.PI*v)),64,6);
+        line(satin,t=>ring(t,1.015,.021),.003);
+        grid(clear,(t,v)=>ring(t,v,.014+.018*(1-v*v)),64,9);
+      }
+    } else if(key==='gc8') {
+      const lamp=car.body.getObjectByName('bk:body:tail').geometry;
+      const rear=sportDepth(lamp);
+      const pane=(t,v)=>{
+        const z=.439+.288*t,y=.654+v*.128, x=rear(-1,z,y);
+        return offset(x,y,side*z,false,V()).add(V(x-.008-.011*Math.sin(Math.PI*v),y,side*z));
+      };
+      grid(clear,pane,40,9);
+      line(chrome,t=>pane(t,.367),.0024);
+    } else if(key==='aventador') {
+      // 六邊形後進風口。外框、內斜面與裡層蜂巢網分成三個深度。
+      const rim=curve([[.328,.519],[.407,.456],[.425,.45],[.643,.466],[.663,.477],[.726,.535],
+        [.741,.664],[.735,.685],[.664,.73],[.644,.733],[.351,.722],[.333,.704],[.322,.548]]);
+      const funnel=(t,v)=>{
+        const q=rim.getPoint(t);
+        const z=.53+(q.x-.53)*(1-.14*v),y=.596+(q.y-.596)*(1-.18*v);
+        return face(z,y,.018+.05*(1-v));
+      };
+      grid(trim,funnel,72,6);
+      line(satin,t=>funnel(t,0),.006);
+      line(body,t=>funnel(t,1),.005);
+      // 尾燈上方的刀鋒沿著引擎蓋末端向車側收尖。
+      grid(body,(t,v)=>face(.286+.547*t,.883+.019*v-.014*t,.012+.029*(1-v)*(1-t*t)),54,4);
+      // 燈具從新曲面向外依序是三個燈腔、Y 形燈芯及煙色燈罩。
+      grid(trim,(t,v)=>face(.319+.525*t,.794+.006*t+.092*v,.012),72,14);
+      for(const z of [.426,.593,.76]) {
+        for(const sign of [-1,1]) line(red,t=>face(z-.071*t,.842+sign*.029*t,.034),.007,14);
+        line(red,t=>face(z+.074*t,.842,.034),.007,14);
+      }
+      for(const z of [.51,.677]) line(satin,t=>face(z+.014*t,.804+.077*t,.022),.003,12);
+      line(chrome,t=>face(.333+.497*t,.887,.025),.0025);
+      grid(clear,(t,v)=>face(.322+.519*t,.801+.081*v,.046+.012*Math.sin(Math.PI*v)),72,12);
+    } else if(key==='chiron'||key==='jesko') {
+      // 中央深色排熱槽。側壁向內收，直柵的深度沿左右車角漸退。
+      const c16=key==='chiron', za=c16?.293:.227, zb=c16?.724:.673;
+      const slot=(u,v,h)=>{
+        const z=za+(zb-za)*u;
+        return face(z,(c16?.339:.417)+v*(c16?.143:.208)+u*u*.02,h);
+      };
+      grid(trim,(u,v)=>slot(u,v,.009),42,10);
+      for(let i=0;i<14;i++) {
+        const f=(i+.5)/14;
+        grid(satin,(t,v)=>slot(f+.009*v,t,.013+.03*v),10,1);
+      }
+      for(const edge of [0,1]) {
+        grid(trim,(t,v)=>slot(t,edge,.01+.067*v),36,3);
+        grid(trim,(t,v)=>slot(edge,t,.01+.067*v),16,3);
+        line(satin,t=>slot(t,edge,.077),.004);
+      }
+      if(c16) {
+        grid(body,(t,v)=>face(.75*t,.738+.071*v-.04*t*t,.004+.028*Math.sin(v*Math.PI)*(1-t)),52,7);
+        line(trim,t=>face(.733*t,.739-.04*t*t,.006),.003);
+      } else {
+        grid(clear,(t,v)=>face(.509+.391*t,.707+.068*t**1.4+.044*v,.031+.013*Math.sin(Math.PI*v)),56,6);
+      }
+    } else if(key==='sp3') {
+      // 百葉下方左右兩條弧形通道，縱肋由外向內收斂。
+      for(let j=0;j<4;j++) {
+        const z=.15+.146*j;
+        grid(trim,(t,v)=>face(z*(.91+.09*t),.314+.212*t,.009+v*.099*t),22,4);
+      }
+      grid(satin,(t,v)=>face(.686*t,.526-.019*t*t-.025*v,.029*(1-v)+.006),48,4);
+    }
+  }
+  // 零件依材質合批。漆色共用同一個 Color，換漆和降畫質時由原本的車款模組一起處理。
+  for(const [parts,color,metalness,roughness] of [[trim,0x090c10,.24,.56],[satin,0x39414c,.58,.34],
+    [red,0x9c0613,.12,.23],[body,0xffffff,.34,.21],[chrome,0xadb4bd,.87,.19],[clear,0x725e65,.27,.09]]) {
+    if(!parts.length) continue;
+    const mat=new THREE.MeshStandardMaterial({color,metalness,roughness,side:THREE.DoubleSide,envMap:car.paint.envMap});
+    if(parts===body) mat.color=car.paint.color;
+    if(parts===red) mat.emissive.setRGB(1.28,.001,.006);
+    if(parts===clear) Object.assign(mat,{transparent:true,opacity:.18,depthWrite:false,forceSinglePass:true});
+    const mesh=new THREE.Mesh(rimMerge(parts),mat);
+    mesh.name='rear-trim';
+    if(parts===clear) mesh.renderOrder=3;
+    root.add(mesh);
+  }
 }
 
 // ---- popup.js ----
@@ -4187,15 +4496,35 @@ function drSplit(g, rel, D) {
     gl.push({ start: l0, count: lid.length - l0, materialIndex: gp.materialIndex }); gr.push({ start: r0, count: rest.length - r0, materialIndex: gp.materialIndex });
   }
   if (!any) return null;
-  let attrs = g.attributes, N = n;
+  return splitCarGeometry(g, n, nv, lid, rest, gl, gr);
+}
+
+// 車門與行李廂共用相同的切面頂點及材質分組。
+function splitCarGeometry(g, n, nv, lid, rest, gl, gr) {
+  // 燈座和後葉子板的相對位移也要沿著切口內插；法線的「差值」不用單位化。
+  const source = { ...g.attributes };
+  const morph = g.morphTargetsRelative && g.morphAttributes.position;
+  if (morph) {
+    source.rearDelta = morph[0];
+    source.rearNormal = g.morphAttributes.normal[0];
+  }
+  let attrs = source, N = n;
   if (nv.length) { attrs = {}; N = n + nv.length;
-    for (const [k, a] of Object.entries(g.attributes)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
+    for (const [k, a] of Object.entries(source)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
       for (let i = 0; i < n; i++) for (let c = 0; c < s2; c++) arr[i * s2 + c] = get(i, c);
       for (let j = 0; j < nv.length; j++) { const [i0, i1, t] = nv[j], o = (n + j) * s2; for (let c = 0; c < s2; c++) arr[o + c] = arr[i0 * s2 + c] + (arr[i1 * s2 + c] - arr[i0 * s2 + c]) * t;
         if ((k === 'normal' || k === 'tangent') && s2 >= 3) { const L = Math.hypot(arr[o], arr[o + 1], arr[o + 2]) || 1; arr[o] /= L; arr[o + 1] /= L; arr[o + 2] /= L; } }
       attrs[k] = new THREE.BufferAttribute(arr, s2); } }
   const mk = (arr, gs) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) q.setAttribute(k, a); q.setIndex(new (N > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(arr, 1)); if (g.groups.length) for (const x of gs) q.addGroup(x.start, x.count, x.materialIndex); q.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); q.boundingBox = g.boundingBox; return q; };
-  return { lid: mk(lid, gl), rest: mk(rest, gr), added: nv.length, tris: lid.length / 3 };
+  const lidGeo = mk(lid, gl), restGeo = mk(rest, gr);
+  if (morph) for (const q of [lidGeo,restGeo]) {
+    q.morphTargetsRelative = true;
+    q.morphAttributes.position = [attrs.rearDelta];
+    q.morphAttributes.normal = [attrs.rearNormal];
+    q.deleteAttribute('rearDelta');
+    q.deleteAttribute('rearNormal');
+  }
+  return { lid: lidGeo, rest: restGeo, added: nv.length, tris: lid.length / 3 };
 }
 
 // 開關：rig.set(i, want)（i＝第幾個門，want 0／1）、rig.step(dt)（每一格）；全部關好＝車身換回原本的網格（不多 draw call）
@@ -4205,9 +4534,19 @@ function doorRig(S, key) {
   const P = doorProbe(S, key), root = new THREE.Group(); root.name = 'door-rig'; S.body.add(root);
   const DS = P.doors.map((D) => ({ D, t: 0, want: 0, g: null, inner: null, lids: [], on: false }));
   let cutOn = false, base = []; // base：每個網格原本的 geometry
-  function apply() { // 照現在開著的門重新切（只有開關那一下）
+  function restore() {
     for (const b of base) b.mesh.geometry = b.g0; base = [];
     for (const d of DS) { for (const m of d.lids) m.removeFromParent(); d.lids.length = 0; }
+  }
+  function resetCuts() {
+    restore();
+    for (const d of DS) {
+      for (const sp of d.D.cut?.values() || []) if (sp) { sp.lid.dispose(); sp.rest.dispose(); }
+      d.D.cut = null;
+    }
+  }
+  function apply() { // 照現在開著的門重新切（只有開關那一下）
+    restore();
     cutOn = DS.some((d) => d.on);
     if (!cutOn) return;
     const seen = new Map();
@@ -4220,6 +4559,7 @@ function doorRig(S, key) {
         const sp = cur || drSplit(p.mesh.geometry, p.rel, d.D); if (!sp) continue;
         p.mesh.geometry = sp.rest;
         const m = new THREE.Mesh(sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'door-' + (p.mesh.name || 'part'); m.frustumCulled = false;
+        if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];
         d.inner.add(m); d.lids.push(m);
       }
     }
@@ -4245,9 +4585,14 @@ function doorRig(S, key) {
     },
     near(x, z, side) { // 這台車哪一個門離 (x, z)（車子座標）最近；side 只看那一邊
       let best = -1, bd = 1e9; for (let i = 0; i < DS.length; i++) { const D = DS[i].D; if (side && D.side !== side) continue; const xm = (D.m.xf + D.m.xr) / 2, dd = Math.hypot(x - xm, z - D.side * D.zOut); if (dd < bd) { bd = dd; best = i; } } return best; },
-    dispose() { // 換回原本的網格、切好的都丟掉（量的 S._doors 留著：下次不用再量）
-      for (const b of base) b.mesh.geometry = b.g0; base = []; root.removeFromParent();
-      for (const d of DS) { for (const sp of d.D.cut?.values() || []) if (sp) { sp.lid.dispose(); sp.rest.dispose(); } d.D.cut = null; }
+    reshape(change) {
+      // 在車門開著時換畫質，也要改到完整車身。保留鉸鏈的角度，清掉前一版的切片。
+      resetCuts();
+      try { change(); } finally { if (cutOn) apply(); }
+    },
+    dispose() {
+      resetCuts();
+      root.removeFromParent();
       S._doorRig = null; },
   };
   return (S._doorRig = rig);
@@ -37329,7 +37674,8 @@ function AVENTADOR_splitter(mats) {
 }
 function AVENTADOR_diffuser(mats) {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(slab([[-1.95, 0.14, -0.84], [-1.95, 0.14, 0.84], [-2.40, 0.32, 0.84], [-2.40, 0.32, -0.84]], 0.014), mats.black));
+  const floor = new THREE.Mesh(slab([[-1.95, 0.14, -0.84], [-1.95, 0.14, 0.84], [-2.40, 0.32, 0.84], [-2.40, 0.32, -0.84]], 0.014), mats.black);
+  floor.name = 'av12-diffuser'; g.add(floor);
   for (const z of [-0.78, -0.56, 0.56, 0.78]) g.add(AVENTADOR_plate([[-1.98, 0.145], [-2.42, 0.33], [-2.44, 0.42], [-2.34, 0.42], [-2.14, 0.30]], 0.012, z, mats.carbon, 0.002));
   return g;
 }
@@ -37484,6 +37830,10 @@ function detailAV12(car) {
   const body = new THREE.Group();
   body.name = 'av12-ultra';
   car.body.add(body);
+  // 下緣低於排氣口，從車後看得到完整的六角尾管和內層三個管口。
+  const floor=car.body.getObjectByName('av12-diffuser');
+  floor.scale.y=.48;
+  floor.position.y=.073;
   const map = carPanorama();
   const shadow = carContact(car);
   const originals = [paint,glass,mats.chrome,mats.alu,mats.rotor].map(m=>[m,m.envMap,m.envMapIntensity]);
@@ -37524,11 +37874,6 @@ function detailAV12(car) {
     const low=section(z,.35,[-2.294,-2.294,-2.292,-2.29,-2.285,-2.271,-2.25,-2.216,-2.17,-2.11]);
     const high=section(z,.35,[-2.31,-2.31,-2.308,-2.307,-2.306,-2.302,-2.294,-2.273,-2.232,-2.16]);
     return vec(THREE.MathUtils.lerp(low,high,THREE.MathUtils.smoothstep(y,.45,.66))-h,y,z);
-  }
-  function tail(z,y,h) {
-    const mid = section(z,.3,[-2.387,-2.386,-2.385,-2.384,-2.382,-2.379,-2.372,-2.358,-2.333,-2.291,-2.227,-2.131,-2.002]);
-    const slope = section(z,.5,[.25,.32,.4,.48,.58,.66,.88,1.2,1.65]);
-    return vec(mid+(y-.84)*slope-h,y,z);
   }
   // 依實際曲面分段，避免長燈條或導流片陷進鈑件。
   function line(group,path,r,steps=16) {
@@ -37594,9 +37939,7 @@ function detailAV12(car) {
   tag.rotation.y=-Math.PI/2;
   tag.position.set(-2.333,.611,0);
   body.add(tag);
-  dark.push(new THREE.BoxGeometry(.034,.15,.49).translate(-2.314,.611,0));
   for(const s of [-1,1]) {
-    alloy.push(new THREE.CylinderGeometry(.006,.006,.005,6).rotateZ(Math.PI/2).translate(-2.335,.61,s*.216));
     // 車頭燈殼、鍍鉻框、分叉日行燈與透鏡。
     const head = (t,u,h) => {
       const z=.555+.31*t;
@@ -37633,21 +37976,9 @@ function detailAV12(car) {
     strip(dark,t=>front(s*(.45+.4*t),.393-.186*t,.041),t=>front(s*(.45+.4*t),.434-.188*t,.041));
     line(alloy,t=>front(s*(.45+.4*t),.434-.188*t,.042),.003);
     line(dark,t=>front(s*(.64+.21*t),.337+.06*t,.045),.015);
-    strip(dark,t=>tail(s*(.32+.55*t),.794+.006*t,.016),t=>tail(s*(.32+.55*t),.89,.016));
-    for(const z of [.43,.6,.77]) {
-      for(const sign of [-1,1]) line(red,t=>tail(s*(z-.073*t),.842+sign*.030*t,.032),.007);
-      line(red,t=>tail(s*(z+.079*t),.842,.032),.007);
-    }
-    line(alloy,t=>tail(s*(.34+.51*t),.888,.023),.0025);
-    // 尾燈的獨立燈腔和燈條下的排熱槽。
-    for(const z of [.51,.68]) line(mesh,t=>tail(s*(z+.025*t),.802+.079*t,.024),.0028);
     for(let j=0;j<3;j++) {
       const y=.733+.016*j;
       strip(mesh,t=>rear(s*(.39+.32*t),y,.013),t=>rear(s*(.39+.32*t),y+.006,.029));
-    }
-    for(let j=0;j<9;j++) {
-      const z=.37+j*.047;
-      line(alloy,t=>tail(s*(z+.018*t),.803,.027),.0016,3);
     }
     // 中央格柵直柵與前分流器下緣。
     for(let j=0;j<7;j++) {
@@ -37735,7 +38066,11 @@ function detailAV12(car) {
 
   // 只釋放這次建立的材質和貼圖，保留玩家選的烤漆、輪框顏色及車況。
   for (const [m] of originals) m.needsUpdate = true;
+  const undoRear=sculptRear(car,'aventador');
   return () => {
+    undoRear();
+    floor.scale.y=1;
+    floor.position.y=0;
     for (const [m,env,intensity] of originals) {
       m.envMap=env;
       m.envMapIntensity=intensity;
@@ -52969,15 +53304,20 @@ async function loadCar(key, look = CARS[key].state) {
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
     let undo = null;
-    car.setDetailQuality = lv => {
-      const ultra = lv === 2 && lookCaps(renderer).half;
-      if (ultra === !!undo) return;
+    function changeShape(ultra) {
       if (ultra) undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
       else {
         LOOK?.forgetCarPart(car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
         undo(LOOK);
         undo = null;
       }
+    }
+    car.setDetailQuality = lv => {
+      const ultra = lv === 2 && lookCaps(renderer).half;
+      if (ultra === !!undo) return;
+      const change = () => car._doorRig ? car._doorRig.reshape(()=>changeShape(ultra)) : changeShape(ultra);
+      if (car._lidCut) reshapeTrunk(car,change);
+      else change();
       if (!customRim) return;
       spec.wheels.style = ultra ? (av ? av12Rim : supraRim) : C.spec.wheels.style;
       if (look.rimStyle === 'stock') {
@@ -59864,16 +60204,7 @@ function trunkCut(S, P) {
           for (let k = gp.start; k + 2 < gp.start + gp.count && k + 2 < cnt; k += 3) { const a = I(k), b = I(k + 1), c = I(k + 2);
             if (inside[a] && inside[b] && inside[c]) { lid.push(a, b, c); any = true; } else if (BX && touch(a, b, c)) clip(a, b, c); else rest.push(a, b, c); }
           gl.push({ start: l0, count: lid.length - l0, materialIndex: gp.materialIndex }); gr.push({ start: r0, count: rest.length - r0, materialIndex: gp.materialIndex }); }
-        sp = null;
-        if (any) { let attrs = g.attributes, N = n;
-          if (nv.length) { attrs = {}; N = n + nv.length; // 切出來的新點：每個 attribute 多 nv.length 個（照 t 內插；法線再變回長度 1）
-            for (const [k, a] of Object.entries(g.attributes)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
-              for (let i = 0; i < n; i++) for (let c = 0; c < s2; c++) arr[i * s2 + c] = get(i, c);
-              for (let j = 0; j < nv.length; j++) { const [i0, i1, t] = nv[j], o = (n + j) * s2; for (let c = 0; c < s2; c++) arr[o + c] = arr[i0 * s2 + c] + (arr[i1 * s2 + c] - arr[i0 * s2 + c]) * t;
-                if ((k === 'normal' || k === 'tangent') && s2 >= 3) { const L = Math.hypot(arr[o], arr[o + 1], arr[o + 2]) || 1; arr[o] /= L; arr[o + 1] /= L; arr[o + 2] /= L; } }
-              attrs[k] = new THREE.BufferAttribute(arr, s2); } }
-          const mk = (arr, gs) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) q.setAttribute(k, a); q.setIndex(new (N > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(arr, 1)); if (g.groups.length) for (const x of gs) q.addGroup(x.start, x.count, x.materialIndex); q.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); q.boundingBox = g.boundingBox; return q; };
-          sp = { lid: mk(lid, gl), rest: mk(rest, gr), added: nv.length }; }
+        sp = any ? splitCarGeometry(g, n, nv, lid, rest, gl, gr) : null;
         cache.set(key, sp);
       }
       if (sp) parts.push({ mesh: ob, g0: ob.geometry, sp, rel });
@@ -59910,12 +60241,32 @@ function trunkSplit(V, on) { // 打開：車身換成「剩下的」、蓋子掛
   if (!V.hinge || V.cut === on) return; V.cut = on;
   const C = trunkCut(V.S, V.P);
   if (on) {
-    for (const p of C.parts) { p.mesh.geometry = p.sp.rest; const m = new THREE.Mesh(p.sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'lid-' + (p.mesh.name || 'part'); V.inner.add(m); V.lids.push(m); }
+    for (const p of C.parts) { p.mesh.geometry = p.sp.rest; const m = new THREE.Mesh(p.sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'lid-' + (p.mesh.name || 'part');
+      if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];
+      V.inner.add(m); V.lids.push(m);
+    }
     V.hinge.rotation.set(0, 0, 0); V.hinge.updateMatrixWorld(true); V.moved = C.moved.map((w) => ({ w, par: w.parent })); for (const x of V.moved) V.inner.attach(x.w);
   } else {
     for (const p of C.parts) p.mesh.geometry = p.g0;
     for (const m of V.lids) m.removeFromParent(); V.lids.length = 0;
     V.hinge.rotation.set(0, 0, 0); V.hinge.updateMatrixWorld(true); for (const x of V.moved || []) x.par.attach(x.w); V.moved = null;
+  }
+}
+// 換畫質前先裝回整片車殼，避免切過的行李廂沿用舊車尾和已卸下的零件。
+function reshapeTrunk(S, change) {
+  const V = MART.vis, opened = V?.S === S && V.cut;
+  const angle = opened && V.hinge.rotation.clone();
+  if (opened) trunkSplit(V, false);
+  for (const { sp } of S._lidCut.parts) {
+    sp.lid.dispose();
+    sp.rest.dispose();
+  }
+  S._lidCut = null;
+  try { change(); } finally {
+    if (opened) {
+      trunkSplit(V, true);
+      V.hinge.rotation.copy(angle);
+    }
   }
 }
 function trunkDrop() {
@@ -60759,7 +61110,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 75; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 76; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

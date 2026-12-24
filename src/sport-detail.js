@@ -1,37 +1,9 @@
 // 依實車模型取樣車頭與車尾的深度。只在開啟超高畫質時建立，曲面配件做好就放掉。
+import { sportDepth, sculptRear } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimMerge } from './parts.js';
 import { nightU } from './masks.js';
 import { carPanorama, carContact } from './car-detail.js';
-
-export function sportDepth(geometry) {
-  // 5 mm 網格，只取右半部（車身對稱）。用三角形內插，避免大燈轉角浮空。
-  const W=228, H=214, data=new Float32Array(W*H*2);
-  const p=geometry.attributes.position, I=geometry.index?.array;
-  for(let i=0;i<(I?.length ?? p.count);i+=3) {
-    const a=I?I[i]:i, b=I?I[i+1]:i+1, c=I?I[i+2]:i+2;
-    const x=p.getX(a), dx=p.getX(b)-x, ex=p.getX(c)-x;
-    if(Math.abs(x)<1.36) continue;
-    const z=p.getZ(a)*200, y=p.getY(a)*200, zb=p.getZ(b)*200, yb=p.getY(b)*200, zc=p.getZ(c)*200, yc=p.getY(c)*200;
-    const dz=zb-z, dy=yb-y, ez=zc-z, ey=yc-y, det=dz*ey-ez*dy;
-    if (Math.abs(det)<1e-7) continue;
-    const z0=Math.max(0,Math.ceil(Math.min(z,zb,zc))),z1=Math.min(W-1,Math.max(z,zb,zc));
-    const y0=Math.max(0,Math.ceil(Math.min(y,yb,yc))),y1=Math.min(H-1,Math.max(y,yb,yc));
-    for(let j=y0;j<=y1;j++) for(let k=z0;k<=z1;k++) {
-      const u=((k-z)*ey-(j-y)*ez)/det, v=((j-y)*dz-(k-z)*dy)/det;
-      if(u<-.00001||v<-.00001||u+v>1.00001) continue;
-      const idx=(x<0?W*H:0)+j*W+k;
-      data[idx]=Math.max(data[idx],Math.abs(x+u*dx+v*ex));
-    }
-  }
-  return (end,z,y)=>{
-    const u=Math.abs(z)*200, v=y*200, j=Math.floor(v),k=Math.floor(u);
-    const i=(end<0?W*H:0)+j*W+k;
-    const a=THREE.MathUtils.lerp(data[i],data[i+1],u-k);
-    const b=THREE.MathUtils.lerp(data[i+W],data[i+W+1],u-k);
-    return end*THREE.MathUtils.lerp(a,b,v-j);
-  };
-}
 
 // 零件依材質合併。只在玩家車庫和自己駕駛的車上使用。
 export function sportDetail(car,key) {
@@ -117,8 +89,6 @@ export function sportDetail(car,key) {
     m.map=new THREE.CanvasTexture(c); m.map.colorSpace=THREE.SRGBColorSpace;
     const plate=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);
     plate.rotation.y=-Math.PI/2; plate.position.set(x,y,0); group.add(plate);
-    box(dark,x+.018,y,0,.033,h+.018,w+.022);
-    for(const s of [-1,1]) box(chrome,x-.003,y,s*w*.462,.006,.009,.009);
   }
   const depth=sportDepth(body.getObjectByName('paint').geometry);
   const surface=(s,e)=>(z,y,d)=>V(depth(e,z,y)+e*d,y,s*z);
@@ -260,7 +230,9 @@ export function sportDetail(car,key) {
     }
   }
   for (const [m,g] of batches) group.add(new THREE.Mesh(rimMerge(g),m));
+  const undoRear=sculptRear(car,key);
   return look=>{
+    undoRear();
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();
