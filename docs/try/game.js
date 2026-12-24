@@ -2112,6 +2112,7 @@ function detailSupra(car) {
   }
   const backX=sportDepth(body.getObjectByName('paint').geometry);
   const noseX=sportDepth(car.noses.bomex.geometry);
+  const stockX=sportDepth(car.noses.stock.geometry);
   const back=(z,y,d)=>vec(backX(-1,Math.max(.005,Math.abs(z)),y)-d,y,z);
   const nose=(z,y,d)=>vec(noseX(1,Math.max(.005,Math.abs(z)),y)+d,y,z);
   function bead(m,fn,r,parent=root,n=36) {
@@ -2201,7 +2202,7 @@ function detailSupra(car) {
     const corner=(z,y,d)=>vec(.001*supraSection([2204,2176,2140,2091,2019,1908],(z-.6)*20)+d,y,s*z);
     housing(corner,[[.687,.476],[.703,.508],[.755,.506],[.77,.477],[.759,.448],[.697,.447]],.728,.477,false,amber,sport);
     for (let i=0;i<9;i++) surface(white,(t,v)=>corner(.703+.006*i+.0016*v,.457+.04*t,.011),4,1,sport);
-    const bumper=(z,y,d)=>vec(.001*supraSection([2190,2164,2129,2081,2014,1910],(z-.6)*20)+d,y,s*z);
+    const bumper=(z,y,d)=>vec(stockX(1,z,y)+d+.002,y,s*z);
     housing(bumper,[[.587,.427],[.602,.468],[.723,.465],[.74,.43],[.731,.394],[.603,.39]],.664,.43,false,amber,stock);
     housing(bumper,[[.59,.365],[.605,.38],[.737,.379],[.721,.304],[.702,.267],[.629,.249],[.609,.276]],.663,.322,false,black,stock);
     const fog=(z,y,d)=>vec(2.212-(z-.6)*.49-.063*(y-.345)+d,y,s*z);
@@ -2719,7 +2720,8 @@ function sculptBody(car,key) {
         }
       }
     }
-    for(const child of o.children) visit(child);
+    // 套件的燈框與風道要繼承同一片保桿的曲面。
+    for(const child of o.children) visit(child,profile);
   }
   visit(body);
   if(car.cabin) {
@@ -3110,7 +3112,7 @@ function bodyTrim(car,key,root,offset,shell) {
   const coupe=['supra','gtr','gc8'].includes(key);
   // 原始輪孔比胎面大 6 到 10 公分。由原車輪心、胎半徑和外板半徑取樣補上輪眉。
   const arches={
-    aventador:[[1.15,.3305,.456],[-1.55,.3555,.477]],
+    aventador:[[1.15,.3305,.46],[-1.55,.3555,.482]],
     chiron:[[1.37,.3395,.421],[-1.341,.3555,.438]],
     sp3:[[1.21,.3335,.408],[-1.441,.37,.444]]
   }[key];
@@ -3161,16 +3163,23 @@ function bodyTrim(car,key,root,offset,shell) {
       return p;
     };
     if(arches) for(const [axle,r,outer] of arches) {
-      // 圓弧下端垂直落到門檻，兩端縮回原來的葉子板。內緣留出降車高的間隙。
+      // 取車殼實際輪孔以外的樣本。每隔半個分段量一次，濾掉輪孔多邊形的尖角。
+      const arc=t=>(1.13*t-.065)*Math.PI;
+      const section=t=>{
+        const a=arc(t);
+        const x=axle+outer*Math.cos(a),y=r+outer*Math.sin(a);
+        return clamp(sideMap((x+origin)*200,y*200),.835,1.065);
+      };
       const brow=(t,v)=>{
-        const a=(1.13*t-.065)*Math.PI, c=Math.cos(a), s=Math.sin(a);
+        const a=arc(t), c=Math.cos(a), s=Math.sin(a);
         const end=Math.max(0,-s)/.203;
-        // 靠近輪胎的邊沿輪孔取樣，外側接回弧形的葉子板。
-        const sample=key==='aventador'?THREE.MathUtils.lerp(r+.106,outer,v):outer;
-        const x=axle+sample*c, y=r+sample*s;
-        // 後輪的前緣緊貼進氣口，不能把風道底部當成車身外緣。
-        const lipWidth=key==='aventador' ? (axle<0 ? .942 : .888) : .835;
-        const z=clamp(sideMap((x+origin)*200,y*200),lipWidth,1.065);
+        let z=section(t);
+        if(key==='aventador') {
+          const h=1/144;
+          z=(section(t-2*h)+2*section(t-h)+3*z+2*section(t+h)+section(t+2*h))/9;
+          // 後輪前方緊鄰進氣口，內緣順著外板圓弧，不取樣風道底部。
+          z=Math.max(z,axle<0 ? .93 : .895)+.011*(1-v)*Math.max(0,s);
+        }
         const radius=THREE.MathUtils.lerp(r+.044,outer,v+(1-v)*end*end);
         const pt=bend(axle+radius*c,r+radius*s,sign*z);
         pt.z+=sign*(.006+.005*Math.sin(Math.PI*v)-.009*v**5-.013*end**3);
@@ -3179,7 +3188,7 @@ function bodyTrim(car,key,root,offset,shell) {
       strip(paint,brow,72,5);
       strip(rubber,(t,v)=>{
         const p=brow(t,0);
-        p.z-=sign*v*.069;
+        p.z-=sign*v*(key==='aventador'?.132:.069);
         return p;
       },72);
     }
@@ -38245,8 +38254,8 @@ function detailAV12(car) {
   // 車身原本把整個多邊形輪孔塗黑。補上圓弧輪眉後只讓胎面內側維持消光。
   const {uWell,uWellR}=car.tex.U;
   const frontWell=uWell.value.clone(), rearWell=uWellR.value.clone();
-  uWell.value.set(.3305,.413,.88);
-  uWellR.value.set(.3555,.435,.9);
+  uWell.value.set(.3305,.47,.897);
+  uWellR.value.set(.3555,.49,.927);
   floor.scale.y=.48;
   floor.position.y=.073;
   const map = carPanorama();

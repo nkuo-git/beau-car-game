@@ -143,7 +143,8 @@ export function sculptBody(car,key) {
         }
       }
     }
-    for(const child of o.children) visit(child);
+    // 套件的燈框與風道要繼承同一片保桿的曲面。
+    for(const child of o.children) visit(child,profile);
   }
   visit(body);
   if(car.cabin) {

@@ -17,8 +17,8 @@ export function detailAV12(car) {
   // 車身原本把整個多邊形輪孔塗黑。補上圓弧輪眉後只讓胎面內側維持消光。
   const {uWell,uWellR}=car.tex.U;
   const frontWell=uWell.value.clone(), rearWell=uWellR.value.clone();
-  uWell.value.set(.3305,.413,.88);
-  uWellR.value.set(.3555,.435,.9);
+  uWell.value.set(.3305,.47,.897);
+  uWellR.value.set(.3555,.49,.927);
   floor.scale.y=.48;
   floor.position.y=.073;
   const map = carPanorama();

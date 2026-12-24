@@ -79,6 +79,22 @@ try {
               let rise=0;
               for(let i=0;i<f.count;i++) rise=Math.max(rise,f.getY(i));
               if(rise<.07) throw Error('原廠進氣口沒有向上延伸');
+              // 方向燈下方的風道和外框必須貼住同一個保桿，不能穿入漆面。
+              const original=S.noses.stock.geometry.attributes.position.clone();
+              for(let j=0;j<original.array.length;j++) original.array[j]+=f.array[j];
+              const nose=window.testCar().sides([{attributes:{position:original},index:S.noses.stock.geometry.index}],228,214,'end');
+              let slots=0;
+              for(const m of S.body.getObjectByName('supra-stock').children) {
+                const g=m.geometry, p=g.attributes.position, d=g.morphAttributes.position[0];
+                for(let j=0;j<p.count;j++) {
+                  const y=p.getY(j)+d.getY(j),z=Math.abs(p.getZ(j)+d.getZ(j));
+                  if(y>.37 || z<.635 || z>.712) continue;
+                  const gap=p.getX(j)+d.getX(j)-nose(z*200,y*200);
+                  if(!(gap>-.004 && gap<.024)) throw Error('前保桿風道沒有貼合 '+gap);
+                  slots++;
+                }
+              }
+              if(!slots) throw Error('沒有量到前保桿風道');
             }
           }
         }
@@ -149,8 +165,8 @@ try {
           if(cur==='sp3' && (!!S.paint.defines.SP3_LOUVRES!==detailed ||
             !!S.mats.sp3Fin.defines.SP3_LOUVRES!==detailed))
             throw Error('車尾散熱槽的消光沒有隨畫質切換');
-          if(cur==='aventador' && (S.tex.U.uWell.value.y!==(detailed ? .413 : .47) ||
-            S.tex.U.uWellR.value.y!==(detailed ? .435 : .49))) throw Error('輪拱內側遮罩沒有還原');
+          if(cur==='aventador' && (S.tex.U.uWell.value.z!==(detailed ? .897 : 1) ||
+            S.tex.U.uWellR.value.z!==(detailed ? .927 : 1))) throw Error('輪拱內側遮罩沒有還原');
           if(cur==='aventador' && S.body.getObjectByName('av12-strakes').scale.z!==(detailed ? .934 : 1))
             throw Error('側風道葉片沒有隨畫質切換');
         }
