@@ -2468,7 +2468,8 @@ function sportDetail(car,key) {
     label('BEAU 9',-2.255,.49,.344,.103);
   }
   if(key==='sp3') {
-    paint.defines.SP3_LOUVRES=1;
+    paint.defines.SP3_LOUVRES=mats.sp3Fin.defines.SP3_LOUVRES=1;
+    mats.sp3Fin.needsUpdate=true;
     // 藏在眼皮下的燈具、橫向導流葉片和中央網格。
     for(const s of [-1,1]) {
       const front=surface(s,1);
@@ -2552,7 +2553,11 @@ function sportDetail(car,key) {
   const undoBody=sculptBody(car,key);
   return look=>{
     undoBody();
-    if(key==='sp3') delete paint.defines.SP3_LOUVRES;
+    if(key==='sp3') {
+      delete paint.defines.SP3_LOUVRES;
+      delete mats.sp3Fin.defines.SP3_LOUVRES;
+      mats.sp3Fin.needsUpdate=true;
+    }
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();
@@ -35276,6 +35281,20 @@ function SP3_tail(paint, mats) {
   const g = new THREE.Group();
   const fin = new THREE.MeshPhysicalMaterial({ metalness: paint.metalness, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.15, envMapIntensity: 0.45, side: THREE.DoubleSide });
   fin.color = paint.color; // 同一個顏色物件：車庫換車色時橫鰭一起變
+  // 百葉外緣保留車漆，向內伸入散熱槽的兩面遮光，避免斜射的反光連成一整片。
+  mats.sp3Fin = fin;
+  fin.onBeforeCompile = shader => {
+    if (!fin.defines.SP3_LOUVRES) return;
+    const decl = 'varying float vSlot;\n';
+    shader.vertexShader = decl + shader.vertexShader.replace('#include <begin_vertex>', `
+#include <begin_vertex>
+vSlot = smoothstep(0.45, 0.8, abs(normal.y));
+`);
+    shader.fragmentShader = decl + shader.fragmentShader.replace('#include <opaque_fragment>', `
+outgoingLight = mix(outgoingLight, vec3(0.005, 0.006, 0.008) + min(outgoingLight, vec3(1.0)) * 0.012, vSlot);
+#include <opaque_fragment>
+`);
+  };
   const lamp = new THREE.MeshPhysicalMaterial({ color: 0x6d0208, emissive: 0x2a0000, roughness: 0.12, clearcoat: 1, side: THREE.DoubleSide });
   for (const [y, z0, half] of SP3_TAIL) {
     const top = y > 0.9;

@@ -148,7 +148,8 @@ export function sportDetail(car,key) {
     label('BEAU 9',-2.255,.49,.344,.103);
   }
   if(key==='sp3') {
-    paint.defines.SP3_LOUVRES=1;
+    paint.defines.SP3_LOUVRES=mats.sp3Fin.defines.SP3_LOUVRES=1;
+    mats.sp3Fin.needsUpdate=true;
     // 藏在眼皮下的燈具、橫向導流葉片和中央網格。
     for(const s of [-1,1]) {
       const front=surface(s,1);
@@ -232,7 +233,11 @@ export function sportDetail(car,key) {
   const undoBody=sculptBody(car,key);
   return look=>{
     undoBody();
-    if(key==='sp3') delete paint.defines.SP3_LOUVRES;
+    if(key==='sp3') {
+      delete paint.defines.SP3_LOUVRES;
+      delete mats.sp3Fin.defines.SP3_LOUVRES;
+      mats.sp3Fin.needsUpdate=true;
+    }
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();

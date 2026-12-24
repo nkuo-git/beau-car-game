@@ -146,7 +146,8 @@ try {
           const detailed=!!shape.at(-1);
           if(cur==='supra' && !!S.tex.U.uSupraVents!==detailed)
             throw Error('排熱口的遮罩沒有隨畫質切換');
-          if(cur==='sp3' && !!S.paint.defines.SP3_LOUVRES!==detailed)
+          if(cur==='sp3' && (!!S.paint.defines.SP3_LOUVRES!==detailed ||
+            !!S.mats.sp3Fin.defines.SP3_LOUVRES!==detailed))
             throw Error('車尾散熱槽的消光沒有隨畫質切換');
           if(cur==='aventador' && (S.tex.U.uWell.value.y!==(detailed ? .413 : .47) ||
             S.tex.U.uWellR.value.y!==(detailed ? .435 : .49))) throw Error('輪拱內側遮罩沒有還原');
