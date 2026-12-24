@@ -584,7 +584,7 @@ function patchPaint(mat, tex) {
     diffuseColor.rgb = mix(diffuseColor.rgb, LF.rgb, LF.a * fW * uLiv);
     vec4 F = texture2D(tFront, uvF);
 #ifdef SUPRA_OPTICS
-    if (vP.y > 0.445) F = vec4(0.0); // 立體燈具取代平面大燈和方向燈
+    if (vP.y > 0.445 || (uSupraVents < 0.5 && abs(vP.z) > 0.55)) F = vec4(0.0); // 原廠方向燈下面是黑色風道
 #endif
     lamp = F.r * fW; lens = F.a * F.r * fW; wire = F.a * (1.0 - F.r) * fW * smoothstep(0.3, 0.7, vN.x); // 網子只在朝前的面（開口的內壁是黑的）
     amber = F.b * fW; blackG = max(blackG, F.g * fW * (1.0 - F.r));
@@ -597,6 +597,10 @@ function patchPaint(mat, tex) {
 #endif
     red = Rr.r * rW * (1.0 - Rr.g); rev = Rr.b * rW; blackG = max(blackG, Rr.g * rW); gap = max(gap, Rr.a * rW);
   }
+#ifdef SP3_LOUVRES
+  // 橫鰭中間是暗色的散熱槽，不能反射整排攝影燈。
+  if (vP.x < -1.93 && vP.y > 0.58 && vP.y < 0.925 && abs(vP.z) < 0.875) matte = 1.0;
+#endif
   float tW = smoothstep(0.25, 0.5, vN.y);
 #ifdef SUPRA_OPTICS
   Tp.r *= uSupraVents;
@@ -2199,7 +2203,7 @@ function detailSupra(car) {
     for (let i=0;i<9;i++) surface(white,(t,v)=>corner(.703+.006*i+.0016*v,.457+.04*t,.011),4,1,sport);
     const bumper=(z,y,d)=>vec(.001*supraSection([2190,2164,2129,2081,2014,1910],(z-.6)*20)+d,y,s*z);
     housing(bumper,[[.587,.427],[.602,.468],[.723,.465],[.74,.43],[.731,.394],[.603,.39]],.664,.43,false,amber,stock);
-    housing(bumper,[[.59,.365],[.605,.38],[.737,.379],[.723,.325],[.623,.308]],.665,.35,false,black,stock);
+    housing(bumper,[[.59,.365],[.605,.38],[.737,.379],[.721,.304],[.702,.267],[.629,.249],[.609,.276]],.663,.322,false,black,stock);
     const fog=(z,y,d)=>vec(2.212-(z-.6)*.49-.063*(y-.345)+d,y,s*z);
     for (const [m,a,b,h] of [[black,.056,0,.012],[silver,.046,.04,.018],[reflector,.04,0,.019],[lens,.028,0,.022]]) {
       surface(m,(t,v)=>fog(.6+(a+(b-a)*v)*Math.cos(t*tau),.345+(a+(b-a)*v)*Math.sin(t*tau),h+.004*v),32,1,sport);
@@ -2464,6 +2468,7 @@ function sportDetail(car,key) {
     label('BEAU 9',-2.255,.49,.344,.103);
   }
   if(key==='sp3') {
+    paint.defines.SP3_LOUVRES=1;
     // 藏在眼皮下的燈具、橫向導流葉片和中央網格。
     for(const s of [-1,1]) {
       const front=surface(s,1);
@@ -2547,6 +2552,7 @@ function sportDetail(car,key) {
   const undoBody=sculptBody(car,key);
   return look=>{
     undoBody();
+    if(key==='sp3') delete paint.defines.SP3_LOUVRES;
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();
@@ -2685,11 +2691,13 @@ function bodyTarget(g,offset,shell) {
 
 function sculptBody(car,key) {
   const {body}=car, offset=bodyProfile(key,rearProfile(key)), shell=body.getObjectByName('paint').geometry;
+  const stockNose=key==='supra'?bodyProfile(key,rearProfile(key),true):null;
   const root=body.getObjectByName((key==='aventador'?'av12':key)+'-ultra');
   const targets=new Map(), changed=[];
   const skip=new Set([...Object.values(car.wings),car.cabin]);
   function visit(o,profile=offset) {
     if(skip.has(o) || o.name==='interior' || o.name==='door-rig' || o.userData.seated) return;
+    if(stockNose && (o===car.noses.stock || o.name==='supra-stock')) profile=stockNose;
     if(o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) {
       const g=o.geometry;
       // 只處理車身座標系的模型。輪子、鉸鏈及獨立的排氣管有自己的軸心。
@@ -2917,7 +2925,7 @@ const BODY_SECTIONS = {
 };
 
 // 保留後保桿與燈座的曲面，沿車門向前延伸肩線。所有相接的鈑件、車燈與飾條都使用同一個位移場。
-function bodyProfile(key,rear) {
+function bodyProfile(key,rear,stockNose=false) {
   const [axle,end,roof,belt,flare]=BODY_SECTIONS[key];
   const step=(a,b,x)=>{
     const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -2948,6 +2956,14 @@ function bodyProfile(key,rear) {
           -.028*band(w,.514,.61,.781,.844)*band(y,.242,.31,.392,.455)
           -.012*crest(y-.622,.097)*band(w,.302,.426,.711,.828)
           +.017*crest(y-.168,.085)-.048*w*w;
+        if(stockNose) {
+          // 原廠進氣口上沿在方向燈下方。實際把口沿和裡面的格柵往上拉，保留白色下緣。
+          const opening=nose*step(.61,.517,w);
+          out.y+=opening*.078*band(y,.159,.321,.338,.545);
+          out.z-=opening*.023*z*band(y,.155,.205,.344,.475);
+          dx=.015*crest(y-.484,.158)-.045*band(y,.188,.232,.291,.324)*step(.54,.421,w)
+            -.017*band(w,.55,.605,.767,.821)*band(y,.216,.278,.4,.46)-.049*w*w;
+        }
         dy=.026*crest(w,.615)-.009*crest(w-.54+.105*u,.184);
         dz=.011*crest(y-.703+.042*x,.169)-.018*crest(y-.409-.05*x,.29)
           -.019*crest(x+.68,.31)*crest(y-.38,.164)+.013*crest(y-.212,.115);
@@ -3089,7 +3105,7 @@ function bodyTrim(car,key,root,offset,shell) {
   const coupe=['supra','gtr','gc8'].includes(key);
   // 原始輪孔比胎面大 6 到 10 公分。由原車輪心、胎半徑和外板半徑取樣補上輪眉。
   const arches={
-    aventador:[[1.15,.3305,.478],[-1.55,.3555,.496]],
+    aventador:[[1.15,.3305,.456],[-1.55,.3555,.477]],
     chiron:[[1.37,.3395,.421],[-1.341,.3555,.438]],
     sp3:[[1.21,.3335,.408],[-1.441,.37,.444]]
   }[key];
@@ -3144,11 +3160,15 @@ function bodyTrim(car,key,root,offset,shell) {
       const brow=(t,v)=>{
         const a=(1.13*t-.065)*Math.PI, c=Math.cos(a), s=Math.sin(a);
         const end=Math.max(0,-s)/.203;
-        const x=axle+outer*c, y=r+outer*s;
-        const z=clamp(sideMap((x+origin)*200,y*200),.835,1.065);
+        // 靠近輪胎的邊沿輪孔取樣，外側接回弧形的葉子板。
+        const sample=key==='aventador'?THREE.MathUtils.lerp(r+.106,outer,v):outer;
+        const x=axle+sample*c, y=r+sample*s;
+        // 後輪的前緣緊貼進氣口，不能把風道底部當成車身外緣。
+        const lipWidth=key==='aventador' ? (axle<0 ? .942 : .888) : .835;
+        const z=clamp(sideMap((x+origin)*200,y*200),lipWidth,1.065);
         const radius=THREE.MathUtils.lerp(r+.044,outer,v+(1-v)*end*end);
         const pt=bend(axle+radius*c,r+radius*s,sign*z);
-        pt.z+=sign*(.005+.009*Math.sin(Math.PI*v)-.008*v**5-.013*end**3);
+        pt.z+=sign*(.006+.005*Math.sin(Math.PI*v)-.009*v**5-.013*end**3);
         return pt;
       };
       strip(paint,brow,72,5);
@@ -38203,6 +38223,11 @@ function detailAV12(car) {
   // 收進側風道深處，避免外側兩道亮面蓋過整個進氣口。
   const vanes=car.body.getObjectByName('av12-strakes');
   vanes.scale.z=.934;
+  // 車身原本把整個多邊形輪孔塗黑。補上圓弧輪眉後只讓胎面內側維持消光。
+  const {uWell,uWellR}=car.tex.U;
+  const frontWell=uWell.value.clone(), rearWell=uWellR.value.clone();
+  uWell.value.set(.3305,.413,.88);
+  uWellR.value.set(.3555,.435,.9);
   floor.scale.y=.48;
   floor.position.y=.073;
   const map = carPanorama();
@@ -38437,6 +38462,8 @@ function detailAV12(car) {
   const undoBody=sculptBody(car,'aventador');
   return () => {
     undoBody();
+    uWell.value.copy(frontWell);
+    uWellR.value.copy(rearWell);
     vanes.scale.z=1;
     floor.scale.y=1;
     floor.position.y=0;

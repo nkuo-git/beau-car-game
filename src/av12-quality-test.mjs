@@ -75,6 +75,11 @@ try {
             let peak=0;
             for(let i=0;i<f.count;i++) peak=Math.max(peak,Math.abs(f.getX(i)));
             front=Math.min(front,peak);
+            if(k==='stock') {
+              let rise=0;
+              for(let i=0;i<f.count;i++) rise=Math.max(rise,f.getY(i));
+              if(rise<.07) throw Error('原廠進氣口沒有向上延伸');
+            }
           }
         }
         if(!(front>.035 && arch>.025 && hood>.018 && waist>.016 && roof>.007))
@@ -141,6 +146,10 @@ try {
           const detailed=!!shape.at(-1);
           if(cur==='supra' && !!S.tex.U.uSupraVents!==detailed)
             throw Error('排熱口的遮罩沒有隨畫質切換');
+          if(cur==='sp3' && !!S.paint.defines.SP3_LOUVRES!==detailed)
+            throw Error('車尾散熱槽的消光沒有隨畫質切換');
+          if(cur==='aventador' && (S.tex.U.uWell.value.y!==(detailed ? .413 : .47) ||
+            S.tex.U.uWellR.value.y!==(detailed ? .435 : .49))) throw Error('輪拱內側遮罩沒有還原');
           if(cur==='aventador' && S.body.getObjectByName('av12-strakes').scale.z!==(detailed ? .934 : 1))
             throw Error('側風道葉片沒有隨畫質切換');
         }

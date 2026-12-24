@@ -14,6 +14,11 @@ export function detailAV12(car) {
   // 收進側風道深處，避免外側兩道亮面蓋過整個進氣口。
   const vanes=car.body.getObjectByName('av12-strakes');
   vanes.scale.z=.934;
+  // 車身原本把整個多邊形輪孔塗黑。補上圓弧輪眉後只讓胎面內側維持消光。
+  const {uWell,uWellR}=car.tex.U;
+  const frontWell=uWell.value.clone(), rearWell=uWellR.value.clone();
+  uWell.value.set(.3305,.413,.88);
+  uWellR.value.set(.3555,.435,.9);
   floor.scale.y=.48;
   floor.position.y=.073;
   const map = carPanorama();
@@ -248,6 +253,8 @@ export function detailAV12(car) {
   const undoBody=sculptBody(car,'aventador');
   return () => {
     undoBody();
+    uWell.value.copy(frontWell);
+    uWellR.value.copy(rearWell);
     vanes.scale.z=1;
     floor.scale.y=1;
     floor.position.y=0;

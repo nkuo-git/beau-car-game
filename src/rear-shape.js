@@ -120,11 +120,13 @@ function bodyTarget(g,offset,shell) {
 
 export function sculptBody(car,key) {
   const {body}=car, offset=bodyProfile(key,rearProfile(key)), shell=body.getObjectByName('paint').geometry;
+  const stockNose=key==='supra'?bodyProfile(key,rearProfile(key),true):null;
   const root=body.getObjectByName((key==='aventador'?'av12':key)+'-ultra');
   const targets=new Map(), changed=[];
   const skip=new Set([...Object.values(car.wings),car.cabin]);
   function visit(o,profile=offset) {
     if(skip.has(o) || o.name==='interior' || o.name==='door-rig' || o.userData.seated) return;
+    if(stockNose && (o===car.noses.stock || o.name==='supra-stock')) profile=stockNose;
     if(o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) {
       const g=o.geometry;
       // 只處理車身座標系的模型。輪子、鉸鏈及獨立的排氣管有自己的軸心。
