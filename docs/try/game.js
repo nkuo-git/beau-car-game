@@ -21840,7 +21840,7 @@ function nhStreetBuild(ctx) {
   const styles = [0,1,0,2,1,0,3,1,2,0];
   const crossings=N.cross.filter(c=>c.jn);
   // 以整條行穿線檢查，不能只避開馬路中間的中心點。
-  const atCrossing=(x,z)=>crossings.some(({p,ang,w})=>{
+  const atCrossing=(x,z,lines=crossings)=>lines.some(({p,ang,w})=>{
     const dx=x-p[0], dz=z-p[1], cs=Math.cos(ang), sn=Math.sin(ang);
     return Math.abs(dx*cs+dz*sn)<2.46 && Math.abs(dz*cs-dx*sn)<w/2+1;
   });
@@ -21932,11 +21932,18 @@ function nhStreetBuild(ctx) {
   // ==== 3 大王椰子（內湖路一段兩邊，取代一般的行道樹）====
   for (const rd of S.roads) {
     if (rd.key !== 'nh') continue; const w = rd.r.w, off = w / 2 + 1.0; let n = 0;
-    for (const side of [-1, 1]) along(rd, 9, 4.5 + (side > 0 ? 0 : 4.5), (x, z, ux, uz, rx, rz) => { n++; const px = x + rx * side * off, pz = z + rz * side * off; if (!ok(px, pz, 4) || nearCross(px, pz, 3) || otherRoad(px, pz, rd.r)) return;
+    // 沿兩側人行道每七公尺交錯選址。為整條行穿線和停放的機車留出空間。
+    const spacing = 7;
+    for (const side of [-1, 1]) along(rd, spacing, side > 0 ? spacing / 2 : spacing, (x, z, ux, uz, rx, rz) => {
+      n++;
+      const px = x + rx * side * off, pz = z + rz * side * off;
+      if (!ok(px, pz, 4) || otherRoad(px, pz, rd.r) || atCrossing(px, pz, N.cross)) return;
       // 港墘的中央是橋墩與綠籬，校園及出口改種闊葉樹。
       const [u,v]=stationUV(px,pz);
       if(Math.abs(u)<204 && (Math.abs(v)<6 || Math.abs(u)<65 || (v>0 && u>-104 && u<136))) return;
       if(Math.hypot(px-613,pz-1110)<51) return; // 港墘路口四座綠島另種南洋杉
+      // 兩條單行道共用分隔島時，對面的植栽點也可能落在同一排。
+      if (tcols.some(c => (px-c.x)**2 + (pz-c.z)**2 < (c.t === 'circle' ? 5 : 1.25)**2)) return;
       addInst('palm', px, pz, hh(n, 20) * TAU, 0.85 + hh(n, 21) * 0.3, [255, 255, 255], { t: 'circle', x: px, z: pz, r: 0.3, h: 9 }); info.palms++; });
   }
   // ==== 4 路燈（三條路；look.js 晚上最近的幾支真的有光：燈頭在 pole + f·2.2、高 7.6）====
