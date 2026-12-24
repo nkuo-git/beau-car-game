@@ -6,8 +6,11 @@ import { serve, browser } from './lod-serve.mjs';
 const srv = await serve(path.join(import.meta.dirname, '../docs'));
 const b = await browser();
 try {
-  const keys = ['aventador','supra','chiron','jesko','sp3','gc8','gtr'];
-  for (const [key, trial] of [['aventador',false],...keys.map(k=>[k,true])]) {
+  const keys = ['gtr','gc8','supra','chiron','jesko','sp3','aventador'];
+  // 正式版和試玩版各測七台。保留正式版首次以普通畫質進入車庫的檢查。
+  const cases = keys.flatMap(k => [[k, false, true], [k, true, true]]);
+  cases.push(['aventador', false, false]);
+  for (const [key, trial, startUltra] of cases) {
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -25,18 +28,18 @@ try {
         'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, sides: typeof bodyDepthBuffer==="undefined"?null:bodyDepthBuffer, car: CARS[cur], half: lookCaps(renderer).half});');
       await r.fulfill({ response, body });
     });
-    await p.addInitScript(({key, trial}) => {
+    await p.addInitScript(({key, trial, startUltra}) => {
       window.__roomWatch = false;
       const prefix = trial ? 'beau.try.' : '';
-      localStorage.setItem(prefix + 'carid.look', trial ? '2' : '0');
+      localStorage.setItem(prefix + 'carid.look', startUltra ? '2' : '0');
       localStorage.setItem(prefix + 'carid.tune', JSON.stringify({
-        v: 2, owned: ['gc8',key], cur: key, money: 450,
+        v: 2, owned: [key==='gc8'?'yaris':'gc8',key], cur: key, money: 450,
         cars: { [key]: { finish: 'matte' } }
       }));
-    }, {key,trial});
+    }, {key, trial, startUltra});
     await p.goto(srv.url + (trial ? '/try' : '') + '/index.html');
     await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
-    const results = await p.evaluate(trial => {
+    const results = await p.evaluate(startUltra => {
       const {S, GAME, cur, car, half} = window.testCar();
       const states = [], kits = [], shape = [];
       const shell = S.body.getObjectByName('paint');
@@ -104,7 +107,7 @@ try {
         return Math.round((max-min)*1000);
       }
       // 曲面深度若取到車身外，零件頂點會被拉回車身中央。
-      if (trial) {
+      if (startUltra) {
         // 在實際的車庫模型上比較內外兩層，包含面積很大的內飾三角形中間。
         const sides=window.testCar().sides;
         const project=meshes=>sides(meshes.map(mesh=>{
@@ -150,14 +153,14 @@ try {
       if (cur === 'supra') {
         for (const k of ['stock','track','bomex']) {
           S.setKit(k);
-          if(trial && S.tex.U.uSupraVents.value!==(k==='stock'?0:1))
+          if(startUltra && S.tex.U.uSupraVents.value!==(k==='stock'?0:1))
             throw Error('原廠引擎蓋和改裝排熱口沒有跟著套件切換');
           kits.push([S.body.getObjectByName('supra-stock').visible, S.body.getObjectByName('supra-bomex').visible]);
         }
       }
       let disposed = 0;
       function record() {
-        if (trial) {
+        if (startUltra) {
           shape.push(measure());
           const detailed=!!shape.at(-1);
           if(cur==='supra' && !!S.tex.U.uSupraVents!==detailed)
@@ -171,6 +174,13 @@ try {
             throw Error('側風道葉片沒有隨畫質切換');
         }
         const group = S.body.getObjectByName(cur === 'aventador' ? 'av12-ultra' : cur + '-ultra');
+        if (cur === 'gtr') {
+          const trim=S.body.getObjectByName('r34-trim');
+          if (!!trim!==!!group || !!S.mats.carbon.map!==!!group || !!S.paint.clearcoatNormalMap!==!!group)
+            throw Error('R34 頭燈、碳纖維和車漆貼圖沒有隨畫質切換');
+          if (trim && trim.children.filter(o=>o.isSprite).length!==2)
+            throw Error('R34 頭燈缺件');
+        }
         const map = S.paint.envMap;
         if (group) map.addEventListener('dispose', () => disposed++);
         let triangles = 0;
@@ -185,7 +195,7 @@ try {
         record();
       }
       // 已經切開車體時切換畫質，測量的是實際掛在車上的那片網格。
-      if (trial && ['gtr','gc8','supra'].includes(cur)) {
+      if (startUltra && ['gtr','gc8','supra'].includes(cur)) {
         const {doorRig,trunkVis,trunkSplit,trunkDrop}=window.testCar();
         const doors=doorRig(S,cur);
         doors.snap(0,1);
@@ -211,11 +221,11 @@ try {
         trunkDrop();
       }
       return { cur, half, kits, states, disposed, shape, money: GAME.money, count: GAME.owned.size };
-    }, trial);
+    }, startUltra);
     console.log(results);
     assert.deepEqual(errors, []);
     assert.equal(results.cur,key);
-    if (trial) {
+    if (startUltra) {
       assert.deepEqual(results.shape,[results.shape[0],0,results.shape[0],0]);
       assert.ok(results.shape[0]>50);
       console.log('ok',key,'只有超高畫質重塑車尾和後葉子板');
@@ -231,15 +241,13 @@ try {
     assert.equal(results.money,trial ? 9999999 : 450);
     console.log('ok', trial ? '試玩存檔' : '正式存檔');
     const [first, high, ultra, normal] = results.states;
-    assert.deepEqual(first,trial ? ultra : normal);
+    assert.deepEqual(first,startUltra ? ultra : normal);
     assert.deepEqual(high,normal);
-    // 試玩 R34 原本各級都有專用的反射貼圖，降畫質須保留。
-    const shared = trial && key === 'gtr';
-    assert.deepEqual(normal.slice(0,3),[false,shared,false]);
-    assert.deepEqual(ultra.slice(0,3),[true,true,key === 'aventador' || key === 'supra']);
+    assert.deepEqual(normal.slice(0,3),[false,false,false]);
+    assert.deepEqual(ultra.slice(0,3),[true,true,['aventador','supra','gtr'].includes(key)]);
     assert.ok(ultra[3] > normal[3]);
     console.log('ok 超高畫質增加立體零件、保留各車款的輪圈設定');
-    assert.equal(results.disposed,shared ? 0 : trial ? 2 : 1);
+    assert.equal(results.disposed,startUltra ? 2 : 1);
     assert.ok(results.states.every(s=>s[4]==='matte'));
     console.log('ok 降級釋放貼圖、恢復面數、保留消光漆');
     await p.close();

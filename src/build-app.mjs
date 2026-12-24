@@ -12,7 +12,7 @@ if (!repo || !/^\d+$/.test(V || '')) throw new Error('用法：node build-app.mj
 // 車：[key, 車身 glb, 車庫試做頁用的檔名（會換成 tune/<key>.glb）, 內嵌的 js]
 const CARS = [
   ['supra', 'body-q.glb', 'car-glb.txt', []],
-  ['gtr', 'body-gtr-q.glb', 'car-gtr.txt', []],
+  ['gtr', 'body-gtr-q.glb', 'car-gtr.txt', ['r34-detail.js']],
   ['sp3', 'body-sp3-q.glb', 'car-sp3.txt', ['sp3-look.js', 'sp3-spec.js']],
   ['jesko', 'body-jesko-q.glb', 'car-jesko.txt', ['jesko-look.js', 'jesko-spec.js']],
   ['yaris', 'body-yaris-q.glb', 'car-yaris.txt', ['yaris-look.js', 'yaris-spec.js']],
@@ -50,8 +50,10 @@ fs.mkdirSync(path.join(repo, 'tune'), { recursive: true });
 // 網址後面接車身檔的雜湊（不是內容版號）：車身沒改就不用重新下載（每台 1–2 MB，手機流量）
 const sizes = {}, hashes = {}, lodSizes = {};
 for (const [key, glb] of CARS) {
-  const modelFile = trial && key === 'gtr' ? '../docs/try/tune/gtr.glb' : glb;
-  const b = fs.readFileSync(path.join(dir, modelFile)); fs.writeFileSync(path.join(repo, 'tune', key + '.glb'), b);
+  // gc8-bake.mjs gtr --trial 另存試作車身。上線後沒有獨立檔案就與正式版共用。
+  const preview = path.join(dir, '../docs/try/tune/gtr.glb');
+  const modelFile = trial && key === 'gtr' && fs.existsSync(preview) ? preview : path.join(dir, glb);
+  const b = fs.readFileSync(modelFile); fs.writeFileSync(path.join(repo, 'tune', key + '.glb'), b);
   sizes[key] = b.length; hashes[key] = crypto.createHash('sha1').update(b).digest('hex').slice(0, 8);
   if (NOLOD.includes(key)) continue; // 第 4 批：越野車沒有輕量車
   // 輕量車：tune/<key>-lod.glb（一台 200～250 KB），網址一樣接雜湊

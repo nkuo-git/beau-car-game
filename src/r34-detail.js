@@ -1,9 +1,8 @@
-import { carPanorama, carContact } from './car-detail.js';
-// 試玩頁 R34。輪框跟著原有的換框、轉向和煞車系統，車身零件共用車身座標（公尺）。
+// 超高畫質 R34。輪框跟著原有的換框、轉向和煞車系統，車身零件共用車身座標（公尺）。
 import * as THREE from 'three';
 import { rimCyl, rimLathe, rimMerge } from './parts.js';
 
-function r34Forged(rim, width, mats) {
+export function r34Forged(rim, width, mats) {
   const z = width / 2;
   const spokes = [], hardware = [], wells = [];
   // 五對分岔輻條。從內凹的輪心向輪唇拱起，兩側切出倒角。
@@ -49,8 +48,21 @@ export function r34DetailSpec(spec) {
   return { ...spec, wheels: { ...spec.wheels, style: r34Forged } };
 }
 
-export function detailR34(car) {
-  const { body, paint, glass, mats } = car;
+// 與另外六台玩家車一樣，零件只裝在超高畫質，反射貼圖由 sportDetail 統一管理。
+export function detailR34(car, map) {
+  const { paint, glass, mats } = car;
+  const lens = car.body.getObjectByName('bk:body:lens');
+  const body = new THREE.Group();
+  body.name = 'r34-trim';
+  car.body.add(body);
+  const saved = [];
+  function applyTrim(material, props) {
+    const before = {};
+    for (const key of Object.keys(props)) before[key] = material[key];
+    saved.push([material, before]);
+    Object.assign(material, props);
+    material.needsUpdate = true;
+  }
   const weave = document.createElement('canvas');
   weave.width = weave.height = 128;
   const ctx = weave.getContext('2d');
@@ -68,37 +80,16 @@ export function detailR34(car) {
   carbon.wrapS = carbon.wrapT = THREE.RepeatWrapping;
   carbon.repeat.set(10,10);
   carbon.anisotropy = 8;
-  mats.carbon.map = carbon;
-  const map = carPanorama();
-  for (const mat of [paint, glass, mats.chrome, mats.alu, mats.rotor]) mat.envMap = map;
-  mats.chrome.envMapIntensity = 3.6;
-  mats.chrome.clearcoat = .62;
-  mats.chrome.clearcoatRoughness = .16;
-  mats.rotor.envMapIntensity = 2.25;
-  paint.envMapIntensity = 1.6;
-
-  paint.clearcoatNormalMap = paint.normalMap;
-  paint.clearcoatNormalScale.set(.45, .45);
-  const finish = car.setFinish;
-  car.setFinish = (kind = 'stock') => {
-    finish(kind);
-    if (kind === 'stock') {
-      paint.metalness = .58;
-      paint.roughness = .215;
-      paint.clearcoatRoughness = .055;
-    }
-  };
-  car.setFinish();
-  glass.color.setHex(0x112535);
-  glass.ior = 1.48;
-  const lens = body.getObjectByName('bk:body:lens');
-  lens.material.roughness = .105;
-  lens.material.envMapIntensity = .45;
-  glass.envMapIntensity = 1.6;
-  glass.clearcoat = .45;
-  glass.clearcoatRoughness = .04;
-  mats.barrelIn.color.setHex(0x33383e);
-  mats.caliper.clearcoat = 1;
+  applyTrim(mats.carbon, {map:carbon});
+  applyTrim(mats.chrome, {envMapIntensity:3.6, clearcoat:.62, clearcoatRoughness:.16});
+  applyTrim(mats.rotor, {envMapIntensity:2.25});
+  applyTrim(paint, {envMapIntensity:1.6, clearcoatNormalMap:paint.normalMap,
+    clearcoatNormalScale:new THREE.Vector2(.45,.45)});
+  applyTrim(glass, {color:new THREE.Color(0x112535), ior:1.48, envMapIntensity:1.6,
+    clearcoat:.45, clearcoatRoughness:.04});
+  applyTrim(lens.material, {roughness:.105, envMapIntensity:.45});
+  applyTrim(mats.barrelIn, {color:new THREE.Color(0x33383e)});
+  applyTrim(mats.caliper, {clearcoat:1});
   const satin = new THREE.MeshStandardMaterial({color:0x96a2aa, metalness:.62, roughness:.35, envMapIntensity:1.5, envMap:map});
   const black = new THREE.MeshStandardMaterial({color:0x101219, metalness:.45, roughness:.34});
   const steel = [], trim = [], polished = [];
@@ -114,8 +105,8 @@ export function detailR34(car) {
   });
   body.add(new THREE.Mesh(apronGeo.rotateX(Math.PI/2).translate(0,.21,0),mats.carbon));
   r34Panels(body, trim, steel, polished);
-  r34Lamps(body);
-  carContact(car);
+  // 切換時車可能正在路上。用車身局部座標量燈罩，避開世界座標的平移和旋轉。
+  r34Lamps(body, new THREE.Mesh(lens.geometry, lens.material));
   // 前保桿開口內的中冷器。配合原車頭半徑 6 公尺的弧度。
   const nose = z => 2.305 - z * z / 12;
   for (let i = 0; i < 16; i++) {
@@ -154,11 +145,29 @@ export function detailR34(car) {
   for (const [pieces,material] of [[steel,satin],[trim,black],[polished,mats.alu]]) {
     body.add(new THREE.Mesh(rimMerge(pieces),material));
   }
+  return look => {
+    body.removeFromParent();
+    const owned = new Set();
+    for (const part of body.children) {
+      const shared = part.material === mats.carbon || part.material === mats.alu;
+      look?.forgetCarPart(part, shared);
+      if (part.isMesh) part.geometry.dispose();
+      if (!shared) owned.add(part.material);
+    }
+    for (const material of owned) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    for (const [material, before] of saved) {
+      Object.assign(material, before);
+      material.needsUpdate = true;
+    }
+    carbon.dispose();
+  };
 }
 
 // 由原本的燈罩向內量，讓光圈跟著左右兩側的燈殼後掠。
-function r34Lamps(body) {
-  const lens = body.getObjectByName('bk:body:lens');
+function r34Lamps(body, lens) {
   const ray = new THREE.Raycaster();
   const halo = document.createElement('canvas');
   halo.width = halo.height = 128;
@@ -208,25 +217,7 @@ function r34Lamps(body) {
   if (rings.length) body.add(new THREE.Mesh(rimMerge(rings),white),new THREE.Mesh(rimMerge(clips),alloy));
 }
 
-// 在既有鈑件上收出腰線。只改這台車的頂點，避免換車時重複疊加。
 function r34Panels(body, trim, steel, polished) {
-  const panel = body.getObjectByName('paint');
-  panel.geometry = panel.geometry.clone();
-  const {position:p, normal:n} = panel.geometry.attributes;
-  const normal = new THREE.Vector3();
-  for (let i=0; i<p.count; i++) {
-    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
-    if (Math.abs(z)<.81 || Math.abs(x)>.89 || y<.39 || y>.62) continue;
-    const dy = y - (.50 - .018*x);
-    const swell = .007 * THREE.MathUtils.smoothstep(.89-Math.abs(x),0,.24)
-      * Math.exp(-((dy/.032)**2));
-    p.setZ(i,z+Math.sign(z)*swell);
-    normal.fromBufferAttribute(n,i);
-    normal.y += Math.abs(normal.z)*2*dy*swell/(.032**2);
-    normal.normalize();
-    n.setXYZ(i,normal.x,normal.y,normal.z);
-  }
-
   // 風口下寬上窄，沿著輪拱前方彎曲的保桿做出內壁和凸緣。
   for (const side of [-1,1]) {
     const duct = new THREE.Shape();

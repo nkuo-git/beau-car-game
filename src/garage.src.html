@@ -610,8 +610,8 @@ async function loadCar(key, look = CARS[key].state) {
   const gltf = await new GLTFLoader().parseAsync(glbs[key].slice(0), '');
   // 只為玩家的車加細。每台車有自己的輪框設定，不改對手和車行共用的規格。
   const av = key === 'aventador';
-  const customRim = av || key === 'supra';
-  const detailed = look === C.state && (customRim || ['chiron','jesko','sp3','gtr','gc8'].includes(key));
+  const customRim = av ? av12Rim : key === 'supra' ? supraRim : key === 'gtr' ? r34Forged : null;
+  const detailed = look === C.state && (customRim || ['chiron','jesko','sp3','gc8'].includes(key));
   const spec = detailed ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
   const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
@@ -632,7 +632,7 @@ async function loadCar(key, look = CARS[key].state) {
       if (car._lidCut) reshapeTrunk(car,change);
       else change();
       if (!customRim) return;
-      spec.wheels.style = ultra ? (av ? av12Rim : supraRim) : C.spec.wheels.style;
+      spec.wheels.style = ultra ? customRim : C.spec.wheels.style;
       if (look.rimStyle === 'stock') {
         for (const wheel of car.wheels) LOOK?.forgetCarPart(wheel.getObjectByName('rimface'), true);
         car.setRim('stock', true);

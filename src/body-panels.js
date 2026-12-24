@@ -66,6 +66,9 @@ export function bodyProfile(key,rear,stockNose=false) {
           +.021*crest(y-.176,.081)-.036*w*w;
         dy=.021*step(.529-.145*u,.267-.145*u,w)+.008*crest(w-.455+.179*u,.129)
           -.007*crest(w-.549+.16*u,.162);
+        // 腰線和整片門板共用變形資料，切換畫質後可還原原廠頂點。
+        if(shell && w>=.81 && Math.abs(x)<.89 && y>=.39 && y<=.62)
+          out.z+=side*.007*step(0,.24,.89-Math.abs(x))*Math.exp(-(((y-.50+.018*x)/.032)**2));
         dz=.015*crest(y-.754+.018*x,.079)-.018*band(y,.26,.407,.58,.721)
           +.017*crest(y-.228,.083)-.006*crest(x-.625,.27)*crest(y-.43,.222);
         break;
