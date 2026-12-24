@@ -96,6 +96,8 @@ notes/               每一塊的工作記錄（英文，舊的；檔名對到 s
 - 試玩頁用比正式版和上次試玩版都大的內容版號。以前在 Claude 的試做頁有自己的版本（最後是 v113＝內容 51），紀錄在 `notes/versions.md`；`notes/status.md` 裡的「試做頁 vN」「artifact」都是那時候的。
 
 ## 試玩頁（Nick 先玩，說「上線」才放到正式的）
+- **每次更新試玩版都要發到線上**。Nick 已要求試玩版通過測試就直接合併該次試玩 PR，不用再問或等家長按合併。這是上面家長合併規則的例外，只限當次試玩版。若 Nick 指定先不發布，就照他的指示。
+- 等 GitHub Pages 部署成功，核對線上 /try/version.json 和 /try/ 載入的 game.js 版號，再回報版號和帶新版號的連結（例如 https://nkuo-git.github.io/beau-car-game/try/?v=57）。若無法直接連線，核對部署成功的提交與其中的試玩版號，說清楚哪些已確認。正式網站與 App 仍須等 Nick 說「上線」。
 - `node src/build-site.mjs <下一個試玩版號> --try` → `docs/try/`。把改到的 `src/` 和 `docs/try/` 放進同一個 PR；PR 說明寫「合併以後用手機瀏覽器打開 https://nkuo-git.github.io/beau-car-game/try/ 玩」。
 - 標題寫「試玩」、不裝 Service Worker；正式網站（`docs/` 其他的檔）和 App 都不變。
 - **錢用不完**（畫面顯示 NT$ 1000 億），試玩進度和設定用獨立的瀏覽器存檔。試玩頁沒有雲端登入、連線和搬進度，正式帳號的進度維持原樣。
