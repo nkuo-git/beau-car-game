@@ -1,4 +1,5 @@
 // AV12 超高畫質。以公尺為單位，沿著原車的折線配置燈座、網格和導流片。
+import { sculptRear } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
@@ -8,6 +9,10 @@ export function detailAV12(car) {
   const body = new THREE.Group();
   body.name = 'av12-ultra';
   car.body.add(body);
+  // 下緣低於排氣口，從車後看得到完整的六角尾管和內層三個管口。
+  const floor=car.body.getObjectByName('av12-diffuser');
+  floor.scale.y=.48;
+  floor.position.y=.073;
   const map = carPanorama();
   const shadow = carContact(car);
   const originals = [paint,glass,mats.chrome,mats.alu,mats.rotor].map(m=>[m,m.envMap,m.envMapIntensity]);
@@ -48,11 +53,6 @@ export function detailAV12(car) {
     const low=section(z,.35,[-2.294,-2.294,-2.292,-2.29,-2.285,-2.271,-2.25,-2.216,-2.17,-2.11]);
     const high=section(z,.35,[-2.31,-2.31,-2.308,-2.307,-2.306,-2.302,-2.294,-2.273,-2.232,-2.16]);
     return vec(THREE.MathUtils.lerp(low,high,THREE.MathUtils.smoothstep(y,.45,.66))-h,y,z);
-  }
-  function tail(z,y,h) {
-    const mid = section(z,.3,[-2.387,-2.386,-2.385,-2.384,-2.382,-2.379,-2.372,-2.358,-2.333,-2.291,-2.227,-2.131,-2.002]);
-    const slope = section(z,.5,[.25,.32,.4,.48,.58,.66,.88,1.2,1.65]);
-    return vec(mid+(y-.84)*slope-h,y,z);
   }
   // 依實際曲面分段，避免長燈條或導流片陷進鈑件。
   function line(group,path,r,steps=16) {
@@ -118,9 +118,7 @@ export function detailAV12(car) {
   tag.rotation.y=-Math.PI/2;
   tag.position.set(-2.333,.611,0);
   body.add(tag);
-  dark.push(new THREE.BoxGeometry(.034,.15,.49).translate(-2.314,.611,0));
   for(const s of [-1,1]) {
-    alloy.push(new THREE.CylinderGeometry(.006,.006,.005,6).rotateZ(Math.PI/2).translate(-2.335,.61,s*.216));
     // 車頭燈殼、鍍鉻框、分叉日行燈與透鏡。
     const head = (t,u,h) => {
       const z=.555+.31*t;
@@ -157,21 +155,9 @@ export function detailAV12(car) {
     strip(dark,t=>front(s*(.45+.4*t),.393-.186*t,.041),t=>front(s*(.45+.4*t),.434-.188*t,.041));
     line(alloy,t=>front(s*(.45+.4*t),.434-.188*t,.042),.003);
     line(dark,t=>front(s*(.64+.21*t),.337+.06*t,.045),.015);
-    strip(dark,t=>tail(s*(.32+.55*t),.794+.006*t,.016),t=>tail(s*(.32+.55*t),.89,.016));
-    for(const z of [.43,.6,.77]) {
-      for(const sign of [-1,1]) line(red,t=>tail(s*(z-.073*t),.842+sign*.030*t,.032),.007);
-      line(red,t=>tail(s*(z+.079*t),.842,.032),.007);
-    }
-    line(alloy,t=>tail(s*(.34+.51*t),.888,.023),.0025);
-    // 尾燈的獨立燈腔和燈條下的排熱槽。
-    for(const z of [.51,.68]) line(mesh,t=>tail(s*(z+.025*t),.802+.079*t,.024),.0028);
     for(let j=0;j<3;j++) {
       const y=.733+.016*j;
       strip(mesh,t=>rear(s*(.39+.32*t),y,.013),t=>rear(s*(.39+.32*t),y+.006,.029));
-    }
-    for(let j=0;j<9;j++) {
-      const z=.37+j*.047;
-      line(alloy,t=>tail(s*(z+.018*t),.803,.027),.0016,3);
     }
     // 中央格柵直柵與前分流器下緣。
     for(let j=0;j<7;j++) {
@@ -259,7 +245,11 @@ export function detailAV12(car) {
 
   // 只釋放這次建立的材質和貼圖，保留玩家選的烤漆、輪框顏色及車況。
   for (const [m] of originals) m.needsUpdate = true;
+  const undoRear=sculptRear(car,'aventador');
   return () => {
+    undoRear();
+    floor.scale.y=1;
+    floor.position.y=0;
     for (const [m,env,intensity] of originals) {
       m.envMap=env;
       m.envMapIntensity=intensity;

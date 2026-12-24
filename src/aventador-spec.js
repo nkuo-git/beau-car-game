@@ -121,7 +121,8 @@ function AVENTADOR_splitter(mats) {
 }
 function AVENTADOR_diffuser(mats) {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(slab([[-1.95, 0.14, -0.84], [-1.95, 0.14, 0.84], [-2.40, 0.32, 0.84], [-2.40, 0.32, -0.84]], 0.014), mats.black));
+  const floor = new THREE.Mesh(slab([[-1.95, 0.14, -0.84], [-1.95, 0.14, 0.84], [-2.40, 0.32, 0.84], [-2.40, 0.32, -0.84]], 0.014), mats.black);
+  floor.name = 'av12-diffuser'; g.add(floor);
   for (const z of [-0.78, -0.56, 0.56, 0.78]) g.add(AVENTADOR_plate([[-1.98, 0.145], [-2.42, 0.33], [-2.44, 0.42], [-2.34, 0.42], [-2.14, 0.30]], 0.012, z, mats.carbon, 0.002));
   return g;
 }

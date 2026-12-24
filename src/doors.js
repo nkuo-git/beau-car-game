@@ -138,15 +138,35 @@ function drSplit(g, rel, D) {
     gl.push({ start: l0, count: lid.length - l0, materialIndex: gp.materialIndex }); gr.push({ start: r0, count: rest.length - r0, materialIndex: gp.materialIndex });
   }
   if (!any) return null;
-  let attrs = g.attributes, N = n;
+  return splitCarGeometry(g, n, nv, lid, rest, gl, gr);
+}
+
+// 車門與行李廂共用相同的切面頂點及材質分組。
+function splitCarGeometry(g, n, nv, lid, rest, gl, gr) {
+  // 燈座和後葉子板的相對位移也要沿著切口內插；法線的「差值」不用單位化。
+  const source = { ...g.attributes };
+  const morph = g.morphTargetsRelative && g.morphAttributes.position;
+  if (morph) {
+    source.rearDelta = morph[0];
+    source.rearNormal = g.morphAttributes.normal[0];
+  }
+  let attrs = source, N = n;
   if (nv.length) { attrs = {}; N = n + nv.length;
-    for (const [k, a] of Object.entries(g.attributes)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
+    for (const [k, a] of Object.entries(source)) { const s2 = a.itemSize, arr = new Float32Array(N * s2), get = (i, c) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
       for (let i = 0; i < n; i++) for (let c = 0; c < s2; c++) arr[i * s2 + c] = get(i, c);
       for (let j = 0; j < nv.length; j++) { const [i0, i1, t] = nv[j], o = (n + j) * s2; for (let c = 0; c < s2; c++) arr[o + c] = arr[i0 * s2 + c] + (arr[i1 * s2 + c] - arr[i0 * s2 + c]) * t;
         if ((k === 'normal' || k === 'tangent') && s2 >= 3) { const L = Math.hypot(arr[o], arr[o + 1], arr[o + 2]) || 1; arr[o] /= L; arr[o + 1] /= L; arr[o + 2] /= L; } }
       attrs[k] = new THREE.BufferAttribute(arr, s2); } }
   const mk = (arr, gs) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) q.setAttribute(k, a); q.setIndex(new (N > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(arr, 1)); if (g.groups.length) for (const x of gs) q.addGroup(x.start, x.count, x.materialIndex); q.boundingSphere = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); q.boundingBox = g.boundingBox; return q; };
-  return { lid: mk(lid, gl), rest: mk(rest, gr), added: nv.length, tris: lid.length / 3 };
+  const lidGeo = mk(lid, gl), restGeo = mk(rest, gr);
+  if (morph) for (const q of [lidGeo,restGeo]) {
+    q.morphTargetsRelative = true;
+    q.morphAttributes.position = [attrs.rearDelta];
+    q.morphAttributes.normal = [attrs.rearNormal];
+    q.deleteAttribute('rearDelta');
+    q.deleteAttribute('rearNormal');
+  }
+  return { lid: lidGeo, rest: restGeo, added: nv.length, tris: lid.length / 3 };
 }
 
 // 開關：rig.set(i, want)（i＝第幾個門，want 0／1）、rig.step(dt)（每一格）；全部關好＝車身換回原本的網格（不多 draw call）
@@ -156,9 +176,19 @@ export function doorRig(S, key) {
   const P = doorProbe(S, key), root = new THREE.Group(); root.name = 'door-rig'; S.body.add(root);
   const DS = P.doors.map((D) => ({ D, t: 0, want: 0, g: null, inner: null, lids: [], on: false }));
   let cutOn = false, base = []; // base：每個網格原本的 geometry
-  function apply() { // 照現在開著的門重新切（只有開關那一下）
+  function restore() {
     for (const b of base) b.mesh.geometry = b.g0; base = [];
     for (const d of DS) { for (const m of d.lids) m.removeFromParent(); d.lids.length = 0; }
+  }
+  function resetCuts() {
+    restore();
+    for (const d of DS) {
+      for (const sp of d.D.cut?.values() || []) if (sp) { sp.lid.dispose(); sp.rest.dispose(); }
+      d.D.cut = null;
+    }
+  }
+  function apply() { // 照現在開著的門重新切（只有開關那一下）
+    restore();
     cutOn = DS.some((d) => d.on);
     if (!cutOn) return;
     const seen = new Map();
@@ -171,6 +201,7 @@ export function doorRig(S, key) {
         const sp = cur || drSplit(p.mesh.geometry, p.rel, d.D); if (!sp) continue;
         p.mesh.geometry = sp.rest;
         const m = new THREE.Mesh(sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'door-' + (p.mesh.name || 'part'); m.frustumCulled = false;
+        if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];
         d.inner.add(m); d.lids.push(m);
       }
     }
@@ -196,9 +227,14 @@ export function doorRig(S, key) {
     },
     near(x, z, side) { // 這台車哪一個門離 (x, z)（車子座標）最近；side 只看那一邊
       let best = -1, bd = 1e9; for (let i = 0; i < DS.length; i++) { const D = DS[i].D; if (side && D.side !== side) continue; const xm = (D.m.xf + D.m.xr) / 2, dd = Math.hypot(x - xm, z - D.side * D.zOut); if (dd < bd) { bd = dd; best = i; } } return best; },
-    dispose() { // 換回原本的網格、切好的都丟掉（量的 S._doors 留著：下次不用再量）
-      for (const b of base) b.mesh.geometry = b.g0; base = []; root.removeFromParent();
-      for (const d of DS) { for (const sp of d.D.cut?.values() || []) if (sp) { sp.lid.dispose(); sp.rest.dispose(); } d.D.cut = null; }
+    reshape(change) {
+      // 在車門開著時換畫質，也要改到完整車身。保留鉸鏈的角度，清掉前一版的切片。
+      resetCuts();
+      try { change(); } finally { if (cutOn) apply(); }
+    },
+    dispose() {
+      resetCuts();
+      root.removeFromParent();
       S._doorRig = null; },
   };
   return (S._doorRig = rig);
