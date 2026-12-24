@@ -449,6 +449,46 @@ for (const r of ROADS) if (r.nm === '江南街') {
     }
   }
 }
+// 同門牌的樓層點歸在一起。遊戲只需要臨街位置和最高已知樓層，不匯出門牌或戶別。
+const avenues = ['江南街','港墘路','內湖路一段','內湖路二段'];
+const doors = new Map();
+for (const [id,{tags:t}] of NODES) {
+  const street = avenues.indexOf(t['addr:street']), no = t['addr:housenumber'];
+  if (street<0 || !no) continue;
+  const [x,z] = PT.get(id);
+  if (!inData(x,z)) continue;
+  const key = street+'-'+no.replace(/號.*$/,'');
+  const f = parseInt(t['addr:floor'],10);
+  const d = doors.get(key) || {street,x,z,f:0};
+  if (!t['addr:floor']) { d.x=x; d.z=z; }
+  if (f>=2 && f<=40) d.f=Math.max(f,d.f);
+  doors.set(key,d);
+}
+// 保留既有建築及巷口。短路段原本排不下大街廓，沿門牌投影試放窄面寬街屋。
+const fronts = [];
+const openSpace = AREAS.filter(a=>a.t==='parking'||a.t==='plaza');
+for (const {street,x,z,f} of doors.values()) {
+  const near = nearRoad(x,z,r=>r.nm===avenues[street]);
+  if (!near || near.gap>28) continue;
+  fronts.push([street,q(x),q(z),f]);
+  const {r,k}=near, a=NODE[r.n[k-1]], b=NODE[r.n[k]];
+  const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
+  if (len<1) continue;
+  const side=Math.sign(dx*(z-a[1])-dz*(x-a[0]));
+  if (!side) continue;
+  const u=side*dx/len, v=side*dz/len;
+  const setback=r.w/2+r.sw+1.25-Math.abs(u*(z-a[1])-v*(x-a[0]));
+  fit: for (const shift of [0,-1.6,1.6,-3.2,3.2]) {
+    for (const [width,depth] of [[7,13],[5.4,10],[4.1,8],[3.7,6]]) {
+      const cx=x+shift*u-v*(setback+depth/2), cz=z+shift*v+u*(setback+depth/2);
+      const clearance=rectPts(cx,cz,u,v,width/2+.6,depth/2+.6);
+      if (!rectFree(clearance) || openSpace.some(a=>inPoly(a.p,cx,cz))) continue;
+      const p=rectPts(cx,cz,u,v,width/2,depth/2);
+      BLD.push({p,f:f||4,h:0,st:resStyles[FILL.n%resStyles.length],kind:'apartments',gen:1,e:[depth>=10?2:1,0,0,0],back:false});
+      paintPoly(p,2); FILL.n++; break fit;
+    }
+  }
+}
 // （舊的：圓外面一圈補的公寓；現在範圍外是山，不補）
 console.log(`buildings filled in: ${FILL.n}; total ${BLD.length}`);
 
@@ -774,7 +814,7 @@ const out = {
   cross: CROSS.map((c) => [q(c[0]), q(c[1]), Math.round(c[2] * 1000), q(c[3])]),
   signs: SIGNS.map((s) => [q(s[0]), q(s[1]), Math.round(s[2] * 1000), s[3]]),
   nsigns: NAMESIGNS.map((s) => [q(s[0]), q(s[1]), Math.round(s[2] * 1000), s[3], s[4]]),
-  lm: LM,
+  avenues, fronts, lm: LM,
   bars: BARS.map((b) => [q(b[0]), q(b[1]), Math.round(b[2] * 1000), q(b[3])]),
   trees: treeOut,
 };
