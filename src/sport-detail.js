@@ -198,9 +198,7 @@ export function sportDetail(car,key) {
       const r=.047+j*.002;
       add(j===1?satin:chrome,new THREE.TorusGeometry(r,.003,8,48).rotateY(Math.PI/2).translate(-2.2-j*.008,.255,-.4));
     }
-    // 加長下巴，沿原保桿斜收。
-    panel(dark,(t,v)=>{const z=(t-.5)*1.4;return V(2.18-.3*z*z-.13*v,.201+.034*v,z);},48);
-    line(satin,t=>{const z=(t-.5)*1.4;return V(2.18-.3*z*z,.201,z);},.009,48);
+    // 原廠保桿留出圓弧底緣，向前伸出的下巴由賽道套件提供。
   }
   if(key==='gtr') {
     for(const s of [-1,1]) {

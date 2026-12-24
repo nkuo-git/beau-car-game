@@ -129,12 +129,21 @@ try {
       if (cur === 'supra') {
         for (const k of ['stock','track','bomex']) {
           S.setKit(k);
+          if(trial && S.tex.U.uSupraVents.value!==(k==='stock'?0:1))
+            throw Error('原廠引擎蓋和改裝排熱口沒有跟著套件切換');
           kits.push([S.body.getObjectByName('supra-stock').visible, S.body.getObjectByName('supra-bomex').visible]);
         }
       }
       let disposed = 0;
       function record() {
-        if (trial) shape.push(measure());
+        if (trial) {
+          shape.push(measure());
+          const detailed=!!shape.at(-1);
+          if(cur==='supra' && !!S.tex.U.uSupraVents!==detailed)
+            throw Error('排熱口的遮罩沒有隨畫質切換');
+          if(cur==='aventador' && S.body.getObjectByName('av12-strakes').scale.z!==(detailed ? .934 : 1))
+            throw Error('側風道葉片沒有隨畫質切換');
+        }
         const group = S.body.getObjectByName(cur === 'aventador' ? 'av12-ultra' : cur + '-ultra');
         const map = S.paint.envMap;
         if (group) map.addEventListener('dispose', () => disposed++);

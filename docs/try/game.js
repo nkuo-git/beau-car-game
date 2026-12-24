@@ -535,6 +535,9 @@ const MASK_FN = `
 uniform sampler2D tSide, tFront, tRear, tTop, tLivR, tLivL, tLivF;
 uniform float uXr, uXf, uLiv, uGlassY, uNight, uUnderY;
 uniform vec2 uFx, uRx; uniform vec3 uWell, uWellR;
+#ifdef SUPRA_OPTICS
+uniform float uSupraVents;
+#endif
 varying vec3 vP; varying vec3 vN;
 vec2 uvSide(vec3 p) { return vec2((p.x + 2.35) / 4.7, p.y / 1.4); }
 vec2 uvTop(vec3 p) { return vec2((p.x + 2.35) / 4.7, (p.z + 1.0) / 2.0); }
@@ -595,6 +598,9 @@ function patchPaint(mat, tex) {
     red = Rr.r * rW * (1.0 - Rr.g); rev = Rr.b * rW; blackG = max(blackG, Rr.g * rW); gap = max(gap, Rr.a * rW);
   }
   float tW = smoothstep(0.25, 0.5, vN.y);
+#ifdef SUPRA_OPTICS
+  Tp.r *= uSupraVents;
+#endif
   matte = max(matte, Tp.r * tW); blackG = max(blackG, Tp.g * tW * (1.0 - sf)); gap = max(gap, Tp.b * tW);
   // 輪拱內側、底盤：黑
   float well = max(step(length(vP.xy - vec2(uXr, uWellR.x)), uWellR.y) * step(abs(vP.z), uWellR.z), step(length(vP.xy - vec2(uXf, uWell.x)), uWell.y) * step(abs(vP.z), uWell.z));
@@ -2018,9 +2024,11 @@ function detailSupra(car) {
   const kit = car.setKit, finish = car.setFinish, wing = car.setWing;
   wingBolts.visible = car.wings.gt.visible;
   car.setWing = k => { wing(k); wingBolts.visible = car.wings.gt.visible; };
+  const vents=car.tex.U.uSupraVents={value:0};
   function syncKit() {
     sport.visible = car.noses.bomex.visible;
     stock.visible = !sport.visible;
+    vents.value = sport.visible ? 1 : 0;
   }
   car.setKit = k => { kit(k); syncKit(); };
   syncKit();
@@ -2177,12 +2185,12 @@ function detailSupra(car) {
       const y=.323+i*.036;
       surface(steel,(t,v)=>side(-.886+t*(i===3 ? .087 : .106),y+v*.006,.012+v*.003),5,1);
     }
-    // 引擎蓋排熱口，依開口的梯形做斜葉片。
+    // 只有改裝套件才有梯形排熱口和斜葉片，原廠前蓋連續光滑。
     const hood=(x,z,d)=>vec(x,.823-.231*(x-1.6)-.024*Math.min(1,z/.53)+d,s*z);
     for (const [x,z,w] of [[1.664,.082,.24],[1.638,.409,.165]]) {
       for(let j=0;j<4;j++) {
-        surface(black,(t,v)=>hood(x+.026*j+.017*v-.025*t,z+t*w,.005+.007*v),8,1);
-        surface(steel,(t,v)=>hood(x+.026*j+.017-.025*t+.003*v,z+t*w,.012-.005*v),8,1);
+        surface(black,(t,v)=>hood(x+.026*j+.017*v-.025*t,z+t*w,.005+.007*v),8,1,sport);
+        surface(steel,(t,v)=>hood(x+.026*j+.017-.025*t+.003*v,z+t*w,.012-.005*v),8,1,sport);
       }
     }
     // 方向燈沿著保桿轉角。兩個車頭下緣的曲率不同。
@@ -2252,6 +2260,7 @@ function detailSupra(car) {
   return look=>{
     undoBody();
     look?.forgetCarPart(shadow);
+    delete car.tex.U.uSupraVents;
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {
       Object.assign(m,{envMap,envMapIntensity});
@@ -2505,9 +2514,7 @@ function sportDetail(car,key) {
       const r=.047+j*.002;
       add(j===1?satin:chrome,new THREE.TorusGeometry(r,.003,8,48).rotateY(Math.PI/2).translate(-2.2-j*.008,.255,-.4));
     }
-    // 加長下巴，沿原保桿斜收。
-    panel(dark,(t,v)=>{const z=(t-.5)*1.4;return V(2.18-.3*z*z-.13*v,.201+.034*v,z);},48);
-    line(satin,t=>{const z=(t-.5)*1.4;return V(2.18-.3*z*z,.201,z);},.009,48);
+    // 原廠保桿留出圓弧底緣，向前伸出的下巴由賽道套件提供。
   }
   if(key==='gtr') {
     for(const s of [-1,1]) {
@@ -2900,13 +2907,13 @@ function rearTrim(car,key,root,offset,shell) {
 
 const BODY_SECTIONS = {
   //           前輪    前緣    車頂   肩線  輪眉外擴  引擎蓋分件線起終點與寬度
-  supra:     [1.213, 2.28, 1.27, .759, .042,  .89, 2.01, .673, .538],
-  gtr:       [1.29,  2.30, 1.35, .81,  .046,  .91, 2.09, .647, .592],
-  gc8:       [1.28,  2.14, 1.40, .796, .038,  .87, 1.92, .695, .611],
-  aventador: [1.15,  2.39, 1.14, .657, .051, 1.07, 2.18, .586, .309],
-  chiron:    [1.37,  2.26, 1.16, .689, .043, 1.01, 2.04, .506, .231],
-  jesko:     [1.35,  2.25, 1.18, .687, .038, 1.01, 2.02, .597, .472],
-  sp3:       [1.21,  2.27, 1.14, .681, .044, 1.04, 2.05, .504, .398]
+  supra:     [1.213, 2.28, 1.27, .759, .029,  .89, 2.01, .673, .538],
+  gtr:       [1.29,  2.30, 1.35, .81,  .032,  .91, 2.09, .647, .592],
+  gc8:       [1.28,  2.14, 1.40, .796, .027,  .87, 1.92, .695, .611],
+  aventador: [1.15,  2.39, 1.14, .657, .031, 1.07, 2.18, .586, .309],
+  chiron:    [1.37,  2.26, 1.16, .689, .030, 1.01, 2.04, .506, .231],
+  jesko:     [1.35,  2.25, 1.18, .687, .029, 1.01, 2.02, .597, .472],
+  sp3:       [1.21,  2.27, 1.14, .681, .033, 1.04, 2.05, .504, .398]
 };
 
 // 保留後保桿與燈座的曲面，沿車門向前延伸肩線。所有相接的鈑件、車燈與飾條都使用同一個位移場。
@@ -2931,86 +2938,86 @@ function bodyProfile(key,rear) {
     let dx=0,dy=0,dz=0;
     if(y>roof-.2) {
       // 車頂中央微拱，玻璃跟著走，車窗下緣和後視鏡安裝點保持原位。
-      out.y=.017*step(roof-.2,roof-.04,y)*band(x,-1.12,-.54,.05,.84)*step(.649,.08,w);
+      out.y=.011*step(roof-.2,roof-.04,y)*band(x,-1.12,-.54,.05,.84)*step(.649,.08,w);
       return out;
     }
     switch(key) {
       case 'supra':
         // 長鼻、圓弧燈窩，橢圓大開口兩側留出飽滿的保桿柱。
-        dx=.052*crest(y-.492,.116)-.053*band(y,.184,.25,.416,.486)*step(.52,.38,w)
-          -.04*band(w,.514,.61,.781,.844)*band(y,.242,.31,.392,.455)
-          -.024*crest(y-.622,.097)*band(w,.302,.426,.711,.828)
-          +.046*crest(y-.168,.074)-.077*w*w;
-        dy=.036*crest(w,.49)+.012*crest(w-.465+.133*u,.067)-.026*crest(w-.541+.113*u,.136);
-        dz=.024*crest(y-.703+.042*x,.134)-.045*crest(y-.409-.05*x,.242)
-          -.045*crest(x+.667,.314)*crest(y-.38,.182)+.031*crest(y-.212,.086);
+        dx=.029*crest(y-.492,.139)-.042*band(y,.184,.25,.416,.486)*step(.52,.38,w)
+          -.028*band(w,.514,.61,.781,.844)*band(y,.242,.31,.392,.455)
+          -.012*crest(y-.622,.097)*band(w,.302,.426,.711,.828)
+          +.017*crest(y-.168,.085)-.048*w*w;
+        dy=.026*crest(w,.615)-.009*crest(w-.54+.105*u,.184);
+        dz=.011*crest(y-.703+.042*x,.169)-.018*crest(y-.409-.05*x,.29)
+          -.019*crest(x+.68,.31)*crest(y-.38,.164)+.013*crest(y-.212,.115);
         break;
       case 'gtr':
         // 直線上緣、凹進去的中冷器、兩道短側進氣槽，避免把中央牌照折彎。
-        dx=.037*crest(y-.542,.088)*step(.194,.28,w)-.072*band(y,.216,.283,.419,.508)*step(.392,.304,w)
-          -.054*band(w,.382,.439,.647,.752)*band(y,.22,.277,.463,.524)
-          -.041*band(y,.571,.625,.718,.768)*step(.268,.384,w)
-          +.039*crest(y-.176,.081)-.058*w*w;
-        dy=.027*step(.437-.145*u,.309-.145*u,w)+.018*crest(w-.455+.179*u,.073)
-          -.018*crest(w-.543+.16*u,.111);
-        dz=.024*crest(y-.754+.029*x,.075)-.031*band(y,.273,.401,.59,.721)
-          +.035*crest(y-.228,.073)-.021*crest(x-.625,.251)*crest(y-.43,.195);
+        dx=.019*crest(y-.542,.111)*step(.194,.28,w)-.055*band(y,.216,.283,.419,.508)*step(.392,.304,w)
+          -.038*band(w,.382,.439,.647,.752)*band(y,.22,.277,.463,.524)
+          -.023*band(y,.571,.625,.718,.768)*step(.268,.384,w)
+          +.021*crest(y-.176,.081)-.036*w*w;
+        dy=.021*step(.529-.145*u,.267-.145*u,w)+.008*crest(w-.455+.179*u,.129)
+          -.007*crest(w-.549+.16*u,.162);
+        dz=.015*crest(y-.754+.018*x,.079)-.018*band(y,.26,.407,.58,.721)
+          +.017*crest(y-.228,.083)-.006*crest(x-.625,.27)*crest(y-.43,.222);
         break;
       case 'gc8':
         // 進氣斗四周的斜肩、窄水箱罩、向前突出的兩塊霧燈蓋。
-        dx=-.037*step(.346,.26,w)*band(y,.57,.616,.692,.763)+.035*crest(y-.54,.083)
-          +.045*band(w,.272,.39,.549,.644)*crest(y-.366,.153)
-          -.062*step(.371,.273,w)*band(y,.213,.285,.432,.514)
-          +.041*crest(y-.216,.067)-.073*w*w;
+        dx=-.037*step(.346,.26,w)*band(y,.57,.616,.692,.763)+.022*crest(y-.54,.106)
+          +.029*band(w,.272,.39,.549,.644)*crest(y-.366,.153)
+          -.052*step(.371,.273,w)*band(y,.213,.285,.432,.514)
+          +.019*crest(y-.216,.086)-.058*w*w;
         // 車牌面與格柵內層有不同深度，固定牌照座的平面。
         dx+=(-.018-dx)*step(.239,.177,w)*band(y,.23,.289,.442,.502);
-        dy=.024*crest(w,.399)+.013*crest(w-.514+.113*u,.144)-.012*crest(w-.409+.067*u,.15);
-        dz=.019*crest(y-.731+.031*x,.078)-.027*crest(y-.423,.229)
-          +.012*crest(y-.512+.017*x,.048)+.026*crest(y-.226,.074);
+        dy=.022*crest(w,.465)+.006*crest(w-.514+.113*u,.168)-.007*crest(w-.409+.067*u,.157);
+        dz=.011*crest(y-.731+.02*x,.119)-.018*crest(y-.402,.255)
+          +.009*crest(y-.512+.017*x,.041)+.012*crest(y-.226,.108);
         break;
       case 'aventador':
         // 三角車鼻、斜切的雙側風道與剪刀門下方往後輪抬高的折線。
-        dx=.042*step(.475,.047,w)*crest(y-.47,.19)
-          -.104*band(w,.304,.481,.731,.884)*band(y,.154,.237,.392-.101*w,.482-.09*w)
-          -.043*step(.477,.28,w)*crest(y-.256,.117)+.043*crest(y-.145,.07)-.041*w;
-        dy=.022*crest(w,.154)-.039*crest(w-.437+.193*u,.164)+.026*crest(w-.598+.237*u,.087);
-        dz=.027*crest(y-.594+.118*x,.081)-.076*crest(y-.418+.138*x,.186)
-          -.033*crest(x+.528,.341)*crest(y-.485,.206)+.041*crest(y-.229+.05*x,.074);
+        dx=.028*step(.475,.047,w)*crest(y-.47,.19)
+          -.065*band(w,.304,.481,.731,.884)*band(y,.154,.237,.392-.101*w,.482-.09*w)
+          -.032*step(.477,.28,w)*crest(y-.256,.117)+.017*crest(y-.145,.07)-.033*w;
+        dy=.021*crest(w,.42)-.015*crest(w-.437+.193*u,.208)+.009*crest(w-.598+.237*u,.128);
+        dz=.013*crest(y-.611+.102*x,.126)-.035*crest(y-.418+.138*x,.231)
+          -.01*crest(x+.528,.37)*crest(y-.485,.24)+.014*crest(y-.229+.05*x,.127);
         // 側風道的兩片直立金屬葉片保持筆直，折線止於進氣口前緣。
         dz*=step(-.56,-.22,x+.68*(y-.3));
         break;
       case 'chiron':
         // 馬蹄中網向前，兩側的四層前進氣口往內，門板向後收進 C 形弧線。
         dx=.026*step(.296,.18,w)*band(y,.103,.19,.648,.744)
-          -.087*band(w,.243,.391,.782,.912)*band(y,.182,.259,.41,.512)
-          +step(.178,.332,w)*(.029*crest(y-.483,.083)-.02*crest(y-.566,.082)+.04*crest(y-.171,.068));
-        dy=.029*crest(w,.103)-.038*crest(w-.376+.14*u,.18)+.021*crest(w-.627+.096*u,.117);
-        dz=.026*crest(y-.659+.036*x,.104)-(.042+.053*step(.43,-.733,x))*crest(y-.482,.242)
-          +.033*crest(y-.204,.095);
+          -.061*band(w,.243,.391,.782,.912)*band(y,.182,.259,.41,.512)
+          +step(.178,.332,w)*(.013*crest(y-.485,.127)+.018*crest(y-.171,.084));
+        dy=.021*crest(w,.18)-.019*crest(w-.376+.14*u,.27)+.014*crest(w-.627+.096*u,.175);
+        dz=.012*crest(y-.659+.036*x,.156)-(.013+.04*step(.43,-.733,x))*crest(y-.482,.291)
+          +.016*crest(y-.204,.13);
         break;
       case 'jesko':
         // 兩側突出的小鼻翼包住中央低位導風口。燈帶上方接隆起的輪拱。
-        dx=-.084*step(.826,.662,w)*band(y,.146,.205,.322,.472)
-          +.043*crest(y-.427-.074*w,.113)+.047*crest(y-.137,.071)
-          -.035*crest(y-.567,.124)*step(.725,.866,w);
-        dy=-.052*crest(w,.473)+.029*crest(w-.56+.065*u,.092)-.018*crest(w-.674,.076);
-        dz=-.076*band(y,.179,.367,.537,.673)*step(.668,-.065,x)
-          +.022*crest(y-.652+.064*x,.059)+.043*crest(y-.209,.076);
+        dx=-.058*step(.826,.662,w)*band(y,.146,.205,.322,.472)
+          +.025*crest(y-.427-.074*w,.141)+.018*crest(y-.137,.079)
+          -.016*crest(y-.567,.124)*step(.725,.866,w);
+        dy=-.032*crest(w,.468)+.015*crest(w-.56+.065*u,.163)-.009*crest(w-.674,.133);
+        dz=-.045*band(y,.179,.367,.537,.673)*step(.668,-.065,x)
+          +.013*crest(y-.652+.064*x,.093)+.022*crest(y-.209,.099);
         break;
       case 'sp3':
         // 低車鼻與高聳輪峰之間的深槽。側面像沙漏，車門下方有一道反折。
-        dx=.039*crest(y-.448-.09*w,.088)-.093*band(y,.174,.232,.353,.452)*step(.8,.543,w)
-          -.046*crest(y-.36,.166)*step(.55,.76,w)+.034*crest(y-.146,.067);
-        dy=-.051*crest(w-.413+.039*u,.246)+.029*crest(w-.721,.152)+.013*crest(w,.2);
-        dz=.029*crest(y-.683+.05*x,.108)-.093*crest(y-.414+.111*x,.242)
-          +.032*crest(y-.202,.092);
+        dx=.022*crest(y-.448-.09*w,.112)-.061*band(y,.174,.232,.353,.452)*step(.8,.543,w)
+          -.025*crest(y-.36,.166)*step(.55,.76,w)+.016*crest(y-.146,.067);
+        dy=-.032*crest(w-.413+.039*u,.27)+.021*crest(w-.721,.194)+.009*crest(w,.26);
+        dz=.017*crest(y-.683+.05*x,.154)-.053*crest(y-.414+.111*x,.27)
+          +.022*crest(y-.202,.128);
         break;
     }
     // 前輪拱連到引擎蓋，輪心與胎面維持原尺寸。車身中段收腰，側裙下緣再向外翻。
     const shoulder=fender*step(.519,.77,w);
     out.x+=nose*dx*band(y,.09,.132,.712,.824);
     const crown=key==='aventador'?band(y,.678,.819,.876,.994):band(y,.452,.73,.876,.994);
-    out.y+=bonnet*dy+.034*shoulder*crown;
+    out.y+=bonnet*dy+.021*shoulder*crown;
     out.z+=side*(flank*rocker*dz+flare*shoulder*band(y,.166,.477,.748,.974));
     return out;
   };
@@ -3042,12 +3049,12 @@ function cabinProfile(offset,key) {
 }
 
 // 朝車頭、車側及引擎蓋投影，逐三角形取最外層。車身左右對稱，側面與上方只存半邊。
-function bodyDepthBuffer(geometries,W,H,view) {
+function bodyDepthBuffer(geometries,W,H,view,origin=1.1) {
   const end=view==='end', top=view==='top';
   const data=new Float32Array(W*H*(end?2:1));
   const X=(p,i)=>end?p.getX(i):top?p.getY(i):Math.abs(p.getZ(i));
   const Y=(p,i)=>top?p.getZ(i)*200:p.getY(i)*200;
-  const Z=(p,i)=>end?p.getZ(i)*200:(p.getX(i)+(top?-.6:1.1))*200;
+  const Z=(p,i)=>end?p.getZ(i)*200:(p.getX(i)+(top?-.6:origin))*200;
   for(const geometry of geometries) {
     const p=geometry.attributes.position, I=geometry.index?.array;
     for(let i=0;i<(I?.length ?? p.count);i+=3) {
@@ -3080,7 +3087,14 @@ function bodyDepthBuffer(geometries,W,H,view) {
 function bodyTrim(car,key,root,offset,shell) {
   const [start,tip,wide,narrow]=BODY_SECTIONS[key].slice(5);
   const coupe=['supra','gtr','gc8'].includes(key);
-  const sideMap=bodyDepthBuffer([shell],426,220,'side');
+  // 原始輪孔比胎面大 6 到 10 公分。由原車輪心、胎半徑和外板半徑取樣補上輪眉。
+  const arches={
+    aventador:[[1.15,.3305,.478],[-1.55,.3555,.496]],
+    chiron:[[1.37,.3395,.421],[-1.341,.3555,.438]],
+    sp3:[[1.21,.3335,.408],[-1.441,.37,.444]]
+  }[key];
+  const origin=arches?2.2:1.1;
+  const sideMap=bodyDepthBuffer([shell],arches?875:426,220,'side',origin);
   const hoodMap=bodyDepthBuffer(key==='supra'?[shell,car.noses.stock.geometry]:[shell],351,200,'top');
   const frontMap=key==='supra'||key==='gtr'?null:bodyDepthBuffer([shell],228,214,'end');
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -3107,7 +3121,7 @@ function bodyTrim(car,key,root,offset,shell) {
   if(coupe) car.body.userData.doorEdge={supra:-.455,gtr:-.598,gc8:-.493}[key];
   for(const sign of [-1,1]) {
     const side=(x,y,d)=>{
-      const z=sideMap((x+1.1)*200,y*200);
+      const z=sideMap((x+origin)*200,y*200);
       const p=bend(x,y,sign*clamp(z,D.zOut-.093,D.zOut+.082));
       p.z+=sign*d;
       return p;
@@ -3125,20 +3139,39 @@ function bodyTrim(car,key,root,offset,shell) {
       p.x+=d;
       return p;
     };
+    if(arches) for(const [axle,r,outer] of arches) {
+      // 圓弧下端垂直落到門檻，兩端縮回原來的葉子板。內緣留出降車高的間隙。
+      const brow=(t,v)=>{
+        const a=(1.13*t-.065)*Math.PI, c=Math.cos(a), s=Math.sin(a);
+        const end=Math.max(0,-s)/.203;
+        const x=axle+outer*c, y=r+outer*s;
+        const z=clamp(sideMap((x+origin)*200,y*200),.835,1.065);
+        const radius=THREE.MathUtils.lerp(r+.044,outer,v+(1-v)*end*end);
+        const pt=bend(axle+radius*c,r+radius*s,sign*z);
+        pt.z+=sign*(.005+.009*Math.sin(Math.PI*v)-.008*v**5-.013*end**3);
+        return pt;
+      };
+      strip(paint,brow,72,5);
+      strip(rubber,(t,v)=>{
+        const p=brow(t,0);
+        p.z-=sign*v*.069;
+        return p;
+      },72);
+    }
     // 前蓋兩側收邊，外側是一道翻起的烤漆折面，內側為接縫。
     const edge=(t,v)=>{
       const x=start+(tip-start)*t;
       const z=wide+(narrow-wide)*t**(key==='aventador'?1.12:1.55);
-      return hood(x,z+.023*v,.003+.006*Math.sin(Math.PI*v)*Math.sin(Math.PI*t));
+      return hood(x,z+.014*v,.0015+.003*Math.sin(Math.PI*v)*Math.sin(Math.PI*t));
     };
-    bead(rubber,t=>edge(t,0),.0033,64);
+    bead(rubber,t=>edge(t,0),.0021,64);
     strip(paint,edge,64,5);
     // 下緣分成進門踏板、向外凸出的側裙和底面，末端往後輪前方上揚。
     const length=key==='aventador'?.685:key==='sp3'?.722:.777;
     const sill=(t,v)=>{
       const x=length*(1-2*t), rise=(coupe?.035:.077)*t**5;
       const y=(coupe?.218:.21)+rise-.045*v;
-      const lip=.011+(coupe?.022:.043)*Math.sin(Math.PI*t)+.016*v;
+      const lip=.008+(coupe?.01:.023)*Math.sin(Math.PI*t)+.01*v;
       return side(x,y,lip);
     };
     strip(coupe?paint:black,sill,60,5);
@@ -3148,7 +3181,7 @@ function bodyTrim(car,key,root,offset,shell) {
       p.y+=v*.006;
       return p;
     },60);
-    bead(steel,t=>sill(t,.92),.003);
+    bead(steel,t=>sill(t,.92),.0018);
     if(coupe) {
       // 覆蓋原本平面的把手凹槽。把手的上半部拱起，下方留出手指的空間。
       const [x,y,w,h]=key==='gtr'?[-.395,.809,.104,.026]:
@@ -3161,15 +3194,56 @@ function bodyTrim(car,key,root,offset,shell) {
       bead(rubber,t=>handle(t,1,.006),.004,36);
       strip(paint,(t,v)=>side(x+w*(1-2*t)*.935,y+h*(.8-.89*v),.006+.014*Math.sin(Math.PI*t)*Math.sin(2.34*v)),28,6);
       bead(steel,t=>side(x+w*(.79-1.58*t),y+h*.458,.009+.01*Math.sin(t*Math.PI)),.0018,20);
-    } else {
+    } else if(key==='jesko'||key==='sp3') {
       // 車門下的導風面：前段收窄，接近後輪時向上展開。
       const blade=(t,v)=>{
-        const x=.604-(key==='jesko'?.807:key==='aventador'?1.062:1.235)*t;
-        const y=.277+.032*t+(key==='jesko'?.056:key==='aventador'?.18:.115)*t**3;
-        return side(x,y+(.016+.048*t)*v*(key==='jesko'?1-t**7:1),.003+.022*Math.sin(Math.PI*v)*Math.sin(t*Math.PI));
+        const x=.604-(key==='jesko'?.807:1.235)*t;
+        const y=.277+.032*t+(key==='jesko'?.056:.115)*t**3;
+        return side(x,y+(.011+.029*t)*v*(key==='jesko'?1-t**7:1),.003+.011*Math.sin(Math.PI*v)*Math.sin(t*Math.PI));
       };
       strip(paint,blade,48,6);
       bead(black,t=>blade(t,0),.004);
+    }
+    if(key==='aventador') {
+      // 前保桿兩端的車色分岔包住黑色風道。厚度跟著外緣收薄，接回側面的折角。
+      const fork=(t,v)=>{
+        const z=.435+.38*t+v*(.078-.033*t);
+        const y=.384-.192*t+v*(.054-.018*t);
+        return front(z,y,.035+.029*Math.sin(Math.PI*t)+.007*v);
+      };
+      strip(paint,fork,40,4);
+      strip(paint,(t,v)=>front(.647+.211*t,.309+.065*t+v*(.048-.026*t),.068-.023*t),32,3);
+      strip(black,(t,v)=>{
+        const p=fork(t,0);
+        p.x-=.06*v;
+        p.y-=.011*v;
+        return p;
+      },40);
+    }
+    const splitter={
+      // 半寬、下緣高度、保桿取樣高度、分流板內側曲線。
+      chiron:[.835,.112,.218,z=>2.22-.4*z*z-.57*z**6],
+      jesko:[.922,.087,.2,z=>2.286-.245*z*z-.24*z**6],
+      aventador:[.822,.107,.215,z=>2.273-.205*z*z-.72*z**6],
+      sp3:[.784,.13,.231,z=>2.243-.25*z*z-.49*z**6]
+    }[key];
+    if(splitter) {
+      // 分流板的兩端低於前保桿，用往內收的碳纖維曲面封住輪胎前面的空隙。
+      const [width,bottom,top,edgeX]=splitter;
+      const skirt=(t,v)=>{
+        const z=width*t;
+        const p=front(z,top,-.012);
+        const x=edgeX(z);
+        p.x=THREE.MathUtils.lerp(x,p.x,v)-.018*Math.sin(v*Math.PI);
+        p.y=THREE.MathUtils.lerp(bottom,top,v);
+        return p;
+      };
+      strip(black,skirt,64,5);
+      strip(black,(t,v)=>{
+        const p=skirt(1,t);
+        p.x-=.12*v;
+        return p;
+      },10,3);
     }
     // 各車進氣口的底邊和內壁。SUPRA 的兩種前保桿各自有不同的進氣口。
     if(key!=='supra') {
@@ -3178,7 +3252,7 @@ function bodyTrim(car,key,root,offset,shell) {
         aventador:[.471,.785,.227,.023],chiron:[.364,.817,.231,.013],
         jesko:[.022,.729,.194,.017],sp3:[.011,.606,.205,.039]
       }[key];
-      const chin=(t,v)=>front(a+(b-a)*t,y+rise*t*t-.028*v,.005+.036*v);
+      const chin=(t,v)=>front(a+(b-a)*t,y+rise*t*t-.021*v,.005+.021*v);
       strip(black,chin,48,4);
       bead(coupe?paint:steel,t=>chin(t,1),.004);
     }
@@ -37992,6 +38066,7 @@ function AVENTADOR_exhaust(mats) {
 // 車門後面大進氣口裡的兩片斜的導流片（跟進氣口前緣平行）
 function AVENTADOR_strakes(mats) {
   const g = new THREE.Group();
+  g.name = 'av12-strakes';
   for (const s of [-1, 1]) for (const [xb, xt, yt] of [[-0.55, -0.915, 0.82], [-0.70, -0.995, 0.705]]) {
     const pts = [[xb, 0.30, s * 0.85], [xt, yt, s * 0.85], [xt, yt, s * 0.965], [xb, 0.30, s * 0.965]];
     g.add(new THREE.Mesh(slab(s > 0 ? pts : pts.reverse(), 0.012), mats.carbon));
@@ -38125,6 +38200,9 @@ function detailAV12(car) {
   car.body.add(body);
   // 下緣低於排氣口，從車後看得到完整的六角尾管和內層三個管口。
   const floor=car.body.getObjectByName('av12-diffuser');
+  // 收進側風道深處，避免外側兩道亮面蓋過整個進氣口。
+  const vanes=car.body.getObjectByName('av12-strakes');
+  vanes.scale.z=.934;
   floor.scale.y=.48;
   floor.position.y=.073;
   const map = carPanorama();
@@ -38212,7 +38290,7 @@ function detailAV12(car) {
   // 前格柵沿車鼻向兩側後掠。
   for(let i=0;i<4;i++) {
     const y=.225+i*.053;
-    line(mesh,t=>{
+    line(dark,t=>{
       const z=(t-.5)*.84;
       return vec(2.37-.36*z*z,y,z);
     },.006,32);
@@ -38266,9 +38344,6 @@ function detailAV12(car) {
     // 前保桿兩側的斜刀和車尾散熱網。
     honeycomb(front,s,.485,.26,10,5);
     honeycomb(rear,s,.4,.496,9,7);
-    strip(dark,t=>front(s*(.45+.4*t),.393-.186*t,.041),t=>front(s*(.45+.4*t),.434-.188*t,.041));
-    line(alloy,t=>front(s*(.45+.4*t),.434-.188*t,.042),.003);
-    line(dark,t=>front(s*(.64+.21*t),.337+.06*t,.045),.015);
     for(let j=0;j<3;j++) {
       const y=.733+.016*j;
       strip(mesh,t=>rear(s*(.39+.32*t),y,.013),t=>rear(s*(.39+.32*t),y+.006,.029));
@@ -38276,7 +38351,7 @@ function detailAV12(car) {
     // 中央格柵直柵與前分流器下緣。
     for(let j=0;j<7;j++) {
       const z=.031+j*.058;
-      line(mesh,t=>vec(2.366-.36*z*z,.199+.18*t,s*z),.003,4);
+      line(dark,t=>vec(2.366-.36*z*z,.199+.18*t,s*z),.003,4);
     }
   }
   // 側面進氣口的後壁在 0.84 公尺，兩片導流板伸到 0.965 公尺。
@@ -38291,9 +38366,9 @@ function detailAV12(car) {
       }
     }
     for(const [xb,xt,yt] of [[-.55,-.915,.82],[-.70,-.995,.705]]) {
-      const edge=t=>vec(xb+(xt-xb)*t,.30+(yt-.30)*t,s*.967);
+      const edge=t=>vec(xb+(xt-xb)*t,.30+(yt-.30)*t,s*.903);
       line(dark,edge,.013);
-      line(mesh,t=>edge(t).add(vec(.007,0,s*.009)),.0035);
+      line(dark,t=>edge(t).add(vec(.007,0,s*.009)),.0035);
       for(const t of [.065,.94]) {
         const p=edge(t);
         alloy.push(rimCyl(.004,.004,.004,8,p.z+s*.012,p.x,p.y));
@@ -38362,6 +38437,7 @@ function detailAV12(car) {
   const undoBody=sculptBody(car,'aventador');
   return () => {
     undoBody();
+    vanes.scale.z=1;
     floor.scale.y=1;
     floor.position.y=0;
     for (const [m,env,intensity] of originals) {

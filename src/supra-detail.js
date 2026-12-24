@@ -36,9 +36,11 @@ export function detailSupra(car) {
   const kit = car.setKit, finish = car.setFinish, wing = car.setWing;
   wingBolts.visible = car.wings.gt.visible;
   car.setWing = k => { wing(k); wingBolts.visible = car.wings.gt.visible; };
+  const vents=car.tex.U.uSupraVents={value:0};
   function syncKit() {
     sport.visible = car.noses.bomex.visible;
     stock.visible = !sport.visible;
+    vents.value = sport.visible ? 1 : 0;
   }
   car.setKit = k => { kit(k); syncKit(); };
   syncKit();
@@ -195,12 +197,12 @@ export function detailSupra(car) {
       const y=.323+i*.036;
       surface(steel,(t,v)=>side(-.886+t*(i===3 ? .087 : .106),y+v*.006,.012+v*.003),5,1);
     }
-    // 引擎蓋排熱口，依開口的梯形做斜葉片。
+    // 只有改裝套件才有梯形排熱口和斜葉片，原廠前蓋連續光滑。
     const hood=(x,z,d)=>vec(x,.823-.231*(x-1.6)-.024*Math.min(1,z/.53)+d,s*z);
     for (const [x,z,w] of [[1.664,.082,.24],[1.638,.409,.165]]) {
       for(let j=0;j<4;j++) {
-        surface(black,(t,v)=>hood(x+.026*j+.017*v-.025*t,z+t*w,.005+.007*v),8,1);
-        surface(steel,(t,v)=>hood(x+.026*j+.017-.025*t+.003*v,z+t*w,.012-.005*v),8,1);
+        surface(black,(t,v)=>hood(x+.026*j+.017*v-.025*t,z+t*w,.005+.007*v),8,1,sport);
+        surface(steel,(t,v)=>hood(x+.026*j+.017-.025*t+.003*v,z+t*w,.012-.005*v),8,1,sport);
       }
     }
     // 方向燈沿著保桿轉角。兩個車頭下緣的曲率不同。
@@ -270,6 +272,7 @@ export function detailSupra(car) {
   return look=>{
     undoBody();
     look?.forgetCarPart(shadow);
+    delete car.tex.U.uSupraVents;
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {
       Object.assign(m,{envMap,envMapIntensity});
