@@ -1,5 +1,5 @@
 // 依實車模型取樣車頭與車尾的深度。只在開啟超高畫質時建立，曲面配件做好就放掉。
-import { sportDepth, sculptRear } from './rear-shape.js';
+import { sportDepth, sculptBody } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimMerge } from './parts.js';
 import { nightU } from './masks.js';
@@ -148,6 +148,8 @@ export function sportDetail(car,key) {
     label('BEAU 9',-2.255,.49,.344,.103);
   }
   if(key==='sp3') {
+    paint.defines.SP3_LOUVRES=mats.sp3Fin.defines.SP3_LOUVRES=1;
+    mats.sp3Fin.needsUpdate=true;
     // 藏在眼皮下的燈具、橫向導流葉片和中央網格。
     for(const s of [-1,1]) {
       const front=surface(s,1);
@@ -198,9 +200,7 @@ export function sportDetail(car,key) {
       const r=.047+j*.002;
       add(j===1?satin:chrome,new THREE.TorusGeometry(r,.003,8,48).rotateY(Math.PI/2).translate(-2.2-j*.008,.255,-.4));
     }
-    // 加長下巴，沿原保桿斜收。
-    panel(dark,(t,v)=>{const z=(t-.5)*1.4;return V(2.18-.3*z*z-.13*v,.201+.034*v,z);},48);
-    line(satin,t=>{const z=(t-.5)*1.4;return V(2.18-.3*z*z,.201,z);},.009,48);
+    // 原廠保桿留出圓弧底緣，向前伸出的下巴由賽道套件提供。
   }
   if(key==='gtr') {
     for(const s of [-1,1]) {
@@ -230,9 +230,14 @@ export function sportDetail(car,key) {
     }
   }
   for (const [m,g] of batches) group.add(new THREE.Mesh(rimMerge(g),m));
-  const undoRear=sculptRear(car,key);
+  const undoBody=sculptBody(car,key);
   return look=>{
-    undoRear();
+    undoBody();
+    if(key==='sp3') {
+      delete paint.defines.SP3_LOUVRES;
+      delete mats.sp3Fin.defines.SP3_LOUVRES;
+      mats.sp3Fin.needsUpdate=true;
+    }
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();

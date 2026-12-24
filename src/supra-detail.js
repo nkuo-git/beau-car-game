@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
-import { sportDepth, sculptRear } from './rear-shape.js';
+import { sportDepth, sculptBody } from './rear-shape.js';
 import { nightU } from './masks.js';
 
 // 由 body-q 的剖面量得。燈罩同時繞過葉子板、向上接引擎蓋，兩個方向都要連續。
@@ -36,9 +36,11 @@ export function detailSupra(car) {
   const kit = car.setKit, finish = car.setFinish, wing = car.setWing;
   wingBolts.visible = car.wings.gt.visible;
   car.setWing = k => { wing(k); wingBolts.visible = car.wings.gt.visible; };
+  const vents=car.tex.U.uSupraVents={value:0};
   function syncKit() {
     sport.visible = car.noses.bomex.visible;
     stock.visible = !sport.visible;
+    vents.value = sport.visible ? 1 : 0;
   }
   car.setKit = k => { kit(k); syncKit(); };
   syncKit();
@@ -118,6 +120,7 @@ export function detailSupra(car) {
   }
   const backX=sportDepth(body.getObjectByName('paint').geometry);
   const noseX=sportDepth(car.noses.bomex.geometry);
+  const stockX=sportDepth(car.noses.stock.geometry);
   const back=(z,y,d)=>vec(backX(-1,Math.max(.005,Math.abs(z)),y)-d,y,z);
   const nose=(z,y,d)=>vec(noseX(1,Math.max(.005,Math.abs(z)),y)+d,y,z);
   function bead(m,fn,r,parent=root,n=36) {
@@ -195,21 +198,21 @@ export function detailSupra(car) {
       const y=.323+i*.036;
       surface(steel,(t,v)=>side(-.886+t*(i===3 ? .087 : .106),y+v*.006,.012+v*.003),5,1);
     }
-    // 引擎蓋排熱口，依開口的梯形做斜葉片。
+    // 只有改裝套件才有梯形排熱口和斜葉片，原廠前蓋連續光滑。
     const hood=(x,z,d)=>vec(x,.823-.231*(x-1.6)-.024*Math.min(1,z/.53)+d,s*z);
     for (const [x,z,w] of [[1.664,.082,.24],[1.638,.409,.165]]) {
       for(let j=0;j<4;j++) {
-        surface(black,(t,v)=>hood(x+.026*j+.017*v-.025*t,z+t*w,.005+.007*v),8,1);
-        surface(steel,(t,v)=>hood(x+.026*j+.017-.025*t+.003*v,z+t*w,.012-.005*v),8,1);
+        surface(black,(t,v)=>hood(x+.026*j+.017*v-.025*t,z+t*w,.005+.007*v),8,1,sport);
+        surface(steel,(t,v)=>hood(x+.026*j+.017-.025*t+.003*v,z+t*w,.012-.005*v),8,1,sport);
       }
     }
     // 方向燈沿著保桿轉角。兩個車頭下緣的曲率不同。
     const corner=(z,y,d)=>vec(.001*supraSection([2204,2176,2140,2091,2019,1908],(z-.6)*20)+d,y,s*z);
     housing(corner,[[.687,.476],[.703,.508],[.755,.506],[.77,.477],[.759,.448],[.697,.447]],.728,.477,false,amber,sport);
     for (let i=0;i<9;i++) surface(white,(t,v)=>corner(.703+.006*i+.0016*v,.457+.04*t,.011),4,1,sport);
-    const bumper=(z,y,d)=>vec(.001*supraSection([2190,2164,2129,2081,2014,1910],(z-.6)*20)+d,y,s*z);
+    const bumper=(z,y,d)=>vec(stockX(1,z,y)+d+.002,y,s*z);
     housing(bumper,[[.587,.427],[.602,.468],[.723,.465],[.74,.43],[.731,.394],[.603,.39]],.664,.43,false,amber,stock);
-    housing(bumper,[[.59,.365],[.605,.38],[.737,.379],[.723,.325],[.623,.308]],.665,.35,false,black,stock);
+    housing(bumper,[[.59,.365],[.605,.38],[.737,.379],[.721,.304],[.702,.267],[.629,.249],[.609,.276]],.663,.322,false,black,stock);
     const fog=(z,y,d)=>vec(2.212-(z-.6)*.49-.063*(y-.345)+d,y,s*z);
     for (const [m,a,b,h] of [[black,.056,0,.012],[silver,.046,.04,.018],[reflector,.04,0,.019],[lens,.028,0,.022]]) {
       surface(m,(t,v)=>fog(.6+(a+(b-a)*v)*Math.cos(t*tau),.345+(a+(b-a)*v)*Math.sin(t*tau),h+.004*v),32,1,sport);
@@ -266,10 +269,11 @@ export function detailSupra(car) {
     if (m===clear) mesh.renderOrder=2;
     parent.add(mesh);
   }
-  const undoRear=sculptRear(car,'supra');
+  const undoBody=sculptBody(car,'supra');
   return look=>{
-    undoRear();
+    undoBody();
     look?.forgetCarPart(shadow);
+    delete car.tex.U.uSupraVents;
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {
       Object.assign(m,{envMap,envMapIntensity});

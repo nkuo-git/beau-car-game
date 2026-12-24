@@ -521,6 +521,9 @@ const MASK_FN = `
 uniform sampler2D tSide, tFront, tRear, tTop, tLivR, tLivL, tLivF;
 uniform float uXr, uXf, uLiv, uGlassY, uNight, uUnderY;
 uniform vec2 uFx, uRx; uniform vec3 uWell, uWellR;
+#ifdef SUPRA_OPTICS
+uniform float uSupraVents;
+#endif
 varying vec3 vP; varying vec3 vN;
 vec2 uvSide(vec3 p) { return vec2((p.x + 2.35) / 4.7, p.y / 1.4); }
 vec2 uvTop(vec3 p) { return vec2((p.x + 2.35) / 4.7, (p.z + 1.0) / 2.0); }
@@ -567,7 +570,7 @@ export function patchPaint(mat, tex) {
     diffuseColor.rgb = mix(diffuseColor.rgb, LF.rgb, LF.a * fW * uLiv);
     vec4 F = texture2D(tFront, uvF);
 #ifdef SUPRA_OPTICS
-    if (vP.y > 0.445) F = vec4(0.0); // 立體燈具取代平面大燈和方向燈
+    if (vP.y > 0.445 || (uSupraVents < 0.5 && abs(vP.z) > 0.55)) F = vec4(0.0); // 原廠方向燈下面是黑色風道
 #endif
     lamp = F.r * fW; lens = F.a * F.r * fW; wire = F.a * (1.0 - F.r) * fW * smoothstep(0.3, 0.7, vN.x); // 網子只在朝前的面（開口的內壁是黑的）
     amber = F.b * fW; blackG = max(blackG, F.g * fW * (1.0 - F.r));
@@ -580,7 +583,14 @@ export function patchPaint(mat, tex) {
 #endif
     red = Rr.r * rW * (1.0 - Rr.g); rev = Rr.b * rW; blackG = max(blackG, Rr.g * rW); gap = max(gap, Rr.a * rW);
   }
+#ifdef SP3_LOUVRES
+  // 橫鰭中間是暗色的散熱槽，不能反射整排攝影燈。
+  if (vP.x < -1.93 && vP.y > 0.58 && vP.y < 0.925 && abs(vP.z) < 0.875) matte = 1.0;
+#endif
   float tW = smoothstep(0.25, 0.5, vN.y);
+#ifdef SUPRA_OPTICS
+  Tp.r *= uSupraVents;
+#endif
   matte = max(matte, Tp.r * tW); blackG = max(blackG, Tp.g * tW * (1.0 - sf)); gap = max(gap, Tp.b * tW);
   // 輪拱內側、底盤：黑
   float well = max(step(length(vP.xy - vec2(uXr, uWellR.x)), uWellR.y) * step(abs(vP.z), uWellR.z), step(length(vP.xy - vec2(uXf, uWell.x)), uWell.y) * step(abs(vP.z), uWell.z));

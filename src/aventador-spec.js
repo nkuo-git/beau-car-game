@@ -146,6 +146,7 @@ function AVENTADOR_exhaust(mats) {
 // 車門後面大進氣口裡的兩片斜的導流片（跟進氣口前緣平行）
 function AVENTADOR_strakes(mats) {
   const g = new THREE.Group();
+  g.name = 'av12-strakes';
   for (const s of [-1, 1]) for (const [xb, xt, yt] of [[-0.55, -0.915, 0.82], [-0.70, -0.995, 0.705]]) {
     const pts = [[xb, 0.30, s * 0.85], [xt, yt, s * 0.85], [xt, yt, s * 0.965], [xb, 0.30, s * 0.965]];
     g.add(new THREE.Mesh(slab(s > 0 ? pts : pts.reverse(), 0.012), mats.carbon));

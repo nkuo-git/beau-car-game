@@ -95,15 +95,23 @@ export function doorCut(S, D) {
   D.cut = D.cut || new Map();
   const car = S.body; S.car.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), parts = [];
+  const cut=doorSection(S,D);
   const skip = (o) => !!o.userData.seated || o.name === 'mart-trunk' || o.name === 'door-rig' || /^z2-rider|^seat-me|^lid-|^door-/.test(o.name);
   for (const ob of drMeshes(S.body, skip)) {
     if (!ob.geometry.attributes.position) continue;
     const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry, key = g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
     let sp = D.cut.get(key);
-    if (sp === undefined) { sp = drSplit(g, rel, D); D.cut.set(key, sp); }
+    if (sp === undefined) { sp = drSplit(g, rel, cut); D.cut.set(key, sp); }
     if (sp) parts.push({ mesh: ob, g0: g, sp, rel });
   }
   return parts;
+}
+// 超高畫質的雙門車後緣依門把位置調整。只改切割面，鉸鏈、座位與上車距離不變。
+function doorSection(S,D) {
+  const edge=S.body.userData.doorEdge;
+  if(edge===undefined) return D;
+  const poly=D.poly.map(([x,y])=>[x===D.m.xr ? edge : x,y]);
+  return drMk(D.kind,D.side,D.row,poly,D.zIn,D.zOut,D.m);
 }
 function drSplit(g, rel, D) {
   const pos = g.attributes.position, n = pos.count, C = new Float32Array(n * 3), inside = new Uint8Array(n);
@@ -198,7 +206,7 @@ export function doorRig(S, key) {
       for (const p of doorCut(S, d.D)) {
         if (!seen.has(p.mesh)) { seen.set(p.mesh, p.g0); base.push({ mesh: p.mesh, g0: p.g0 }); }
         const cur = p.mesh.geometry === p.g0 ? p.sp : null; // 這個網格已經被前一個門切過了：再切剩下的那一份
-        const sp = cur || drSplit(p.mesh.geometry, p.rel, d.D); if (!sp) continue;
+        const sp = cur || drSplit(p.mesh.geometry, p.rel, doorSection(S,d.D)); if (!sp) continue;
         p.mesh.geometry = sp.rest;
         const m = new THREE.Mesh(sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'door-' + (p.mesh.name || 'part'); m.frustumCulled = false;
         if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];

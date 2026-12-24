@@ -1,5 +1,5 @@
 // AV12 超高畫質。以公尺為單位，沿著原車的折線配置燈座、網格和導流片。
-import { sculptRear } from './rear-shape.js';
+import { sculptBody } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
@@ -11,6 +11,14 @@ export function detailAV12(car) {
   car.body.add(body);
   // 下緣低於排氣口，從車後看得到完整的六角尾管和內層三個管口。
   const floor=car.body.getObjectByName('av12-diffuser');
+  // 收進側風道深處，避免外側兩道亮面蓋過整個進氣口。
+  const vanes=car.body.getObjectByName('av12-strakes');
+  vanes.scale.z=.934;
+  // 車身原本把整個多邊形輪孔塗黑。補上圓弧輪眉後只讓胎面內側維持消光。
+  const {uWell,uWellR}=car.tex.U;
+  const frontWell=uWell.value.clone(), rearWell=uWellR.value.clone();
+  uWell.value.set(.3305,.47,.897);
+  uWellR.value.set(.3555,.49,.927);
   floor.scale.y=.48;
   floor.position.y=.073;
   const map = carPanorama();
@@ -98,7 +106,7 @@ export function detailAV12(car) {
   // 前格柵沿車鼻向兩側後掠。
   for(let i=0;i<4;i++) {
     const y=.225+i*.053;
-    line(mesh,t=>{
+    line(dark,t=>{
       const z=(t-.5)*.84;
       return vec(2.37-.36*z*z,y,z);
     },.006,32);
@@ -152,9 +160,6 @@ export function detailAV12(car) {
     // 前保桿兩側的斜刀和車尾散熱網。
     honeycomb(front,s,.485,.26,10,5);
     honeycomb(rear,s,.4,.496,9,7);
-    strip(dark,t=>front(s*(.45+.4*t),.393-.186*t,.041),t=>front(s*(.45+.4*t),.434-.188*t,.041));
-    line(alloy,t=>front(s*(.45+.4*t),.434-.188*t,.042),.003);
-    line(dark,t=>front(s*(.64+.21*t),.337+.06*t,.045),.015);
     for(let j=0;j<3;j++) {
       const y=.733+.016*j;
       strip(mesh,t=>rear(s*(.39+.32*t),y,.013),t=>rear(s*(.39+.32*t),y+.006,.029));
@@ -162,7 +167,7 @@ export function detailAV12(car) {
     // 中央格柵直柵與前分流器下緣。
     for(let j=0;j<7;j++) {
       const z=.031+j*.058;
-      line(mesh,t=>vec(2.366-.36*z*z,.199+.18*t,s*z),.003,4);
+      line(dark,t=>vec(2.366-.36*z*z,.199+.18*t,s*z),.003,4);
     }
   }
   // 側面進氣口的後壁在 0.84 公尺，兩片導流板伸到 0.965 公尺。
@@ -177,9 +182,9 @@ export function detailAV12(car) {
       }
     }
     for(const [xb,xt,yt] of [[-.55,-.915,.82],[-.70,-.995,.705]]) {
-      const edge=t=>vec(xb+(xt-xb)*t,.30+(yt-.30)*t,s*.967);
+      const edge=t=>vec(xb+(xt-xb)*t,.30+(yt-.30)*t,s*.903);
       line(dark,edge,.013);
-      line(mesh,t=>edge(t).add(vec(.007,0,s*.009)),.0035);
+      line(dark,t=>edge(t).add(vec(.007,0,s*.009)),.0035);
       for(const t of [.065,.94]) {
         const p=edge(t);
         alloy.push(rimCyl(.004,.004,.004,8,p.z+s*.012,p.x,p.y));
@@ -245,9 +250,12 @@ export function detailAV12(car) {
 
   // 只釋放這次建立的材質和貼圖，保留玩家選的烤漆、輪框顏色及車況。
   for (const [m] of originals) m.needsUpdate = true;
-  const undoRear=sculptRear(car,'aventador');
+  const undoBody=sculptBody(car,'aventador');
   return () => {
-    undoRear();
+    undoBody();
+    uWell.value.copy(frontWell);
+    uWellR.value.copy(rearWell);
+    vanes.scale.z=1;
     floor.scale.y=1;
     floor.position.y=0;
     for (const [m,env,intensity] of originals) {

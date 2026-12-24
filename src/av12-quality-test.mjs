@@ -22,7 +22,7 @@ try {
       const anchor = 'const RACE = { on: false, frame: raceFrame };';
       // 只測載入與切換零件，避免每次切換同時重畫整間車庫。
       const body = (await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {').replace(anchor, anchor +
-        'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, car: CARS[cur], half: lookCaps(renderer).half});');
+        'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, sides: typeof bodyDepthBuffer==="undefined"?null:bodyDepthBuffer, car: CARS[cur], half: lookCaps(renderer).half});');
       await r.fulfill({ response, body });
     });
     await p.addInitScript(({key, trial}) => {
@@ -42,24 +42,105 @@ try {
       const shell = S.body.getObjectByName('paint');
       function measure() {
         const g=shell.geometry, d=g.morphAttributes.position?.[0];
-        if (!d) return 0;
+        const lining=S.cabin.getObjectByName('cabin-trim');
+        if (!d) {
+          if(lining.geometry.morphAttributes.position) throw Error('降畫質後內門板沒有還原');
+          return 0;
+        }
+        if(!lining.geometry.morphAttributes.position || lining.morphTargetInfluences[0]!==1)
+          throw Error('車身與內門板沒有一起收腰');
         if (!g.morphTargetsRelative || shell.morphTargetInfluences[0] !== 1 ||
             g.morphAttributes.normal[0].count !== d.count || g.attributes.position.count !== d.count) {
-          throw Error('車尾變形資料與車身不符');
+          throw Error('車身變形資料與頂點數不符');
         }
-        let min=0, max=0, shoulder=0;
+        let min=0, max=0, shoulder=0, front=0, arch=0, waist=0, hood=0, roof=0;
         for(let i=0;i<d.count;i++) {
-          const x=d.getX(i), z=d.getZ(i);
-          if (g.attributes.position.getX(i)>-.8 && (x || z)) throw Error('車尾修改影響了前半部');
-          min=Math.min(min,x); max=Math.max(max,x); shoulder=Math.max(shoulder,Math.abs(z));
+          const x=d.getX(i), y=Math.abs(d.getY(i)), z=Math.abs(d.getZ(i));
+          const px=g.attributes.position.getX(i), py=g.attributes.position.getY(i);
+          if(!(Math.abs(x)<.2 && y<.09 && z<.135)) throw Error('不正常的車身位移');
+          if(px<-.81) {
+            min=Math.min(min,x); max=Math.max(max,x); shoulder=Math.max(shoulder,z);
+          }
+          if(px>1.6) front=Math.max(front,Math.abs(x));
+          if(px>.9 && py>.48) arch=Math.max(arch,z);
+          if(px>.96 && px<1.51 && py>.56) hood=Math.max(hood,y);
+          if(Math.abs(px)<.55 && py>.29) waist=Math.max(waist,z);
+          if(Math.abs(px)<.55 && py>1) roof=Math.max(roof,y);
         }
+        // SUPRA 的車鼻是兩片獨立可換的網格，兩套都必須接上葉子板。
+        if(cur==='supra') {
+          front=Infinity;
+          for(const k of ['stock','bomex']) {
+            const f=S.noses[k].geometry.morphAttributes.position[0];
+            let peak=0;
+            for(let i=0;i<f.count;i++) peak=Math.max(peak,Math.abs(f.getX(i)));
+            front=Math.min(front,peak);
+            if(k==='stock') {
+              let rise=0;
+              for(let i=0;i<f.count;i++) rise=Math.max(rise,f.getY(i));
+              if(rise<.07) throw Error('原廠進氣口沒有向上延伸');
+              // 方向燈下方的風道和外框必須貼住同一個保桿，不能穿入漆面。
+              const original=S.noses.stock.geometry.attributes.position.clone();
+              for(let j=0;j<original.array.length;j++) original.array[j]+=f.array[j];
+              const nose=window.testCar().sides([{attributes:{position:original},index:S.noses.stock.geometry.index}],228,214,'end');
+              let slots=0;
+              for(const m of S.body.getObjectByName('supra-stock').children) {
+                const g=m.geometry, p=g.attributes.position, d=g.morphAttributes.position[0];
+                for(let j=0;j<p.count;j++) {
+                  const y=p.getY(j)+d.getY(j),z=Math.abs(p.getZ(j)+d.getZ(j));
+                  if(y>.37 || z<.635 || z>.712) continue;
+                  const gap=p.getX(j)+d.getX(j)-nose(z*200,y*200);
+                  if(!(gap>-.004 && gap<.024)) throw Error('前保桿風道沒有貼合 '+gap);
+                  slots++;
+                }
+              }
+              if(!slots) throw Error('沒有量到前保桿風道');
+            }
+          }
+        }
+        if(!(front>.035 && arch>.025 && hood>.018 && waist>.016 && roof>.007))
+          throw Error('車頭、輪拱、引擎蓋、車側或車頂沒有成形 '+[front,arch,hood,waist,roof]);
         if (!(shoulder>.015 && max-min>.05 && min>-.16 && max<.2)) throw Error('車身深度異常 '+[min,max,shoulder]);
         return Math.round((max-min)*1000);
       }
       // 曲面深度若取到車身外，零件頂點會被拉回車身中央。
+      if (trial) {
+        // 在實際的車庫模型上比較內外兩層，包含面積很大的內飾三角形中間。
+        const sides=window.testCar().sides;
+        const project=meshes=>sides(meshes.map(mesh=>{
+          const g=mesh.geometry, p=g.attributes.position.clone(), delta=g.morphAttributes.position?.[0];
+          if(delta) for(let i=0;i<p.array.length;i++) p.array[i]+=delta.array[i];
+          return {attributes:{position:p},index:g.index};
+        }),426,220,'side');
+        // 連同印在儀表材質上的喇叭網、金屬門把和開關一起檢查。
+        const skin=project([shell]), lining=project(S.cabin.children.filter(o=>o.isMesh));
+        let samples=0;
+        for(let i=160;i<=300;i+=4) for(let j=60;j<=122;j+=4) {
+          const outside=skin(i,j), inside=lining(i,j);
+          if(outside>.68 && inside>.55) {
+            if(inside>=outside) throw Error(cur+' 內門板穿出車殼 '+[i,j,inside,outside]);
+            samples++;
+          }
+        }
+        if(samples<10) throw Error(cur+' 沒有量到門板');
+        let panels=0;
+        S.body.traverse(o=>{
+          if (o.name!=='body-panels') return;
+          const p=o.geometry.attributes.position;
+          panels++;
+          for(let i=0;i<p.count;i+=3) {
+            for(let j=i;j<i+3;j++) {
+              const k=i+(j-i+1)%3;
+              const edge=Math.hypot(p.getX(j)-p.getX(k),p.getY(j)-p.getY(k),p.getZ(j)-p.getZ(k));
+              if(!(edge<.17 && Math.abs(p.getZ(j))<1.18)) throw Error(cur+' 的鈑件拉伸異常 '+edge);
+            }
+          }
+        });
+        if(!panels) throw Error('找不到側裙和引擎蓋收邊');
+      }
       if (['chiron','jesko','sp3','gc8','gtr'].includes(cur)) {
         S.body.getObjectByName(cur+'-ultra').traverse(o=>{
-          if (!o.isMesh || o.material.map) return;
+          if (!o.isMesh || o.material.map || o.name==='body-panels') return;
           const pos=o.geometry.attributes.position;
           for(let i=0;i<pos.count;i++) {
             if(!(Math.abs(pos.getX(i))>1.4)) throw Error(cur+' 的車頭或車尾零件超出取樣範圍');
@@ -69,12 +150,26 @@ try {
       if (cur === 'supra') {
         for (const k of ['stock','track','bomex']) {
           S.setKit(k);
+          if(trial && S.tex.U.uSupraVents.value!==(k==='stock'?0:1))
+            throw Error('原廠引擎蓋和改裝排熱口沒有跟著套件切換');
           kits.push([S.body.getObjectByName('supra-stock').visible, S.body.getObjectByName('supra-bomex').visible]);
         }
       }
       let disposed = 0;
       function record() {
-        if (trial) shape.push(measure());
+        if (trial) {
+          shape.push(measure());
+          const detailed=!!shape.at(-1);
+          if(cur==='supra' && !!S.tex.U.uSupraVents!==detailed)
+            throw Error('排熱口的遮罩沒有隨畫質切換');
+          if(cur==='sp3' && (!!S.paint.defines.SP3_LOUVRES!==detailed ||
+            !!S.mats.sp3Fin.defines.SP3_LOUVRES!==detailed))
+            throw Error('車尾散熱槽的消光沒有隨畫質切換');
+          if(cur==='aventador' && (S.tex.U.uWell.value.z!==(detailed ? .897 : 1) ||
+            S.tex.U.uWellR.value.z!==(detailed ? .927 : 1))) throw Error('輪拱內側遮罩沒有還原');
+          if(cur==='aventador' && S.body.getObjectByName('av12-strakes').scale.z!==(detailed ? .934 : 1))
+            throw Error('側風道葉片沒有隨畫質切換');
+        }
         const group = S.body.getObjectByName(cur === 'aventador' ? 'av12-ultra' : cur + '-ultra');
         const map = S.paint.envMap;
         if (group) map.addEventListener('dispose', () => disposed++);
@@ -90,12 +185,20 @@ try {
         record();
       }
       // 已經切開車體時切換畫質，測量的是實際掛在車上的那片網格。
-      if (trial && (cur==='gtr' || cur==='supra')) {
+      if (trial && ['gtr','gc8','supra'].includes(cur)) {
         const {doorRig,trunkVis,trunkSplit,trunkDrop}=window.testCar();
         const doors=doorRig(S,cur);
         doors.snap(0,1);
         for(const lv of [2,0]) {
           S.setDetailQuality(lv);
+          // 把手要掛在正在轉動的門板上，不能留在後葉子板。
+          let handle=false;
+          S.body.traverse(o=>{
+            if(o.name!=='door-body-panels') return;
+            const g=o.geometry, p=g.attributes.position;
+            for(const i of g.index.array) if(p.getX(i)<-.27 && p.getY(i)>.746) handle=true;
+          });
+          if(handle!==(lv===2)) throw Error('門把沒有跟著車門和畫質切換');
           if(!doors.open(0) || measure()!== (lv?shape[0]:0)) throw Error('車門開啟時車身變形錯誤');
         }
         doors.snap(0,0);
@@ -116,6 +219,8 @@ try {
       assert.deepEqual(results.shape,[results.shape[0],0,results.shape[0],0]);
       assert.ok(results.shape[0]>50);
       console.log('ok',key,'只有超高畫質重塑車尾和後葉子板');
+      console.log('ok',key,'車頭、輪拱、引擎蓋、腰線、車頂和側裙成形');
+      console.log('ok',key,'車門中段的內飾收在外殼內');
     }
     if (key === 'supra') {
       assert.deepEqual(results.kits,[[true,false],[false,true],[false,true]]);
