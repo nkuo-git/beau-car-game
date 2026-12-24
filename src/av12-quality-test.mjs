@@ -86,14 +86,15 @@ try {
       if (trial) {
         // 在實際的車庫模型上比較內外兩層，包含面積很大的內飾三角形中間。
         const sides=window.testCar().sides;
-        const project=mesh=>{
-          const g=mesh.geometry, p=g.attributes.position.clone(), delta=g.morphAttributes.position[0];
-          for(let i=0;i<p.array.length;i++) p.array[i]+=delta.array[i];
-          return sides([{attributes:{position:p},index:g.index}],426,220,'side');
-        };
-        const skin=project(shell), lining=project(S.cabin.getObjectByName('cabin-trim'));
+        const project=meshes=>sides(meshes.map(mesh=>{
+          const g=mesh.geometry, p=g.attributes.position.clone(), delta=g.morphAttributes.position?.[0];
+          if(delta) for(let i=0;i<p.array.length;i++) p.array[i]+=delta.array[i];
+          return {attributes:{position:p},index:g.index};
+        }),426,220,'side');
+        // 連同印在儀表材質上的喇叭網、金屬門把和開關一起檢查。
+        const skin=project([shell]), lining=project(S.cabin.children.filter(o=>o.isMesh));
         let samples=0;
-        for(let i=180;i<=260;i+=4) for(let j=68;j<=112;j+=4) {
+        for(let i=160;i<=300;i+=4) for(let j=60;j<=122;j+=4) {
           const outside=skin(i,j), inside=lining(i,j);
           if(outside>.68 && inside>.55) {
             if(inside>=outside) throw Error(cur+' 內門板穿出車殼 '+[i,j,inside,outside]);

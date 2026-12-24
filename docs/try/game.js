@@ -2705,7 +2705,7 @@ function sculptBody(car,key) {
   if(car.cabin) {
     const inset=cabinProfile(offset,key);
     for(const part of car.cabin.children) {
-      if(part.isMesh && part.name!=='cabin-face') visit(part,inset);
+      if(part.isMesh) visit(part,inset);
     }
   }
   rearTrim(car,key,root,offset,shell);
