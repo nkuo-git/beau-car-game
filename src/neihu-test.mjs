@@ -463,6 +463,24 @@ const I1 = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I =
 console.log('1', el(), JSON.stringify(I1));
 check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.colliders > 5000, `neihu built: ${I1.info?.buildings} buildings, ${I1.info?.meshes} meshes, ${I1.info?.tris} tris, ${I1.info?.colliders} colliders, ${I1.info?.ms} ms`);
 const area = I1.info.district;
+const avenues=await p.evaluate(()=>{
+  const buildings=window.__D().VIL.neihu.data.bld.filter(b=>b.fronts);
+  const spans=[[],[],[],[]], signs=[];
+  for(const b of buildings) b.fronts.forEach((face,i)=>{
+    if (!face) return;
+    const [x,z]=b.P[i];
+    spans[face.street].push(face.street===1?z:x);
+    signs.push(...face.slots.filter(Boolean));
+  });
+  return {buildings:buildings.length, levels:buildings.filter(b=>b.levels).length,
+    signs:signs.length, distinct:new Set(signs).size, spans:spans.map(s=>[Math.min(...s),Math.max(...s)])};
+});
+check(avenues.buildings>=230 && avenues.levels>=120 && area.routes.every(r=>r.bays>=65 && r.levels>=15),
+  '江南街、港墘路、內湖路一二段的臨街建築和樓層 '+JSON.stringify(avenues));
+check(avenues.spans.every(([a,b],i)=>a<[700,660,30,880][i] && b>[785,1610,850,1600][i]),
+  '街屋延伸至江南街北段、港墘路南北兩端及內湖路東西兩端');
+check(avenues.distinct>=65 && avenues.signs===area.routes.reduce((sum,r)=>sum+r.stores,0),
+  '三條街的固定店家與招牌一致，每個路段都有店 '+area.routes.map(r=>r.name+r.stores).join('、'));
 check(area.corners===5 && area.pines===4, '港墘路口有雙塔、公寓、派出所與四座綠島');
 check(area.street>=20 && area.nhps>=5 && area.lishan>=3 && area.passage===1, '港墘到教會、兩校教室與穿堂 '+JSON.stringify(area));
 check(area.jiangnan>=60, '江南街沿街門面 '+area.jiangnan);
@@ -716,6 +734,10 @@ const head = (from, to) => Math.atan2(-(to[1] - from[1]), to[0] - from[0]);
 perf.street = await shotAt('7a-street-gangqian', S7.sp);
 perf.eye = await shotAt('7b-eye-gangqian', S7.sp, 'eye');
 perf.rev = await shotAt('7c-street-west', { ...S7.sp, heading: S7.sp.heading + Math.PI });
+for (const [id,x,z,tx,tz] of [['jiangnan',712,1305,718,1288],['gangqian',534,1245,556,1243],
+    ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166]]) {
+  await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,2.25,z],look:[tx,5,tz]});
+}
 perf.drone = await shotAt('7d-drone-gangqian', S7.sp, 'air', { at: [S7.sp.x - 160, 130, S7.sp.z + 160], look: [S7.sp.x + 80, 0, S7.sp.z - 80] });
 perf.high = await shotAt('7e-drone-high', S7.sp, 'air', { at: [S7.box[0] - 250, 650, S7.box[3] + 350], look: [(S7.box[0] + S7.box[2]) / 2, 0, (S7.box[1] + S7.box[3]) / 2] });
 const snap = (x, z) => p.evaluate(([x, z]) => { const r = window.__D().VIL.neihu.routeTo(x, z, x, z); return r ? r.pts[1] : [x, z]; }, [x, z]); // 最近的路上那一點
