@@ -638,7 +638,6 @@ async function loadCar(key, look = CARS[key].state) {
         car.setRim('stock', true);
       }
     };
-    car.setDetailQuality(LOOK ? LOOK.level : lookPref());
   }
   car.body.position.y = +look.height;
   const cab = buildCabin(key, C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
@@ -647,6 +646,8 @@ async function loadCar(key, look = CARS[key].state) {
     if (old) { car.body.remove(old); old.traverse((o) => o.geometry && o.geometry.dispose()); }
     car.body.add(cab); car.cabin = cab; cab.userData.setGauges(0.13, 0);
   }
+  // 先裝內門板，超高畫質才能將它收進新的車側曲面。
+  car.setDetailQuality?.(LOOK ? LOOK.level : lookPref());
   return car;
 }
 // 撞爛（damage.js）：只有你的車有（對手的車沒有）。第一次用到才接上（分類網格＋暖身，一台約 0.1–0.4 秒）：

@@ -2,7 +2,7 @@
 // 用相對變形保留原始座標，讓漆面投影、車損、開門、一般畫質仍然用同一份車身。
 import * as THREE from 'three';
 import { rimMerge } from './parts.js';
-import { bodyProfile, bodyTrim, bodyDepthBuffer } from './body-panels.js';
+import { bodyProfile, bodyTrim, bodyDepthBuffer, cabinProfile } from './body-panels.js';
 export function sportDepth(geometry) {
   // 5 mm 網格，只取右半部（車身對稱）。用三角形內插，避免大燈轉角浮空。
   const W=228, H=214;
@@ -123,7 +123,7 @@ export function sculptBody(car,key) {
   const root=body.getObjectByName((key==='aventador'?'av12':key)+'-ultra');
   const targets=new Map(), changed=[];
   const skip=new Set([...Object.values(car.wings),car.cabin]);
-  function visit(o) {
+  function visit(o,profile=offset) {
     if(skip.has(o) || o.name==='interior' || o.name==='door-rig' || o.userData.seated) return;
     if(o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) {
       const g=o.geometry;
@@ -132,7 +132,7 @@ export function sculptBody(car,key) {
       if(local) {
         if(!targets.has(g)) {
           if(!g.boundingBox) g.computeBoundingBox();
-          targets.set(g,g.boundingBox.max.y>.09 && !g.morphAttributes.position && bodyTarget(g,offset,g===shell));
+          targets.set(g,g.boundingBox.max.y>.09 && !g.morphAttributes.position && bodyTarget(g,profile,g===shell));
         }
         if(targets.get(g)) {
           o.updateMorphTargets();
@@ -144,6 +144,12 @@ export function sculptBody(car,key) {
     for(const child of o.children) visit(child);
   }
   visit(body);
+  if(car.cabin) {
+    const inset=cabinProfile(offset,key);
+    for(const part of car.cabin.children) {
+      if(part.isMesh && part.name!=='cabin-face') visit(part,inset);
+    }
+  }
   rearTrim(car,key,root,offset,shell);
   bodyTrim(car,key,root,offset,shell);
   return ()=>{

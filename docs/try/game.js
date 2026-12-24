@@ -2681,7 +2681,7 @@ function sculptBody(car,key) {
   const root=body.getObjectByName((key==='aventador'?'av12':key)+'-ultra');
   const targets=new Map(), changed=[];
   const skip=new Set([...Object.values(car.wings),car.cabin]);
-  function visit(o) {
+  function visit(o,profile=offset) {
     if(skip.has(o) || o.name==='interior' || o.name==='door-rig' || o.userData.seated) return;
     if(o.isMesh && !o.isInstancedMesh && o.geometry.attributes.normal) {
       const g=o.geometry;
@@ -2690,7 +2690,7 @@ function sculptBody(car,key) {
       if(local) {
         if(!targets.has(g)) {
           if(!g.boundingBox) g.computeBoundingBox();
-          targets.set(g,g.boundingBox.max.y>.09 && !g.morphAttributes.position && bodyTarget(g,offset,g===shell));
+          targets.set(g,g.boundingBox.max.y>.09 && !g.morphAttributes.position && bodyTarget(g,profile,g===shell));
         }
         if(targets.get(g)) {
           o.updateMorphTargets();
@@ -2702,6 +2702,12 @@ function sculptBody(car,key) {
     for(const child of o.children) visit(child);
   }
   visit(body);
+  if(car.cabin) {
+    const inset=cabinProfile(offset,key);
+    for(const part of car.cabin.children) {
+      if(part.isMesh && part.name!=='cabin-face') visit(part,inset);
+    }
+  }
   rearTrim(car,key,root,offset,shell);
   bodyTrim(car,key,root,offset,shell);
   return ()=>{
@@ -3006,6 +3012,31 @@ function bodyProfile(key,rear) {
     const crown=key==='aventador'?band(y,.678,.819,.876,.994):band(y,.452,.73,.876,.994);
     out.y+=bonnet*dy+.034*shoulder*crown;
     out.z+=side*(flank*rocker*dz+flare*shoulder*band(y,.166,.477,.748,.974));
+    return out;
+  };
+}
+
+// 內門板的三角形比車殼大，不能只照各頂點的高度內縮。沿車長每 5 公分
+// 找出整片門板需要的最大退讓量，讓扶手、喇叭和門板一起退到外殼內側。
+function cabinProfile(offset,key) {
+  const belt=BODY_SECTIONS[key][3];
+  const inset=new Float32Array(49), tmp=new THREE.Vector3();
+  for(let i=0;i<inset.length;i++) {
+    const x=i*.05-1.35;
+    for(let j=0;j<=24;j++) {
+      offset(x,.18+j*.022,.865,true,tmp);
+      inset[i]=Math.max(inset[i],-tmp.z);
+    }
+  }
+  const smooth=THREE.MathUtils.smoothstep;
+  return (x,y,z,shell,out)=>{
+    out.set(0,0,0);
+    const w=Math.abs(z);
+    if(w<=.55 || x<=-1.35 || x>=1.05 || y>=belt+.098 || y<=.12) return out;
+    const u=(x+1.35)*20, i=Math.min(inset.length-2,Math.floor(u));
+    const amount=THREE.MathUtils.lerp(inset[i],inset[i+1],u-i);
+    const depth=(amount*1.08+.008*smooth(amount,0,.019))*smooth(w,.55,.79);
+    out.z=-Math.sign(z)*depth*smooth(y,.12,.238)*(1-smooth(y,belt-.057,belt+.098));
     return out;
   };
 }
@@ -53587,7 +53618,6 @@ async function loadCar(key, look = CARS[key].state) {
         car.setRim('stock', true);
       }
     };
-    car.setDetailQuality(LOOK ? LOOK.level : lookPref());
   }
   car.body.position.y = +look.height;
   const cab = buildCabin(key, C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
@@ -53596,6 +53626,8 @@ async function loadCar(key, look = CARS[key].state) {
     if (old) { car.body.remove(old); old.traverse((o) => o.geometry && o.geometry.dispose()); }
     car.body.add(cab); car.cabin = cab; cab.userData.setGauges(0.13, 0);
   }
+  // 先裝內門板，超高畫質才能將它收進新的車側曲面。
+  car.setDetailQuality?.(LOOK ? LOOK.level : lookPref());
   return car;
 }
 // 撞爛（damage.js）：只有你的車有（對手的車沒有）。第一次用到才接上（分類網格＋暖身，一台約 0.1–0.4 秒）：

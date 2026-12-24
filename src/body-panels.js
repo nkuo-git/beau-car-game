@@ -121,6 +121,31 @@ export function bodyProfile(key,rear) {
   };
 }
 
+// 內門板的三角形比車殼大，不能只照各頂點的高度內縮。沿車長每 5 公分
+// 找出整片門板需要的最大退讓量，讓扶手、喇叭和門板一起退到外殼內側。
+export function cabinProfile(offset,key) {
+  const belt=BODY_SECTIONS[key][3];
+  const inset=new Float32Array(49), tmp=new THREE.Vector3();
+  for(let i=0;i<inset.length;i++) {
+    const x=i*.05-1.35;
+    for(let j=0;j<=24;j++) {
+      offset(x,.18+j*.022,.865,true,tmp);
+      inset[i]=Math.max(inset[i],-tmp.z);
+    }
+  }
+  const smooth=THREE.MathUtils.smoothstep;
+  return (x,y,z,shell,out)=>{
+    out.set(0,0,0);
+    const w=Math.abs(z);
+    if(w<=.55 || x<=-1.35 || x>=1.05 || y>=belt+.098 || y<=.12) return out;
+    const u=(x+1.35)*20, i=Math.min(inset.length-2,Math.floor(u));
+    const amount=THREE.MathUtils.lerp(inset[i],inset[i+1],u-i);
+    const depth=(amount*1.08+.008*smooth(amount,0,.019))*smooth(w,.55,.79);
+    out.z=-Math.sign(z)*depth*smooth(y,.12,.238)*(1-smooth(y,belt-.057,belt+.098));
+    return out;
+  };
+}
+
 // 朝車頭、車側及引擎蓋投影，逐三角形取最外層。車身左右對稱，側面與上方只存半邊。
 export function bodyDepthBuffer(geometries,W,H,view) {
   const end=view==='end', top=view==='top';

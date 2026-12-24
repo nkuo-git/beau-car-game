@@ -29,6 +29,8 @@ if (avDetail) spec = avDetail.av12DetailSpec(spec);
 const a80 = key === 'supra' && Q.has('detail') ? await import('./supra-detail.js') : null;
 if (a80) spec = { ...spec, wheels: { ...spec.wheels, style: a80.supraRim } };
 const S = buildCar(spec, carGeos(gltf.scene), { paint: Q.get('paint') || spec.paint, tint: Q.get('tint') === 'dark' ? 0.75 : undefined, wide: Q.has('wide') ? (await import('./wide.js')).WIDE[key] : undefined });
+const v = Q.get('v') || 'front34', CB = Q.has('cab') || v === 'eye' ? await import('./cabin.js') : null;
+if (CB) { const cb = CB.buildCabin(key, spec, S.mats); if (cb.children.length) { const old = S.body.getObjectByName('interior'); if (old) S.body.remove(old); S.body.add(cb); S.cabin=cb; cb.userData.setGauges(0.13, 0); } }
 if (detail) detail.detailR34(S);
 if (a80) a80.detailSupra(S);
 if (Q.has('detail') && ['chiron','jesko','sp3','gtr','gc8'].includes(key)) {
@@ -51,8 +53,6 @@ if (Q.has('camber') || Q.has('poke') || Q.has('stretch')) { // 海拉風的樣�
     const t = wh.getObjectByName('tire'); if (t && st !== 1) { t.geometry.computeBoundingBox(); const bx = t.geometry.boundingBox, d = [bx.max.x - bx.min.x, bx.max.y - bx.min.y, bx.max.z - bx.min.z], ax = d.indexOf(Math.min(...d)); t.scale.setComponent(ax, st); }
   }
 }
-const v = Q.get('v') || 'front34', CB = Q.has('cab') || v === 'eye' ? await import('./cabin.js') : null;
-if (CB) { const cb = CB.buildCabin(key, spec, S.mats); if (cb.children.length) { const old = S.body.getObjectByName('interior'); if (old) S.body.remove(old); S.body.add(cb); cb.userData.setGauges(0.13, 0); } }
 // 第 98 批：door=0～1（全部的門開多少）、doors=0,2（只開那幾個）：doors.js
 if (Q.has('door')) { const { doorRig } = await import('./doors.js'); const DM = await import('./doors.js'); if (Q.has('fit')) { window.doorFit = DM.doorMeasure(S, key); DM.DOOR_FIT[key] = window.doorFit; } const t0 = performance.now(), PR = DM.doorProbe(S, key), t1 = performance.now(), R = doorRig(S, key), t = +Q.get('door'), only = Q.has('doors') ? Q.get('doors').split(',').map(Number) : null; R.doors.forEach((d, i) => { if (!only || only.includes(i)) R.snap(i, 1); }); const t2 = performance.now(); for (const d of R.doors) if (d.on) { d.t = t; d.D.at(t, d.g); } window.doorMs = [Math.round(t1 - t0), Math.round(t2 - t1)]; window.doorInfo = R.doors.map((d) => ({ kind: d.D.kind, side: d.D.side, row: d.D.row, poly: d.D.poly.map((p) => p.map((v) => +v.toFixed(3))), zIn: +d.D.zIn.toFixed(3), zOut: +d.D.zOut.toFixed(3), lids: d.lids.length })); }
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });

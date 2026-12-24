@@ -22,7 +22,7 @@ try {
       const anchor = 'const RACE = { on: false, frame: raceFrame };';
       // 只測載入與切換零件，避免每次切換同時重畫整間車庫。
       const body = (await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {').replace(anchor, anchor +
-        'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, car: CARS[cur], half: lookCaps(renderer).half});');
+        'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, sides: typeof bodyDepthBuffer==="undefined"?null:bodyDepthBuffer, car: CARS[cur], half: lookCaps(renderer).half});');
       await r.fulfill({ response, body });
     });
     await p.addInitScript(({key, trial}) => {
@@ -42,7 +42,13 @@ try {
       const shell = S.body.getObjectByName('paint');
       function measure() {
         const g=shell.geometry, d=g.morphAttributes.position?.[0];
-        if (!d) return 0;
+        const lining=S.cabin.getObjectByName('cabin-trim');
+        if (!d) {
+          if(lining.geometry.morphAttributes.position) throw Error('降畫質後內門板沒有還原');
+          return 0;
+        }
+        if(!lining.geometry.morphAttributes.position || lining.morphTargetInfluences[0]!==1)
+          throw Error('車身與內門板沒有一起收腰');
         if (!g.morphTargetsRelative || shell.morphTargetInfluences[0] !== 1 ||
             g.morphAttributes.normal[0].count !== d.count || g.attributes.position.count !== d.count) {
           throw Error('車身變形資料與頂點數不符');
@@ -78,6 +84,23 @@ try {
       }
       // 曲面深度若取到車身外，零件頂點會被拉回車身中央。
       if (trial) {
+        // 在實際的車庫模型上比較內外兩層，包含面積很大的內飾三角形中間。
+        const sides=window.testCar().sides;
+        const project=mesh=>{
+          const g=mesh.geometry, p=g.attributes.position.clone(), delta=g.morphAttributes.position[0];
+          for(let i=0;i<p.array.length;i++) p.array[i]+=delta.array[i];
+          return sides([{attributes:{position:p},index:g.index}],426,220,'side');
+        };
+        const skin=project(shell), lining=project(S.cabin.getObjectByName('cabin-trim'));
+        let samples=0;
+        for(let i=180;i<=260;i+=4) for(let j=68;j<=112;j+=4) {
+          const outside=skin(i,j), inside=lining(i,j);
+          if(outside>.68 && inside>.55) {
+            if(inside>=outside) throw Error(cur+' 內門板穿出車殼 '+[i,j,inside,outside]);
+            samples++;
+          }
+        }
+        if(samples<10) throw Error(cur+' 沒有量到門板');
         let panels=0;
         S.body.traverse(o=>{
           if (o.name!=='body-panels') return;
@@ -161,6 +184,7 @@ try {
       assert.ok(results.shape[0]>50);
       console.log('ok',key,'只有超高畫質重塑車尾和後葉子板');
       console.log('ok',key,'車頭、輪拱、引擎蓋、腰線、車頂和側裙成形');
+      console.log('ok',key,'車門中段的內飾收在外殼內');
     }
     if (key === 'supra') {
       assert.deepEqual(results.kits,[[true,false],[false,true],[false,true]]);
