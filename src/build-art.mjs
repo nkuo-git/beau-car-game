@@ -6,7 +6,7 @@ const dir = import.meta.dirname;
 // 車：[key, 車身 glb, 車庫頁要的檔名, 內嵌的 js]
 const CARS = [
   ['supra', 'body-q.glb', 'car-glb.txt', []],
-  ['gtr', 'body-gtr-q.glb', 'car-gtr.txt', []],
+  ['gtr', 'body-gtr-q.glb', 'car-gtr.txt', ['r34-detail.js']],
   ['sp3', 'body-sp3-q.glb', 'car-sp3.txt', ['sp3-look.js', 'sp3-spec.js']],
   ['jesko', 'body-jesko-q.glb', 'car-jesko.txt', ['jesko-look.js', 'jesko-spec.js']],
   ['gc8', 'body-gc8-q.glb', 'car-gc8.txt', ['gc8-look.js', 'gc8-spec.js']],

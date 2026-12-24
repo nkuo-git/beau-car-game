@@ -2,6 +2,7 @@
 import { sportDepth, sculptBody } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimMerge } from './parts.js';
+import { detailR34 } from './r34-detail.js';
 import { nightU } from './masks.js';
 import { carPanorama, carContact } from './car-detail.js';
 
@@ -22,10 +23,11 @@ export function sportDetail(car,key) {
     }
     car.setFinish=(kind='stock')=>{
       finish(kind);
-      if(kind==='stock') Object.assign(paint,{roughness:.215,clearcoatRoughness:.055,metalness:.38});
+      if(kind==='stock') Object.assign(paint,{roughness:.215,clearcoatRoughness:.055,metalness:key==='gtr'?.58:.38});
     };
     car.setFinish(paint.userData.finish);
   }
+  const undoR34=key==='gtr'?detailR34(car,map):null;
   const batches=new Map();
   function mat(color,metalness,roughness,glow) {
     const m=new THREE.MeshStandardMaterial({color,metalness,roughness,side:THREE.DoubleSide,envMap:map});
@@ -233,6 +235,7 @@ export function sportDetail(car,key) {
   const undoBody=sculptBody(car,key);
   return look=>{
     undoBody();
+    undoR34?.(look);
     if(key==='sp3') {
       delete paint.defines.SP3_LOUVRES;
       delete mats.sp3Fin.defines.SP3_LOUVRES;

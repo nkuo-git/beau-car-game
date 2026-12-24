@@ -777,6 +777,15 @@ check(scooters.count>100 && scooters.clear && scooters.crossings===4 && scooters
 const S7s = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I = V.info.neihu, st = I.street, ND = N.data.nodes, nx = (i) => ND[i * 2], nz = (i) => ND[i * 2 + 1];
   const segs = []; N.data.roads.forEach((r) => { if (r.cls > 4) return; for (let i = 1; i < r.n.length; i++) segs.push([nx(r.n[i - 1]), nz(r.n[i - 1]), nx(r.n[i]), nz(r.n[i]), r.w, r.ow]); });
   const segD = (px, pz, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9; let t = ((px - s[0]) * dx + (pz - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(s[0] + dx * t - px, s[1] + dz * t - pz); };
+  const palms = V.colliders.filter(c => c.im?.name.startsWith('nh-palm-'));
+  const palmClear = palms.every(({x,z},i) =>
+    Math.hypot(x-613,z-1110) >= 51 &&
+    !segs.some(s => segD(x,z,s) < s[4]/2+.3) &&
+    !N.data.cross.some(({p,ang,w}) => {
+      const dx=x-p[0], dz=z-p[1], cs=Math.cos(ang), sn=Math.sin(ang);
+      return Math.abs(dx*cs+dz*sn) < 2.46 && Math.abs(dz*cs-dx*sn) < w/2+1;
+    }) &&
+    !palms.some((p,j) => j<i && Math.hypot(x-p.x,z-p.z)<5));
   // 停著的車、機車不能在車道上（兩線道的車道在中線 w/4、車寬約 1.8；單行道在中線）
   let onLane = 0, nCar = 0, nSc = 0, badIm = 0; const onLaneEx = []; const lamps = (V.poles || []).filter((q) => q.lamp && q.x > I.box[0] && q.x < I.box[2]).length;
   const items = []; for (const c of V.colliders) { const nm = c.im && c.im.name || ''; if (/^nh-scooter-/.test(nm)) { nSc++; if (!c.im.count) badIm++; items.push([false, c.x, c.z]); } }
@@ -786,8 +795,9 @@ const S7s = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I 
     if (!best) continue; const lane = best[5] ? 0 : best[4] / 4, need = lane + 0.95 + (car ? 0.95 : 0.85); /* 車半寬 0.95；停著的車橫著 0.95、機車車頭朝房子＝半長 0.85 */ if (bd < need) { onLane++; if (onLaneEx.length < 6) onLaneEx.push([car ? 'car' : 'sc', +x.toFixed(0), +z.toFixed(0), +bd.toFixed(1), best[4], best[5]]); } }
   // 江南街邊的房子：真的樓層（≥ 3 層＝高 10 公尺以上的房子）
   const v = N.street.views, tall = (k) => { const [x, z] = v[k]; return V.colliders.filter((c) => c.g >= 1e6 && c.h >= 10 && Math.hypot(c.x - x, c.z - z) < 60).length; };
-  return { st, fixArc: I.fixArc, lamps, onLane, onLaneEx, nCar, nSc, badIm, tall: { jn: tall('jn'), nh: tall('nh'), hs: tall('hs') }, views: v, signalsG: N.street.signals.filter((q) => q[2]).length, ubike: N.street.ubike.length, site: N.street.site }; });
+  return { st, palmClear, palmCount:palms.length, fixArc: I.fixArc, lamps, onLane, onLaneEx, nCar, nSc, badIm, tall: { jn: tall('jn'), nh: tall('nh'), hs: tall('hs') }, views: v, signalsG: N.street.signals.filter((q) => q[2]).length, ubike: N.street.ubike.length, site: N.street.site }; });
 console.log('7s street', el(), JSON.stringify(S7s));
+check(S7s.palmClear && S7s.palmCount === S7s.st.palms, '行道樹避開港墘綠島、車道、行穿線和相鄰樹冠');
 check(S7s.st.scooters > 300 && S7s.st.cars > 40 && S7s.st.bays > 80 && S7s.st.palms > 100 && S7s.st.lamps > 40 && S7s.st.shelters >= 8 && S7s.st.signals >= 20 && S7s.st.uboxes >= 4 && S7s.st.site === 1 && S7s.st.guides >= 3 && S7s.st.bikes >= 8 && S7s.ubike === 2 && S7s.st.boxes >= 200 && S7s.st.wallM > 100 && S7s.st.rwallM > 100,
   `street things: ${S7s.st.scooters} scooters, ${S7s.st.cars} parked cars in ${S7s.st.bays} bays, ${S7s.st.palms} palms, ${S7s.st.lamps} lamps, ${S7s.st.shelters} bus shelters, ${S7s.st.signals} signals, ${S7s.st.uboxes} utility boxes, site ${S7s.st.site}, ${S7s.st.guides} guide signs, ${S7s.st.bikes} bikes at ${S7s.ubike} stations, ${S7s.st.boxes} lightbox signs, walls ${S7s.st.wallM.toFixed(0)} m + retaining ${S7s.st.rwallM.toFixed(0)} m`);
 check(S7s.fixArc >= 5 && S7s.tall.jn >= 5 && S7s.tall.nh >= 5 && S7s.tall.hs >= 5, `江南街 arcades added ${S7s.fixArc}; tall buildings (≥ 10 m) near the views: 江南街 ${S7s.tall.jn}, 內湖路 ${S7s.tall.nh}, 環山路 ${S7s.tall.hs}`);
