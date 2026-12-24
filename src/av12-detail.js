@@ -1,5 +1,5 @@
 // AV12 超高畫質。以公尺為單位，沿著原車的折線配置燈座、網格和導流片。
-import { sculptRear } from './rear-shape.js';
+import { sculptBody } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
@@ -245,9 +245,9 @@ export function detailAV12(car) {
 
   // 只釋放這次建立的材質和貼圖，保留玩家選的烤漆、輪框顏色及車況。
   for (const [m] of originals) m.needsUpdate = true;
-  const undoRear=sculptRear(car,'aventador');
+  const undoBody=sculptBody(car,'aventador');
   return () => {
-    undoRear();
+    undoBody();
     floor.scale.y=1;
     floor.position.y=0;
     for (const [m,env,intensity] of originals) {

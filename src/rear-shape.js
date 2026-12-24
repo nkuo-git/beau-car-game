@@ -2,33 +2,12 @@
 // 用相對變形保留原始座標，讓漆面投影、車損、開門、一般畫質仍然用同一份車身。
 import * as THREE from 'three';
 import { rimMerge } from './parts.js';
+import { bodyProfile, bodyTrim, bodyDepthBuffer } from './body-panels.js';
 export function sportDepth(geometry) {
   // 5 mm 網格，只取右半部（車身對稱）。用三角形內插，避免大燈轉角浮空。
-  const W=228, H=214, data=new Float32Array(W*H*2);
-  const p=geometry.attributes.position, I=geometry.index?.array;
-  for(let i=0;i<(I?.length ?? p.count);i+=3) {
-    const a=I?I[i]:i, b=I?I[i+1]:i+1, c=I?I[i+2]:i+2;
-    const x=p.getX(a), dx=p.getX(b)-x, ex=p.getX(c)-x;
-    if(Math.abs(x)<1.36) continue;
-    const z=p.getZ(a)*200, y=p.getY(a)*200, zb=p.getZ(b)*200, yb=p.getY(b)*200, zc=p.getZ(c)*200, yc=p.getY(c)*200;
-    const dz=zb-z, dy=yb-y, ez=zc-z, ey=yc-y, det=dz*ey-ez*dy;
-    if (Math.abs(det)<1e-7) continue;
-    const z0=Math.max(0,Math.ceil(Math.min(z,zb,zc))),z1=Math.min(W-1,Math.max(z,zb,zc));
-    const y0=Math.max(0,Math.ceil(Math.min(y,yb,yc))),y1=Math.min(H-1,Math.max(y,yb,yc));
-    for(let j=y0;j<=y1;j++) for(let k=z0;k<=z1;k++) {
-      const u=((k-z)*ey-(j-y)*ez)/det, v=((j-y)*dz-(k-z)*dy)/det;
-      if(u<-.00001||v<-.00001||u+v>1.00001) continue;
-      const idx=(x<0?W*H:0)+j*W+k;
-      data[idx]=Math.max(data[idx],Math.abs(x+u*dx+v*ex));
-    }
-  }
-  return (end,z,y)=>{
-    const u=Math.abs(z)*200, v=y*200, j=Math.floor(v),k=Math.floor(u);
-    const i=(end<0?W*H:0)+j*W+k;
-    const a=THREE.MathUtils.lerp(data[i],data[i+1],u-k);
-    const b=THREE.MathUtils.lerp(data[i+W],data[i+W+1],u-k);
-    return end*THREE.MathUtils.lerp(a,b,v-j);
-  };
+  const W=228, H=214;
+  const sample=bodyDepthBuffer([geometry],W,H,'end');
+  return (end,z,y)=>end*sample(Math.abs(z)*200,y*200,end<0);
 }
 
 function rearProfile(key) {
@@ -112,7 +91,7 @@ function rearProfile(key) {
 }
 
 // 依局部變形的反轉置矩陣修正法線，保留原廠倒角與硬邊，斜看也有連續的高光。
-function rearTarget(g,offset,shell) {
+function bodyTarget(g,offset,shell) {
   const {position:p,normal:n}=g.attributes;
   const pos=new Float32Array(3*p.count), nor=new Float32Array(3*p.count);
   const v=new THREE.Vector3(), a=v.clone(), b=v.clone(), c=v.clone(), normal=v.clone();
@@ -120,7 +99,7 @@ function rearTarget(g,offset,shell) {
   let moved=false;
   for(let i=0;i<p.count;i++) {
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
-    if(x>-.81 || y>1.023 || y<.22) continue;
+    if(y<.09 || (x< -1.37 && (y>1.023 || y<.22))) continue;
     offset(x,y,z,shell,v);
     if(v.lengthSq()<1e-14) continue;
     moved=true;
@@ -128,7 +107,7 @@ function rearTarget(g,offset,shell) {
     offset(x+h,y,z,shell,a).sub(v).multiplyScalar(1/h);
     offset(x,y+h,z,shell,b).sub(v).multiplyScalar(1/h);
     offset(x,y,z+h,shell,c).sub(v).multiplyScalar(1/h);
-    J.set(1+a.x,b.x,c.x,0,1,0,a.z,b.z,1+c.z).invert().transpose();
+    J.set(1+a.x,b.x,c.x,a.y,1+b.y,c.y,a.z,b.z,1+c.z).invert().transpose();
     normal.fromBufferAttribute(n,i);
     a.copy(normal).applyMatrix3(J).normalize().sub(normal).toArray(nor,3*i);
   }
@@ -139,8 +118,8 @@ function rearTarget(g,offset,shell) {
   return true;
 }
 
-export function sculptRear(car,key) {
-  const {body}=car, offset=rearProfile(key), shell=body.getObjectByName('paint').geometry;
+export function sculptBody(car,key) {
+  const {body}=car, offset=bodyProfile(key,rearProfile(key)), shell=body.getObjectByName('paint').geometry;
   const root=body.getObjectByName((key==='aventador'?'av12':key)+'-ultra');
   const targets=new Map(), changed=[];
   const skip=new Set([...Object.values(car.wings),car.cabin]);
@@ -153,7 +132,7 @@ export function sculptRear(car,key) {
       if(local) {
         if(!targets.has(g)) {
           if(!g.boundingBox) g.computeBoundingBox();
-          targets.set(g,g.boundingBox.min.x<-.81 && g.boundingBox.max.y>.22 && !g.morphAttributes.position && rearTarget(g,offset,g===shell));
+          targets.set(g,g.boundingBox.max.y>.09 && !g.morphAttributes.position && bodyTarget(g,offset,g===shell));
         }
         if(targets.get(g)) {
           o.updateMorphTargets();
@@ -166,7 +145,9 @@ export function sculptRear(car,key) {
   }
   visit(body);
   rearTrim(car,key,root,offset,shell);
+  bodyTrim(car,key,root,offset,shell);
   return ()=>{
+    delete body.userData.doorEdge;
     for(const [g,active] of targets) if(active) {
       // 釋放顯示卡上的變形貼圖，下次繪製使用原始頂點。
       g.dispose();

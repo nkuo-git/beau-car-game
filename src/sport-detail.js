@@ -1,5 +1,5 @@
 // 依實車模型取樣車頭與車尾的深度。只在開啟超高畫質時建立，曲面配件做好就放掉。
-import { sportDepth, sculptRear } from './rear-shape.js';
+import { sportDepth, sculptBody } from './rear-shape.js';
 import * as THREE from 'three';
 import { rimMerge } from './parts.js';
 import { nightU } from './masks.js';
@@ -230,9 +230,9 @@ export function sportDetail(car,key) {
     }
   }
   for (const [m,g] of batches) group.add(new THREE.Mesh(rimMerge(g),m));
-  const undoRear=sculptRear(car,key);
+  const undoBody=sculptBody(car,key);
   return look=>{
-    undoRear();
+    undoBody();
     if(shadow) look?.forgetCarPart(shadow);
     for (const obj of [group,shadow]) if(obj) {
       obj.removeFromParent();

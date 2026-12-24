@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
-import { sportDepth, sculptRear } from './rear-shape.js';
+import { sportDepth, sculptBody } from './rear-shape.js';
 import { nightU } from './masks.js';
 
 // 由 body-q 的剖面量得。燈罩同時繞過葉子板、向上接引擎蓋，兩個方向都要連續。
@@ -266,9 +266,9 @@ export function detailSupra(car) {
     if (m===clear) mesh.renderOrder=2;
     parent.add(mesh);
   }
-  const undoRear=sculptRear(car,'supra');
+  const undoBody=sculptBody(car,'supra');
   return look=>{
-    undoRear();
+    undoBody();
     look?.forgetCarPart(shadow);
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {

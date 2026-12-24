@@ -45,21 +45,57 @@ try {
         if (!d) return 0;
         if (!g.morphTargetsRelative || shell.morphTargetInfluences[0] !== 1 ||
             g.morphAttributes.normal[0].count !== d.count || g.attributes.position.count !== d.count) {
-          throw Error('車尾變形資料與車身不符');
+          throw Error('車身變形資料與頂點數不符');
         }
-        let min=0, max=0, shoulder=0;
+        let min=0, max=0, shoulder=0, front=0, arch=0, waist=0, hood=0, roof=0;
         for(let i=0;i<d.count;i++) {
-          const x=d.getX(i), z=d.getZ(i);
-          if (g.attributes.position.getX(i)>-.8 && (x || z)) throw Error('車尾修改影響了前半部');
-          min=Math.min(min,x); max=Math.max(max,x); shoulder=Math.max(shoulder,Math.abs(z));
+          const x=d.getX(i), y=Math.abs(d.getY(i)), z=Math.abs(d.getZ(i));
+          const px=g.attributes.position.getX(i), py=g.attributes.position.getY(i);
+          if(!(Math.abs(x)<.2 && y<.09 && z<.135)) throw Error('不正常的車身位移');
+          if(px<-.81) {
+            min=Math.min(min,x); max=Math.max(max,x); shoulder=Math.max(shoulder,z);
+          }
+          if(px>1.6) front=Math.max(front,Math.abs(x));
+          if(px>.9 && py>.48) arch=Math.max(arch,z);
+          if(px>.96 && px<1.51 && py>.56) hood=Math.max(hood,y);
+          if(Math.abs(px)<.55 && py>.29) waist=Math.max(waist,z);
+          if(Math.abs(px)<.55 && py>1) roof=Math.max(roof,y);
         }
+        // SUPRA 的車鼻是兩片獨立可換的網格，兩套都必須接上葉子板。
+        if(cur==='supra') {
+          front=Infinity;
+          for(const k of ['stock','bomex']) {
+            const f=S.noses[k].geometry.morphAttributes.position[0];
+            let peak=0;
+            for(let i=0;i<f.count;i++) peak=Math.max(peak,Math.abs(f.getX(i)));
+            front=Math.min(front,peak);
+          }
+        }
+        if(!(front>.035 && arch>.025 && hood>.018 && waist>.016 && roof>.007))
+          throw Error('車頭、輪拱、引擎蓋、車側或車頂沒有成形 '+[front,arch,hood,waist,roof]);
         if (!(shoulder>.015 && max-min>.05 && min>-.16 && max<.2)) throw Error('車身深度異常 '+[min,max,shoulder]);
         return Math.round((max-min)*1000);
       }
       // 曲面深度若取到車身外，零件頂點會被拉回車身中央。
+      if (trial) {
+        let panels=0;
+        S.body.traverse(o=>{
+          if (o.name!=='body-panels') return;
+          const p=o.geometry.attributes.position;
+          panels++;
+          for(let i=0;i<p.count;i+=3) {
+            for(let j=i;j<i+3;j++) {
+              const k=i+(j-i+1)%3;
+              const edge=Math.hypot(p.getX(j)-p.getX(k),p.getY(j)-p.getY(k),p.getZ(j)-p.getZ(k));
+              if(!(edge<.17 && Math.abs(p.getZ(j))<1.18)) throw Error(cur+' 的鈑件拉伸異常 '+edge);
+            }
+          }
+        });
+        if(!panels) throw Error('找不到側裙和引擎蓋收邊');
+      }
       if (['chiron','jesko','sp3','gc8','gtr'].includes(cur)) {
         S.body.getObjectByName(cur+'-ultra').traverse(o=>{
-          if (!o.isMesh || o.material.map) return;
+          if (!o.isMesh || o.material.map || o.name==='body-panels') return;
           const pos=o.geometry.attributes.position;
           for(let i=0;i<pos.count;i++) {
             if(!(Math.abs(pos.getX(i))>1.4)) throw Error(cur+' 的車頭或車尾零件超出取樣範圍');
@@ -90,12 +126,20 @@ try {
         record();
       }
       // 已經切開車體時切換畫質，測量的是實際掛在車上的那片網格。
-      if (trial && (cur==='gtr' || cur==='supra')) {
+      if (trial && ['gtr','gc8','supra'].includes(cur)) {
         const {doorRig,trunkVis,trunkSplit,trunkDrop}=window.testCar();
         const doors=doorRig(S,cur);
         doors.snap(0,1);
         for(const lv of [2,0]) {
           S.setDetailQuality(lv);
+          // 把手要掛在正在轉動的門板上，不能留在後葉子板。
+          let handle=false;
+          S.body.traverse(o=>{
+            if(o.name!=='door-body-panels') return;
+            const g=o.geometry, p=g.attributes.position;
+            for(const i of g.index.array) if(p.getX(i)<-.27 && p.getY(i)>.746) handle=true;
+          });
+          if(handle!==(lv===2)) throw Error('門把沒有跟著車門和畫質切換');
           if(!doors.open(0) || measure()!== (lv?shape[0]:0)) throw Error('車門開啟時車身變形錯誤');
         }
         doors.snap(0,0);
@@ -116,6 +160,7 @@ try {
       assert.deepEqual(results.shape,[results.shape[0],0,results.shape[0],0]);
       assert.ok(results.shape[0]>50);
       console.log('ok',key,'只有超高畫質重塑車尾和後葉子板');
+      console.log('ok',key,'車頭、輪拱、引擎蓋、腰線、車頂和側裙成形');
     }
     if (key === 'supra') {
       assert.deepEqual(results.kits,[[true,false],[false,true],[false,true]]);
