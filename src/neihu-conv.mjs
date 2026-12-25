@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { mrtKeepOut, mrtHits } from './mrt.js';
 const here = import.meta.dirname;
 
 // ======== 要改的在這裡 ========
@@ -484,7 +485,7 @@ for (const {street,x,z,f} of doors.values()) {
       const clearance=rectPts(cx,cz,u,v,width/2+.6,depth/2+.6);
       if (!rectFree(clearance) || openSpace.some(a=>inPoly(a.p,cx,cz))) continue;
       const p=rectPts(cx,cz,u,v,width/2,depth/2);
-      BLD.push({p,f:f||4,h:0,st:resStyles[FILL.n%resStyles.length],kind:'apartments',gen:1,e:[depth>=10?2:1,0,0,0],back:false});
+      BLD.push({p,frontFill:true,f:f||4,h:0,st:resStyles[FILL.n%resStyles.length],kind:'apartments',gen:1,e:[depth>=10?2:1,0,0,0],back:false});
       paintPoly(p,2); FILL.n++; break fit;
     }
   }
@@ -606,7 +607,19 @@ for (const [id, n] of NODES) if (n.tags.railway === 'subway_entrance') { const p
 for (const e of ENTR) { for (let k = 0; k < 20; k++) { const nr = nearRoad(e.x, e.z); if (!nr || nr.d > nr.r.w / 2 + 1.5) break; const a = NODE[nr.r.n[nr.k - 1]], b = NODE[nr.r.n[nr.k]], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); const sd = Math.sign((e.x - a[0]) * -dz + (e.z - a[1]) * dx) || 1; e.x += (-dz / l) * sd * 0.8; e.z += (dx / l) * sd * 0.8; } }
 console.log(`elevated: ${ELEV.map((e) => `${e.k} ${e.p.length} pts ${e.piers.length} piers`).join('; ')}; stations: ${STATIONS.map((s) => s.nm).join(', ')}; entrances ${ENTR.length}`);
 // 車站、出入口的地方：房子讓開（補的房子不要蓋在站底下）— 已經蓋了的補房子：碰到出入口就拿掉
-for (let i = BLD.length - 1; i >= 0; i--) { const b = BLD[i]; if (!b.gen) continue; if (ENTR.some((e) => inPoly(b.p, e.x, e.z) || b.p.some((p) => Math.hypot(p[0] - e.x, p[1] - e.z) < 3))) BLD.splice(i, 1); }
+// 門牌補的窄街屋也要避開港墘站的手工店排和校園。沿用遊戲的預留範圍，
+// 軌道和站點都先取到公寸，與載入後的位置一致。原有建物仍由遊戲檢查。
+const dmPoint = ([x,z]) => [q(x)/10,q(z)/10];
+const stationLots = mrtKeepOut({
+  elev: ELEV.filter(e=>e.k==='mrt').map(e=>({k:e.k,P:e.p.map(dmPoint)})),
+  stations: STATIONS.map(s=>({nm:s.nm,p:dmPoint([s.x,s.z])}))
+});
+for (let i=BLD.length-1;i>=0;i--) {
+  const b=BLD[i];
+  if (!b.gen) continue;
+  const atDoor=ENTR.some(e=>inPoly(b.p,e.x,e.z) || b.p.some(([x,z])=>Math.hypot(x-e.x,z-e.z)<3));
+  if (atDoor || (b.frontFill && mrtHits(stationLots,b.p))) BLD.splice(i,1);
+}
 
 // ---- 斑馬線（OSM 的 crossing 點；大路口每個方向也畫）、路名牌、施工欄杆 ----
 const CROSS = []; // [x, z, ang（路的方向）, w（路寬）]
