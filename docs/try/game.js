@@ -26902,18 +26902,24 @@ function buildNeihu(V, opt = {}) {
         const tennis=name==='court', i=tennis?1:0, F=facade(g,pad[i],pad[i+1]);
         const mid=F.L/2, v=tennis?-7.7:8.3;
         if(tennis) {
-          F.box(mid,v,23.8,10.97,.074,.09,[63,113,146]);
-          for(const d of [-5.48,-4.11,0,4.11,5.48]) F.box(mid,v+d,d?23.8:12.8,.062,.09,.11,WHT2);
-          for(const d of [-11.9,-6.4,6.4,11.9]) F.box(mid+d,v,.065,Math.abs(d)>7?11:8.22,.09,.11,WHT2);
+          // 跟道路標線共用同一層，避免空拍時白線被球場蓋住。
+          const paint=bank('paint',x,z,TG);
+          const mark=(u,v,len,width,y,c)=>flatPoly(paint,[
+            F.pt(u-len/2,v-width/2),F.pt(u+len/2,v-width/2),
+            F.pt(u+len/2,v+width/2),F.pt(u-len/2,v+width/2)],y,1,c);
+          mark(mid,v,23.8,10.97,.09,[63,113,146]);
+          for(const d of [-5.48,-4.11,0,4.11,5.48]) mark(mid,v+d,d?23.8:12.8,.105,.14,WHT2);
+          for(const d of [-11.9,-6.4,6.4,11.9]) mark(mid+d,v,.105,Math.abs(d)>7?11:8.22,.14,WHT2);
           for(let j=1;j<=9;j++) F.box(mid,v,.036,12.4,j*.1,j*.1+.029,pine);
           F.box(mid,v,.07,12.5,.94,1,WHT2);
           for(const s of [-1,1]) F.box(mid,v+s*6.2,.12,.12,0,1.12,pine);
         } else {
-          for(let j=-3;j<=3;j++) F.box(mid,v+j*2.25,33,.13,.08,.18,j%2?WHT2:[47,97,159]);
+          for(let j=-3;j<=3;j++) F.box(mid,v+j*2.25,33,.18,.08,.24,j%2?WHT2:[47,97,159]);
           for(const s of [-1,1]) for(let j=0;j<6;j++)
             F.box(mid+16.4*s,v+(j-2.5)*2.25,.83,.81,.09,.52,WHT2);
         }
         edgeRun(pad,3.2,(a,b,h,rot)=>{
+          if(!tennis) colliders.push({t:'box',x:a,z:b,hx:h+.04,hz:.1,rot,h:1.16});
           boxG(g,a,b,.065,.065,rot,0,tennis?3:1.16,pine);
           for (const y of tennis?[.35,1.68,2.94]:[.42,1.09]) boxG(g,a,b,h+.04,.042,rot,y,y+.07,pine);
         });
@@ -26930,9 +26936,6 @@ function buildNeihu(V, opt = {}) {
         }
         cone(g,x,z,3.7,2.8,4.35,[83,100,88],8);
       }
-      N.trees=N.trees.filter(([x,z])=>x<1020||x>1550||z<550||z>1040||
-        ![BH.court,BH.pool,BH.play].some(poly=>inPoly(poly,x,z)) &&
-        !onBridge(x,z,2) && !paths.some(([,path])=>nearLine(path,x,z,1.85)));
       // 103 巷在湖西，179 巷在北側，內湖路二段在南側。沿原本可行車的道路放置設施。
       district.bihuRoads={};
       for(const r of N.roads) {
@@ -26978,6 +26981,11 @@ function buildNeihu(V, opt = {}) {
           }
         }
       }
+      // 行道樹也要避開圍網和步道，因此在補完路樹之後統一清理。
+      const fields=[BH.court,BH.pool,BH.play];
+      N.trees=N.trees.filter(([x,z])=>x<1020||x>1550||z<550||z>1040||
+        !fields.some(P=>inPoly(P,x,z)||P.some(([a,b],i)=>segD2(x,z,a,b,...P[(i+1)%P.length])<2.25)) &&
+        !onBridge(x,z,2) && !paths.some(([,path])=>nearLine(path,x,z,1.85)));
       if (BH.islet) { // 湖心的小島＋涼亭（照片 碧湖公園-5）
         const isl = BH.islet, c = [1479.6,847.4], gi2 = bank('wall', c[0], c[1], TB);
         flatPoly(bank('area', c[0], c[1], TG), isl, 0.55, 4, col255('#7a8a5e'));
@@ -27000,7 +27008,13 @@ function buildNeihu(V, opt = {}) {
             if(j%7===0) cone(gi2,a,b,.109,h,h+.21,[231,159,171],6);
           }
         }
-        edgeRun(isl, 5, (mx, mz, hl, rot) => boxG(bank('wall', mx, mz, TB), mx, mz, hl + 0.06, 0.45, rot, -0.2, 0.55, STONE, 20, false));
+        edgeRun(isl,2,(x,z,h,rot)=>{
+          boxG(gi2,x,z,h+.06,.45,rot,-.2,.55,STONE,20,false);
+          if(onBridge(x,z,h+1.5)) return;
+          boxG(gi2,x,z,.1,.1,rot,.55,1.53,WHT2);
+          for(const y of [.82,1.32]) boxG(gi2,x,z,h+.05,.09,rot,y,y+.12,WHT2);
+          colliders.push({t:'box',x,z,hx:h+.06,hz:.11,rot,h:1.53});
+        });
         for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; cyl(gi2, c[0] + Math.cos(a) * 2.6, c[1] + Math.sin(a) * 2.6, 0.22, 0.6, 3.5, [168, 172, 170], 8, 20, false); } // 灰色的圓柱
         boxG(gi2, c[0], c[1], 3.1, 3.1, Math.PI / 4, 3.5, 3.9, [226, 224, 216], 20, false); // 白色的額枋
         cone(gi2, c[0], c[1], 4.1, 3.9, 5.9, col255('#d8902c'), 8); // 橘色的琉璃瓦（翹的屋簷）

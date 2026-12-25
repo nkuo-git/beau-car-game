@@ -467,9 +467,17 @@ const area = I1.info.district;
 const bihu=await p.evaluate(()=>{
   const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];
-  return {loop:same(a.at(-1),b[0]) && same(b.at(-1),a[0]), facilities:[B.pool,B.court,B.play].every(p=>p.length===4),
+  const clear=[B.pool,B.court,B.play].every(P=>!N.data.trees.some(([x,z])=>{
+    const sides=P.map(([u,v],i)=>{
+      const [r,s]=P[(i+1)%P.length];
+      return (x-u)*(s-v)-(z-v)*(r-u);
+    });
+    return sides.every(d=>d>=0)||sides.every(d=>d<=0);
+  }));
+  return {clear,loop:same(a.at(-1),b[0]) && same(b.at(-1),a[0]), facilities:[B.pool,B.court,B.play].every(p=>p.length===4),
     deck:N.bridgeY(...B.bridge[4]), rows:N.data.bld.filter(b=>b.fixedRow).map(b=>b.fronts[0].slots)};
 });
+check(bihu.clear,"公園行道樹不會長在網球場、泳池或遊戲區內");
 check(bihu.loop && bihu.facilities && bihu.deck>.6 && Object.keys(area.bihuRoads).length===3,
   '碧湖環湖步道首尾相接，泳池、網球場、遊戲區、九曲橋與周邊三條路 '+JSON.stringify(area.bihuRoads));
 check(bihu.rows.length===7 && ['伍桐號茶飲','立萊豆漿','炙真麵食','嘉頂珠寶','串久留居酒屋'].every(name=>bihu.rows.flat().includes(name)),
@@ -757,7 +765,7 @@ perf.rev = await shotAt('7c-street-west', { ...S7.sp, heading: S7.sp.heading + M
 for (const [id,x,z,tx,tz,y=2.25] of [['jiangnan',721,1307,708,1299],['gangqian',534,1245,556,1243],
     ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166],['mart',493,1470,481,1462],
     ['soy',715,955,704,946],['pub',1720,890,1732,874],['lane103',1045,832,1040,791],
-    ['lane179',1460,578,1493,587],['bridge',1462,812,1467,836],['pool',1072,803,1051,751,23],['play',1536,817,1517,793,15]]) {
+    ['lane179',1460,578,1493,587],['bridge',1462,812,1467,836],['pool',1061,801,1051,757,30],['play',1536,817,1517,793,15]]) {
   await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,y,z],look:[tx,y>3?0:5,tz]});
 }
 perf.drone = await shotAt('7d-drone-gangqian', S7.sp, 'air', { at: [S7.sp.x - 160, 130, S7.sp.z + 160], look: [S7.sp.x + 80, 0, S7.sp.z - 80] });
