@@ -65,7 +65,8 @@ async function drawAndShot(name, fullPage = false) { // 畫兩格再截圖（開
   const n0 = await p.evaluate(() => { window.__noDraw = false; return window.__dframes || 0; });
   await p.waitForFunction((n) => (window.__dframes || 0) >= n + 2, n0, { timeout: 300000 });
   await p.evaluate(() => { window.__noDraw = true; });
-  await p.screenshot({ path: `${prefix}-${name}.png`, fullPage });
+  await p.screenshot({ path: `${prefix}-${name}.png`, fullPage,
+    style: name.startsWith('7c-') ? '#stage > :not(canvas):not(.nh-credit){visibility:hidden!important} .nh-credit{visibility:visible!important}' : undefined });
   const ri = await p.evaluate(() => window.__rinfo());
   console.log('  shot', `${prefix}-${name}.png`, JSON.stringify(ri), el());
   return ri;
@@ -570,7 +571,7 @@ const crossLake=await p.evaluate(()=>{
   const D=window.__D(), br=D.VIL.neihu.data.lm.bihu.bridge;
   D.walker.teleport({x:br[0][0],z:br[0][1],heading:0});
   window.__H.step(5);
-  return window.__H.walkPath(br.slice(1),{tol:.23,run:true});
+  return window.__H.walkPath(br.slice(1),{tol:.23,run:false});
 });
 check(crossLake.ok,'從環湖步道經湖心亭走完整座九曲橋 '+JSON.stringify(crossLake));
 
@@ -753,11 +754,11 @@ perf.street = await shotAt('7a-street-gangqian', S7.sp);
 perf.eye = await shotAt('7b-eye-gangqian', S7.sp, 'eye');
 await shotAt('7c-park',{x:1518,z:854,heading:0},'air',{at:[1533,49,879],look:[1478,1,839]});
 perf.rev = await shotAt('7c-street-west', { ...S7.sp, heading: S7.sp.heading + Math.PI });
-for (const [id,x,z,tx,tz] of [['jiangnan',712,1305,718,1288],['gangqian',534,1245,556,1243],
-    ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166],['mart',495,1467,484,1461],
-    ['soy',720,949,704,946],['pub',1718,888,1735,871],['lane103',1045,832,1040,791],
-    ['lane179',1460,578,1493,587],['bridge',1462,812,1467,836]]) {
-  await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,2.25,z],look:[tx,5,tz]});
+for (const [id,x,z,tx,tz,y=2.25] of [['jiangnan',721,1307,708,1299],['gangqian',534,1245,556,1243],
+    ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166],['mart',493,1470,481,1462],
+    ['soy',715,955,704,946],['pub',1720,890,1732,874],['lane103',1045,832,1040,791],
+    ['lane179',1460,578,1493,587],['bridge',1462,812,1467,836],['pool',1072,803,1051,751,23],['play',1536,817,1517,793,15]]) {
+  await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,y,z],look:[tx,y>3?0:5,tz]});
 }
 perf.drone = await shotAt('7d-drone-gangqian', S7.sp, 'air', { at: [S7.sp.x - 160, 130, S7.sp.z + 160], look: [S7.sp.x + 80, 0, S7.sp.z - 80] });
 perf.high = await shotAt('7e-drone-high', S7.sp, 'air', { at: [S7.box[0] - 250, 650, S7.box[3] + 350], look: [(S7.box[0] + S7.box[2]) / 2, 0, (S7.box[1] + S7.box[3]) / 2] });

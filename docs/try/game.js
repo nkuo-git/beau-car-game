@@ -24786,7 +24786,7 @@ function shopAtlas(aniso) {
   const roadNames=NH_SIGNS;
   if (roadNames.length>96) throw new Error('沿街招牌超出貼圖');
   roadNames.forEach((name,i)=>{
-    const colors={'炙真麵食':['#fdf9ec','#11695c'],'三合烤物':['#ffc834','#b62216'],'立萊豆漿':['#fff7df','#b51b13'],
+    const colors={'七宜便利店':['#fff7e4','#11865c'],'炙真麵食':['#fdf9ec','#11695c'],'三合烤物':['#ffc834','#b62216'],'立萊豆漿':['#fff7df','#b51b13'],
       '甘蔗瑪瑪':['#f7f4e8','#206244'],'串久留居酒屋':['#33251d','#fff6e8'],'伍桐號茶飲':['#df7226','#fff'],
       '泉國素食':['#52a330','#fff'],'歐凱便利店':['#b01b22','#fff'],'土蒂銀行':['#146338','#fff']};
     const [bg,fg]=colors[name]||[/銀行|醫/.test(name)?'#136875':/便利|眼鏡|電信/.test(name)?'#165aa0':
@@ -25062,7 +25062,21 @@ function buildNeihu(V, opt = {}) {
   const bIdx = (pred) => boards.findIndex(pred);
   const tAsph = detailTex(11, '#4f5156', ['#45474c', '#5b5d62', '#3e4044', '#66686c'], 5000, 256, aniso, 1.6), tPave = paveTex(aniso), tGround = detailTex(12, '#bdbab2', ['#b0ada5', '#c8c5bd', '#a9a69e'], 3000, 128, aniso, 2.5);
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true, ...o });
+  // 細長的亮暗波紋共用一張小貼圖，遠處使用 mipmap，湖面不需額外的反射相機。
+  const [waterCanvas,waterPen]=cv(256,256), ripple=rng(346);
+  waterPen.fillStyle='#497878';
+  waterPen.fillRect(0,0,256,256);
+  for(let j=0;j<920;j++) {
+    const x=ripple()*256, z=ripple()*256, w=1+ripple()*11;
+    waterPen.fillStyle=['#51817e','#427373','#3b6a70','#638e89'][j%4];
+    for(const dx of [0,-256]) waterPen.fillRect(x+dx,z,w,.6+ripple());
+  }
+  const waterTex=new THREE.CanvasTexture(waterCanvas);
+  waterTex.colorSpace=THREE.SRGBColorSpace;
+  waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
+  waterTex.anisotropy=aniso;
   const mats = {
+    lake: std({map:waterTex,roughness:.42}),
     wall: std({ map: FA.tex, vertexColors: true, roughness: 0.85 }),
     sign: std({ map: SA.tex, vertexColors: true, emissive: 0xffffff, emissiveMap: SA.tex, emissiveIntensity: 0.25, roughness: 0.6 }),
     shop: std({ map: SH.tex, vertexColors: true, emissive: 0xffffff, emissiveMap: SH.tex, emissiveIntensity: 0.25, roughness: 0.6 }), // 第 76 批：店的招牌（晚上跟 sign 一樣加亮：look.js 看 emissiveMap＝map）
@@ -25756,6 +25770,10 @@ function buildNeihu(V, opt = {}) {
           for(let i=.1;i<wall.L;i+=.45) wall.face(i,1,.046,y+.24,y+1.1,white);
         }
       }
+    } else if (name==='伍桐號茶飲') {
+      G.box(u,.52,w*.72,.64,0,1.11,[158,104,67]);
+      for(let i=-6;i<=6;i++) G.face(u+w*i*.053,.86,.05,.12,1.06,wood);
+      for(let j=-2;j<=2;j++) cyl(g,...G.pt(u+j*.42,.62),.11,1.11,1.37,white);
     } else if (name==='嘉頂珠寶') {
       for(const s of [-1,1]) {
         G.box(u+s*w*.29,.42,w*.31,.48,.2,1.05,black);
@@ -26132,7 +26150,8 @@ function buildNeihu(V, opt = {}) {
   // 湖心亭由公園單獨繪製，不再把同一個輪廓當成有實心碰撞的普通住宅。
   for(const b of N.bld) if(N.lm.bihu.islet && inPoly(N.lm.bihu.islet,...b.P[0])) b.lm=true;
   N.bld.push(...infill);
-  N.trees=N.trees.filter(([x,z])=>!infill.some(b=>inPoly(b.P,x,z)));
+  N.trees=N.trees.filter(([x,z])=>!infill.some(b=>inPoly(b.P,x,z) ||
+    segD2(x,z,...b.P[0],...b.P[1])<16));
   const NS = nhStreetPrep({ N, nx, nz, names: D.names }); let nFix = 0; N.bld.forEach((b, bi) => { if (!b.fixedRow && NS.arcadeFix(b, bi)) nFix++; }); // 第 72 批：江南街、內湖路、環山路邊的房子照真的樓層、江南街補騎樓、一棟換成工地
   district.routes=nhFronts(N,D,nx,nz,inPoly);
   N.bld.forEach((b, bi) => {
@@ -26173,7 +26192,7 @@ function buildNeihu(V, opt = {}) {
     let bf = Math.min(b.f, NH_MAX_FL), top = VAR ? (b.e.includes(2) ? gh : gh * (0.94 + 0.16 * hh(bi, 71))) : Math.min(top0, gh + (NH_MAX_FL - 1) * 3.2); // 第 10 批（Nick「所有房子變矮」）：最多 2 層樓高；第 28 批：高高低低一點
     const parkSide = N.lm?.dgq && !school && !b.back && !inPoly(N.lm.dgq.p,cx,cz) &&
       N.lm.dgq.p.some(([x,z],i,P)=>segD2(cx,cz,x,z,...P[(i+1)%P.length])<44*44);
-    const lakeRoad = !school && !b.back && cx>960 && cx<1640 && cz>490 && cz<1020 && roadAtH(cx,cz);
+    const lakeRoad = roadAtH && !school && !b.back && cx>960 && cx<1640 && cz>490 && cz<1020 && roadAtH(cx,cz);
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
     const ov = b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
@@ -26836,7 +26855,7 @@ function buildNeihu(V, opt = {}) {
     const BH = LMP.bihu;
     if (BH && BH.lake) {
       const lake = BH.lake, lc = cenOf(lake);
-      flatPoly(bank('area', lc[0], lc[1], TG), lake, 0.02, 4, col255('#49706e')); // 湖水：照片裡是灰綠色的（一般的水池太淺）
+      flatPoly(bank('lake', lc[0], lc[1], TG), lake, 0.027, 19, WHITE); // 湖水：照片裡是灰綠色的（一般的水池太淺）
       const paths=Object.entries(BH).filter(([key])=>key.startsWith('walk'));
       const nearLine=(P,x,z,d)=>P.some(([a,b],i)=>i>0 && segD2(x,z,a,b,...P[i-1])<d*d);
       const onBridge=(x,z,d)=>x>1458 && x<1528 && z>810 && z<857 && nearLine(BH.bridge,x,z,d);
@@ -26929,7 +26948,7 @@ function buildNeihu(V, opt = {}) {
           district.bihuRoads[name]=(district.bihuRoads[name]||0)+Math.round(F.L);
           for(let u=5;u<F.L-4;u+=6) {
             const [X,Z]=F.pt(u,edge);
-            const hit=roadAtH(X,Z);
+            const hit=roadAtH?.(X,Z);
             if(!hit || hit.r!==r || nearLine(BH.walk452639053,X,Z,3.4) || paths.some(([,p])=>nearLine(p,X,Z,2))) continue;
             if(north) {
               A.box(u,edge,6,.38,0,2.1,[105,115,95]);
@@ -26962,6 +26981,25 @@ function buildNeihu(V, opt = {}) {
       if (BH.islet) { // 湖心的小島＋涼亭（照片 碧湖公園-5）
         const isl = BH.islet, c = [1479.6,847.4], gi2 = bank('wall', c[0], c[1], TB);
         flatPoly(bank('area', c[0], c[1], TG), isl, 0.55, 4, col255('#7a8a5e'));
+        disc('walk',...c,4.64,.586,[204,193,167],2,16);
+        disc('walk',...c,4.17,.598,[160,139,119],2,16);
+        for(const [x,z,size] of [[1475,854,1.38],[1485,854,1.1],[1484,841,1.06],[1474,841,.88]]) {
+          N.trees.push([x,z,size]);
+          for(let j=0;j<6;j++) {
+            const a=j*TAU/6;
+            cyl(gi2,x+Math.cos(a),z+Math.sin(a),.64,.53,1.22+.14*(j%3),j%2?pine:[92,135,63],7);
+          }
+        }
+        // 橋兩側的水生植物。只放在水裡，不伸進步道或橋墩。
+        for(const [x,z] of [[1458,838],[1494,836],[1498,858],[1476,861],[1507,832]]) {
+          for(let j=0;j<45;j++) {
+            const a=x+hh(x,j)*6-3,b=z+hh(j,z)*3-1.5;
+            if(!inPoly(lake,a,b)||inPoly(isl,a,b)||onBridge(a,b,2)) continue;
+            const h=.061+.009*(j%4);
+            fan(gi2,a,b,.21+hh(j,x)*.19,h,j%2?[95,137,66]:[66,115,72],7);
+            if(j%7===0) cone(gi2,a,b,.109,h,h+.21,[231,159,171],6);
+          }
+        }
         edgeRun(isl, 5, (mx, mz, hl, rot) => boxG(bank('wall', mx, mz, TB), mx, mz, hl + 0.06, 0.45, rot, -0.2, 0.55, STONE, 20, false));
         for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; cyl(gi2, c[0] + Math.cos(a) * 2.6, c[1] + Math.sin(a) * 2.6, 0.22, 0.6, 3.5, [168, 172, 170], 8, 20, false); } // 灰色的圓柱
         boxG(gi2, c[0], c[1], 3.1, 3.1, Math.PI / 4, 3.5, 3.9, [226, 224, 216], 20, false); // 白色的額枋
@@ -26971,7 +27009,7 @@ function buildNeihu(V, opt = {}) {
       }
       if(BH.bridge) {
         const br=BH.bridge, first=br[0], last=br.at(-1);
-        const level=([x,z])=>.62*clamp(Math.min(Math.hypot(x-first[0],z-first[1])/7.7,Math.hypot(x-last[0],z-last[1])/5.1),0,1);
+        const level=([x,z])=>.07+.55*clamp(Math.min(Math.hypot(x-first[0],z-first[1])/7.7,Math.hypot(x-last[0],z-last[1])/5.1),0,1);
         N.bridgeY=(x,z)=>{
           if(x<1458||x>1527||z<810||z>860) return;
           if(onBridge(x,z,1.6)) return level([x,z]);
@@ -26992,7 +27030,7 @@ function buildNeihu(V, opt = {}) {
         const plank=(p,y)=>[p[0],y,p[1]];
         for(let i=1;i<br.length;i++) {
           const a=br[i-1], b=br[i], h0=level(a), h1=level(b);
-          const [l,r]=sides;
+          const [r,l]=sides;
           quad3(g,[plank(l[i-1],h0),plank(r[i-1],h0),plank(r[i],h1),plank(l[i],h1)],
             [[0,0],[1,0],[1,1],[0,1]],20,[185,183,176]);
           const island=inPoly(BH.islet,(a[0]+b[0])/2,(a[1]+b[1])/2);
@@ -27829,7 +27867,7 @@ function buildNeihu(V, opt = {}) {
     dispose() {
       NSB.disposeScooters();
       uncull(); uncarve(); group.removeFromParent(); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-      for (const m of Object.values(mats)) m.dispose(); for (const t of [FA.tex, SA.tex, NSB.tex, tAsph, tPave, tGround]) t.dispose();
+      for (const m of Object.values(mats)) m.dispose(); for (const t of [FA.tex, SA.tex, NSB.tex, tAsph, tPave, tGround, waterTex]) t.dispose();
     },
   };
   V.neihu = P;
