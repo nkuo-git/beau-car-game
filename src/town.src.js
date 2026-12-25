@@ -1525,7 +1525,7 @@ function aptHide(i, door, glass) {
 const aptW = (b, x, z) => { const c = Math.cos(b.rot), s = Math.sin(b.rot); return { x: b.x + x * c + z * s, z: b.z - x * s + z * c }; }; // 公寓本地 → 世界（b＝V.buildings 那一棟）
 const inApt = (x, z, m = 0) => { const b = APTU.b; if (!b) return false; const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); return Math.abs(dx * c - dz * s) < b.hx + m && Math.abs(dx * s + dz * c) < b.hz + m; };
 // 走路用的世界：房子裡面地板都在 0（公寓蓋在山頂那座也是）；在頂樓、陽台＝那一層的高度；其他照 PW
-function walkWorld() { const W = Object.create(PW); W.heightAt = (x, z) => (indoor ? stairY(x, z) : APTU.on && inApt(x, z, 0.6) ? APTU.y : LDR.on && ldOnRoof(x, z) ? LDR.y : (VIL.mrt && VIL.mrt.heightAt(x, z)) ?? PW.heightAt(x, z)); return W; } // 第 66 批：透天厝的屋頂；第 78 批：捷運站的樓梯、大廳、月台、車廂
+function walkWorld() { const W = Object.create(PW); W.heightAt = (x, z) => (indoor ? stairY(x, z) : APTU.on && inApt(x, z, 0.6) ? APTU.y : LDR.on && ldOnRoof(x, z) ? LDR.y : (VIL.mrt && VIL.mrt.heightAt(x, z)) ?? VIL.neihu?.bridgeY?.(x,z) ?? PW.heightAt(x, z)); return W; } // 第 66 批：透天厝的屋頂；第 78 批：捷運站的樓梯、大廳、月台、車廂
 // 第 61 批：樓梯自己走（interiors.js 的 I.stair，本地）：兩跑樓梯，同一個 xz 上面一跑、下面一跑 → 挑最接近上一格人的高度（STAIR.y）的那一面；
 //   過了平台一點（高度 > 一層的一半 + 0.12）就換到上一層（人的高度 −3.3，畫面一樣）、往下也一樣；五樓往上走到 8 成＝頂樓（aptOut）
 const STAIR = { y: 0, cam: null, busy: false };

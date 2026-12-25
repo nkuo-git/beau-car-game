@@ -686,7 +686,11 @@ const LM = {};
   const fl = (P) => (P ? P.flatMap((p) => [q(p[0]), q(p[1])]) : []);
   const sg = (P, nm) => { const s = P && signAt(P); return s ? [q(s[0]), q(s[1]), Math.round(s[2] * 1000), nm] : null; };
   const parts = {
-    bihu: { nm: '碧湖公園', outer: ring(314211284), g: { lake: ring(55038272), islet: ring(330357191), bridge: wayOf(236370956) } }, // 公園、碧湖（內湖大陂）、湖心小島、九曲橋
+    bihu: { nm: '碧湖公園', outer: ring(314211284), g: { lake: ring(55038272), islet: ring(330357191), bridge: wayOf(236370956),
+      court:ring(236379921), pool:ring(236379891), play:ring(236376070),
+      ...Object.fromEntries([173003788,452639053,236693826,245959019,247384151,429439229,431242102,431242104,431242105,448783491]
+        .map(id=>['walk'+id,wayOf(id)]))
+    } }, // 公園、碧湖（內湖大陂）、湖心小島、九曲橋
     nhps: { nm: '臺北市內湖區內湖國民小學', outer: relRing(4790869), g: { track: ring(608277929), pool: ring(608277923), court: ring(608283298), play: ring(1065754176), preschool: ring(1065754175), stage: ring(1065754177) } }, // 校地（圍牆）、操場、游泳池、籃球場
     lishan: { nm: '臺北市立麗山國民中學', outer: relRing(4790962), g: { track: ring(173031168), field: ring(1067849369), court: ring(1067849370), southCourt: ring(1067849373), stage: ring(1067849371), lot: ring(243252945), eastLot: ring(243252974) } },
     dgq: { nm: '大港墘公園', outer: ring(547805172), g: {

@@ -65,7 +65,8 @@ async function drawAndShot(name, fullPage = false) { // 畫兩格再截圖（開
   const n0 = await p.evaluate(() => { window.__noDraw = false; return window.__dframes || 0; });
   await p.waitForFunction((n) => (window.__dframes || 0) >= n + 2, n0, { timeout: 300000 });
   await p.evaluate(() => { window.__noDraw = true; });
-  await p.screenshot({ path: `${prefix}-${name}.png`, fullPage });
+  await p.screenshot({ path: `${prefix}-${name}.png`, fullPage,
+    style: name.startsWith('7c-') ? '#stage > :not(canvas):not(.nh-credit){visibility:hidden!important} .nh-credit{visibility:visible!important}' : undefined });
   const ri = await p.evaluate(() => window.__rinfo());
   console.log('  shot', `${prefix}-${name}.png`, JSON.stringify(ri), el());
   return ri;
@@ -463,6 +464,24 @@ const I1 = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I =
 console.log('1', el(), JSON.stringify(I1));
 check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.colliders > 5000, `neihu built: ${I1.info?.buildings} buildings, ${I1.info?.meshes} meshes, ${I1.info?.tris} tris, ${I1.info?.colliders} colliders, ${I1.info?.ms} ms`);
 const area = I1.info.district;
+const bihu=await p.evaluate(()=>{
+  const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
+  const same=(u,v)=>u[0]===v[0] && u[1]===v[1];
+  const clear=[B.pool,B.court,B.play].every(P=>!N.data.trees.some(([x,z])=>{
+    const sides=P.map(([u,v],i)=>{
+      const [r,s]=P[(i+1)%P.length];
+      return (x-u)*(s-v)-(z-v)*(r-u);
+    });
+    return sides.every(d=>d>=0)||sides.every(d=>d<=0);
+  }));
+  return {clear,loop:same(a.at(-1),b[0]) && same(b.at(-1),a[0]), facilities:[B.pool,B.court,B.play].every(p=>p.length===4),
+    deck:N.bridgeY(...B.bridge[4]), rows:N.data.bld.filter(b=>b.fixedRow).map(b=>b.fronts[0].slots)};
+});
+check(bihu.clear,"公園行道樹不會長在網球場、泳池或遊戲區內");
+check(bihu.loop && bihu.facilities && bihu.deck>.6 && Object.keys(area.bihuRoads).length===3,
+  '碧湖環湖步道首尾相接，泳池、網球場、遊戲區、九曲橋與周邊三條路 '+JSON.stringify(area.bihuRoads));
+check(bihu.rows.length===7 && ['伍桐號茶飲','立萊豆漿','炙真麵食','嘉頂珠寶','串久留居酒屋'].every(name=>bihu.rows.flat().includes(name)),
+  '補齊江南街南端、港墘路、內湖路一二段缺口與沿街店排');
 const avenues=await p.evaluate(()=>{
   const buildings=window.__D().VIL.neihu.data.bld.filter(b=>b.fronts);
   const spans=[[],[],[],[]], signs=[];
@@ -555,6 +574,14 @@ const LM_OSM = { bihu: [682.3, -304.4], nhps: [384.7, -41.8], lishan: [-146.7, -
 }
 check(I1.info.bigSigns > 60 && I1.bigRoads.length >= 10 && I1.bigRoads.includes('港墘路') && I1.bigRoads.includes('內湖路一段'), `big road-name signs: ${I1.info.bigSigns} on ${I1.bigRoads.length} roads ≥ 10 m wide (${I1.bigRoads.slice(0, 6).join('、')}…)`);
 check(I1.box[2] - I1.box[0] > 1700 && I1.box[3] - I1.box[1] > 1300 && I1.mapBounds && I1.mapBounds.x1 < 1300, `whole export used: ${(I1.box[2] - I1.box[0]).toFixed(0)} × ${(I1.box[3] - I1.box[1]).toFixed(0)} m; minimap base layer keeps the old bounds`);
+
+const crossLake=await p.evaluate(()=>{
+  const D=window.__D(), br=D.VIL.neihu.data.lm.bihu.bridge;
+  D.walker.teleport({x:br[0][0],z:br[0][1],heading:0});
+  window.__H.step(5);
+  return window.__H.walkPath(br.slice(1),{tol:.23,run:false});
+});
+check(crossLake.ok,'從環湖步道經湖心亭走完整座九曲橋 '+JSON.stringify(crossLake));
 
 // ==== 2 上 GC8、去內湖 ====
 const w2 = await p.evaluate(() => { const D = window.__D(), H = window.__H, W = D.walker; W.teleport(H.gw(-4.5, -4, -1.05)); H.step(20); const r = H.walkLocal([[-2.6, -2.6], [-0.6, -2.3]]); return { ok: r.ok, act: H.actText() }; });
@@ -733,10 +760,13 @@ const perf = {};
 const head = (from, to) => Math.atan2(-(to[1] - from[1]), to[0] - from[0]);
 perf.street = await shotAt('7a-street-gangqian', S7.sp);
 perf.eye = await shotAt('7b-eye-gangqian', S7.sp, 'eye');
+await shotAt('7c-park',{x:1518,z:854,heading:0},'air',{at:[1533,49,879],look:[1478,1,839]});
 perf.rev = await shotAt('7c-street-west', { ...S7.sp, heading: S7.sp.heading + Math.PI });
-for (const [id,x,z,tx,tz] of [['jiangnan',712,1305,718,1288],['gangqian',534,1245,556,1243],
-    ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166]]) {
-  await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,2.25,z],look:[tx,5,tz]});
+for (const [id,x,z,tx,tz,y=2.25] of [['jiangnan',721,1307,708,1299],['gangqian',534,1245,556,1243],
+    ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166],['mart',493,1470,481,1462],
+    ['soy',715,955,704,946],['pub',1720,890,1732,874],['lane103',1045,832,1040,791],
+    ['lane179',1460,578,1493,587],['bridge',1462,812,1467,836],['pool',1061,801,1051,757,30],['play',1536,817,1517,793,15]]) {
+  await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,y,z],look:[tx,y>3?0:5,tz]});
 }
 perf.drone = await shotAt('7d-drone-gangqian', S7.sp, 'air', { at: [S7.sp.x - 160, 130, S7.sp.z + 160], look: [S7.sp.x + 80, 0, S7.sp.z - 80] });
 perf.high = await shotAt('7e-drone-high', S7.sp, 'air', { at: [S7.box[0] - 250, 650, S7.box[3] + 350], look: [(S7.box[0] + S7.box[2]) / 2, 0, (S7.box[1] + S7.box[3]) / 2] });
