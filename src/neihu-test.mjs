@@ -464,6 +464,12 @@ const I1 = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I =
 console.log('1', el(), JSON.stringify(I1));
 check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.colliders > 5000, `neihu built: ${I1.info?.buildings} buildings, ${I1.info?.meshes} meshes, ${I1.info?.tris} tris, ${I1.info?.colliders} colliders, ${I1.info?.ms} ms`);
 const area = I1.info.district;
+check(area.signs.named>=190 && area.signs.missing.length===0 && area.signedPaths===6,
+  '路牌涵蓋所有路名，另含六條非導航通道 '+JSON.stringify(area.signs)+' paths '+area.signedPaths);
+const blocks=area.blocks;
+check(blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
+  '內湖其他街區的臨街外牆和樓層 '+JSON.stringify(blocks));
+check(blocks.shops>=115 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
 const bihu=await p.evaluate(()=>{
   const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];
@@ -762,7 +768,9 @@ perf.street = await shotAt('7a-street-gangqian', S7.sp);
 perf.eye = await shotAt('7b-eye-gangqian', S7.sp, 'eye');
 await shotAt('7c-park',{x:1518,z:854,heading:0},'air',{at:[1533,49,879],look:[1478,1,839]});
 perf.rev = await shotAt('7c-street-west', { ...S7.sp, heading: S7.sp.heading + Math.PI });
-for (const [id,x,z,tx,tz,y=2.25] of [['jiangnan',721,1307,708,1299],['gangqian',534,1245,556,1243],
+for (const [id,x,z,tx,tz,y=2.25] of [['wende',1353,1218,1361,1227],['huanshan',326,471,330,482],['lishan',188,849,198,842],
+    ['zhouzi',243,1136,247,1147],['ruiguang',336,1413,339,1425],['ganghua',472,724,468,713],
+    ['jiangnan',721,1307,708,1299],['gangqian',534,1245,556,1243],
     ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166],['mart',493,1470,481,1462],
     ['soy',715,955,704,946],['pub',1720,890,1732,874],['lane103',1045,832,1040,791],
     ['lane179',1460,578,1493,587],['bridge',1462,812,1467,836],['pool',1061,801,1051,757,30],['play',1536,817,1517,793,15]]) {

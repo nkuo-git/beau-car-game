@@ -21,6 +21,10 @@ import { NEIHU_DATA } from './neihu-data.js';
 import { HOME_SITES, homeFront } from './village.js';
 import { TOWER_RAMP } from './tower.js';
 import { NTUN_LINK } from './hills.js'; // 第 85 批：內湖隧道（彎的）的中線
+import { nhBlockWall } from './nhblocks.js';
+import { nhDistrict } from './nhdistrict.js';
+import { nhLaneSigns } from './nhsigns.js';
+import { NH_EXTRA_SHOPS, nhStoreBay } from './nhstores.js';
 import { nhFronts, NH_ROWS, NH_SIGNS } from './nhfronts.js';
 import { nhStreetPrep, nhStreetBuild, NH_STREET_TEXT } from './nhstreet.js'; // 第 72 批：內湖的街景（江南街、內湖路、環山路）
 import { MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN } from './mrt.js'; // 第 78 批：捷運站（mrt.js 蓋；這裡只留軌道、隔音牆）
@@ -54,6 +58,7 @@ const SHOP_KIND = ['早餐店', '豆漿店', '牛肉麵', '便當', '小吃', '�
 const SHOP_SUB = ['歡迎光臨', '營業中', '外帶', '24小時', '老店', '新開幕', '可外送', '好吃便宜', '每天新鮮', '手工'];
 const BOARD = ['道路施工', '請改道', '內湖', '港墘', '往', '越野車場', '村子', '站'];
 const D = NEIHU_DATA;
+const trailNames=[...new Set(D.trails.map(t=>t[0]))];
 // 聯外道路（Nick 2026-10-05「去內湖的路太遠了 可以大概三四百公尺遠就好」）：越野車場的水泥路（offroad.js 的 ACCESS）在村子南邊的口（x −112、z 94）往南直走，
 //   約 350 公尺接到內湖西北角的環山路二段（範圍的位置在 neihu-conv.mjs 的 BOX_AT）
 const LINK_J = [-112, 94];
@@ -123,7 +128,7 @@ function menuFor(name) {
   if(/吐司/.test(name)) return 8;
   return JN_MENUS.findIndex(([word])=>name.includes(word));
 }
-const NEIHU_TEXT = [...new Set([...D.names.map((n) => n[0]).join(''), ...D.stations.map((s) => s[0]).join(''), ...D.nsigns.map((s) => s[3]).join(''), ...LS_ROWS.flat(3).join(''), ...'德崴眼鏡港墘派出所停車場施工中內湖國小歡迎光臨麗山', ...JN_MENUS.flat().join(''), ...NH_SIGNS.join(''), ...'行', ...JN_SIGNS.flat().join(''), ...SHOPS.join(''), ...SHOP_PRE.join(''), ...SHOP_KIND.join(''), ...SHOP_SUB.join(''), ...BOARD.join(''), ...'地圖資料©OpenStreetMap貢獻者到了', ...NH_STREET_TEXT, ...MRT_TEXT, ...VD_TEXT, ...REST_TEXT, ...VDS_TEXT].filter((ch) => ch.charCodeAt(0) > 0x2e80))].join('');
+const NEIHU_TEXT = [...new Set([...D.names.map((n) => n[0]).join(''), ...D.stations.map((s) => s[0]).join(''), ...D.nsigns.map((s) => s[3]).join(''), ...LS_ROWS.flat(3).join(''), ...'德崴眼鏡港墘派出所停車場施工中內湖國小歡迎光臨麗山', ...JN_MENUS.flat().join(''), ...NH_SIGNS.join(''), ...trailNames.join(''), ...NH_EXTRA_SHOPS.map(s=>s[2]).join(''), ...'行', ...JN_SIGNS.flat().join(''), ...SHOPS.join(''), ...SHOP_PRE.join(''), ...SHOP_KIND.join(''), ...SHOP_SUB.join(''), ...BOARD.join(''), ...'地圖資料©OpenStreetMap貢獻者到了', ...NH_STREET_TEXT, ...MRT_TEXT, ...VD_TEXT, ...REST_TEXT, ...VDS_TEXT].filter((ch) => ch.charCodeAt(0) > 0x2e80))].join('');
 function neihuFonts(ms = 1500) {
   const f = typeof document !== 'undefined' && document.fonts;
   if (!f || !f.load) return Promise.resolve();
@@ -366,12 +371,27 @@ function shopAtlas(aniso) {
   const reg = (key, x, y, w, h, draw) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore(); uv[key] = [(x + 1) / W, 1 - (y + h - 1) / H, (x + w - 1) / W, 1 - (y + 1) / H]; };
   const T = (g2, t, x, y, px, col, max, wt = 900) => { g2.fillStyle = col; g2.textAlign = 'center'; g2.textBaseline = 'middle'; fitFont(g2, t, max, px, wt); g2.fillText(t, x, y); };
   for (let i = 0; i < SHOP_NH; i++) { const nm = nameOf(i), [bg, fg] = SC[Math.floor(R() * SC.length)], sub = R() < 0.3 ? SHOP_SUB[Math.floor(R() * SHOP_SUB.length)] : null, fr = R(); names.push(nm);
-    reg('h' + i, (i % 10) * 192, Math.floor(i / 10) * 39, 192, 39, (g2, w, h) => {
+    reg('h' + i, (i % 12) * 160, Math.floor(i / 12) * 36, 160, 36, (g2, w, h) => {
       g2.scale(1,h/48); h=48;
       g2.fillStyle = bg; g2.fillRect(0, 0, w, h);
       if (fr < 0.5) { g2.strokeStyle = fg; g2.lineWidth = 2; g2.strokeRect(3, 3, w - 6, h - 6); } else if (fr < 0.75) { g2.fillStyle = fg; g2.fillRect(0, h - 5, w, 5); } // 邊框／下面一條／什麼都沒有
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
+  // 1044–1325 留給其他街區，按連鎖店名共用招牌。
+  const extraNames=new Set();
+  for (const [,,name,kind] of NH_EXTRA_SHOPS) {
+    if (extraNames.has(name)) continue;
+    const i=extraNames.size;
+    if (i>=160) throw new Error('街區招牌超出貼圖');
+    extraNames.add(name);
+    const bg={bank:'#066e71',clinic:'#1476a7',auto:'#292e37',tea:'#276455',beauty:'#793d65',
+      mart:'#13725a',office:'#324866'}[kind]||['#a72823','#873d1f','#825126','#253751'][i%4];
+    reg('店'+name,i%16*120,1044+Math.floor(i/16)*28,120,28,(p,w,h)=>{
+      p.fillStyle=bg; p.fillRect(0,0,w,h);
+      p.fillStyle=kind==='mart'?'#ffae3c':'#f2d69f'; p.fillRect(2,h-4,w-4,2);
+      T(p,name,w/2,h/2-1,18,'#fffdf5',w-9);
+    });
+  }
   for (let i = 0; i < SHOP_NV; i++) { const nm = nameOf(SHOP_NH + i), [bg, fg] = SC[Math.floor(R() * SC.length)]; names.push(nm);
     reg('v' + i, (i % 42) * 48, 1664 + Math.floor(i / 42) * 192, 48, 192, (g2, w, h) => {
       g2.fillStyle = bg; g2.fillRect(0, 0, w, h); g2.strokeStyle = fg; g2.lineWidth = 2; g2.strokeRect(3, 3, w - 6, h - 6);
@@ -486,10 +506,13 @@ function signAtlas(aniso, names, boards, lms) {
       p.lineTo(x+32,99); p.lineTo(x+64,79); p.closePath(); p.fill();
     }
   });
-  // 路名牌（藍底白字，下面小的英文）：256×48，最多 84 個
-  names.slice(0, 84).forEach(([nm, en], i) => reg('n' + i, (i % 4) * 256, Math.floor(i / 4) * 48, 256, 48, (g2, w, h) => {
-    g2.fillStyle = '#1f4f9c'; g2.fillRect(0, 0, w, h); g2.strokeStyle = '#ffffff'; g2.lineWidth = 2; g2.strokeRect(3, 3, w - 6, h - 6);
-    if (en) { T(g2, nm, w / 2, 19, 26, '#fff', w - 16); T(g2, en, w / 2, 38, 11, '#dfe8f5', w - 20, 600); } else T(g2, nm, w / 2, h / 2, 30, '#fff', w - 16);
+  // 在同一張貼圖的前 1008 列放下街道、巷弄與步道。
+  if (names.length>198) throw new Error('路名超出貼圖');
+  names.forEach(([nm,en],i)=>reg('n'+i,i%6*170,Math.floor(i/6)*30,170,30,(p,w,h)=>{
+    p.fillStyle='#1f4f9c'; p.fillRect(0,0,w,h);
+    p.strokeStyle='#fff'; p.lineWidth=1.3; p.strokeRect(2,2,w-4,h-4);
+    T(p,nm,w/2,en?11:15,en?16:20,'#fff',w-10);
+    if (en) T(p,en,w/2,23,8,'#dfe8f5',w-12,600);
   }));
   // 直立招牌 64×256 × 16
   const SC = [['#d6342b', '#fff'], ['#f3c623', '#c0141a'], ['#ffffff', '#1f5fae'], ['#1f5fae', '#fff'], ['#2a8a4a', '#fff'], ['#f28c28', '#fff'], ['#ffffff', '#d6342b'], ['#222222', '#f3c623']];
@@ -499,8 +522,10 @@ function signAtlas(aniso, names, boards, lms) {
     const ch = [...word], step = Math.min(56, (h - 24) / ch.length); g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = `900 ${Math.min(46, step * 0.86)}px ${SANS}`;
     ch.forEach((k, j) => g2.fillText(k, w / 2, 12 + step * (j + 0.5) + (h - 24 - step * ch.length) / 2));
   });
-  // 牌子 256×68 × 16：車站、往內湖、施工、公園、學校
-  boards.slice(0, 16).forEach((b, i) => reg('b' + i, (i % 4) * 256, 1264 + Math.floor(i / 4) * 68, 256, 68, (g2, w, h) => {
+  // 車站、引導、施工、學校和公園牌，共用地標牌上方的 136 列。
+  if (boards.length>28) throw new Error('公園與學校牌超出貼圖');
+  boards.forEach((b,i)=>reg('b'+i,i%7*146,1264+Math.floor(i/7)*34,146,34,(g2,w,h)=>{
+    g2.scale(w/256,h/68); w=256; h=68;
     if (b.t === 'station') { g2.fillStyle = '#20323f'; g2.fillRect(0, 0, w, h); g2.fillStyle = '#b07a3a'; g2.fillRect(0, h - 8, w, 8); T(g2, b.nm + '站', 92, 30, 40, '#fff', 150); T(g2, b.en || '', 196, 32, 18, '#cfe0ea', 100, 600); }
     else if (b.t === 'guide') { g2.fillStyle = '#1d7a46'; g2.fillRect(0, 0, w, h); g2.strokeStyle = '#fff'; g2.lineWidth = 3; g2.strokeRect(4, 4, w - 8, h - 8); T(g2, b.nm, w / 2 - 20, 30, 38, '#fff', w - 70); T(g2, b.en || '', w / 2 - 20, 56, 13, '#fff', w - 70, 600); g2.fillStyle = '#fff'; g2.beginPath(); if (b.arrow === 'r') { g2.moveTo(w - 18, 34); g2.lineTo(w - 38, 14); g2.lineTo(w - 38, 26); g2.lineTo(w - 60, 26); g2.lineTo(w - 60, 42); g2.lineTo(w - 38, 42); g2.lineTo(w - 38, 54); } else { g2.moveTo(w - 40, 14); g2.lineTo(w - 22, 34); g2.lineTo(w - 32, 34); g2.lineTo(w - 32, 56); g2.lineTo(w - 48, 56); g2.lineTo(w - 48, 34); g2.lineTo(w - 58, 34); } g2.closePath(); g2.fill(); }
     else if (b.t === 'work') { for (let x = -h; x < w; x += 34) { g2.fillStyle = (x / 34) % 2 ? '#f47b20' : '#ffffff'; g2.beginPath(); g2.moveTo(x, h); g2.lineTo(x + 17, h); g2.lineTo(x + 17 + h, 0); g2.lineTo(x + h, 0); g2.fill(); } g2.fillStyle = 'rgba(200,30,30,0.92)'; g2.fillRect(46, 12, w - 92, h - 24); T(g2, '道路施工 請改道', w / 2, h / 2, 26, '#fff', w - 104); }
@@ -652,7 +677,7 @@ function buildNeihu(V, opt = {}) {
   // 地標的牌子（照參考照片：碧湖公園黑花崗岩金字、內湖國小白石牆、麗山國中紅褐、大港墘公園墨綠石碑、西湖圖書館灰白牆白字、湖光教會石頭額枋、港墘站金色站名）
   const LMS = [['bihu', 'stone', 'Bihu Park'], ['nhps', 'white', ''], ['lishan', 'red', ''], ['dgq', 'green', 'Dagangqian Park'], ['lib', 'grey', ''], ['church', 'frieze', ''], ['mrt', 'gold', 'GANGQIAN']]
     .filter(([k]) => N.lm[k]).map(([k, st, en]) => ({ k, st, en, nm: N.lm[k].nm }));
-  const SA = signAtlas(aniso, D.names, boards, LMS);
+  const SA = signAtlas(aniso, [...D.names,...trailNames.map(n=>[n,''])], boards, LMS);
   const SH = shopAtlas(aniso); // 第 76 批：每家店的招牌
   const lmUV = (k) => SA.uv['L' + LMS.findIndex((m) => m.k === k)];
   const bIdx = (pred) => boards.findIndex(pred);
@@ -1750,6 +1775,8 @@ function buildNeihu(V, opt = {}) {
     segD2(x,z,...b.P[0],...b.P[1])<16));
   const NS = nhStreetPrep({ N, nx, nz, names: D.names }); let nFix = 0; N.bld.forEach((b, bi) => { if (!b.fixedRow && NS.arcadeFix(b, bi)) nFix++; }); // 第 72 批：江南街、內湖路、環山路邊的房子照真的樓層、江南街補騎樓、一棟換成工地
   district.routes=nhFronts(N,D,nx,nz,inPoly);
+  district.blocks=nhDistrict(N,D,nx,nz,inPoly,NH_EXTRA_SHOPS);
+  district.blocks.drawn=0;
   N.bld.forEach((b, bi) => {
     if (b.lm || b.mrt) return; // 地標的房子（西湖圖書館、湖光教會）：下面自己做
     if (b.site) { nb++; return; } // 第 72 批：工地（nhstreet.js 自己蓋）
@@ -1792,7 +1819,9 @@ function buildNeihu(V, opt = {}) {
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
     const ov = b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
-      street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz); if (ov) { bf = ov.fl; top = gh + (bf - 1) * 3.2 + (hh(bi, 71) - 0.5) * 0.3; } // 第 72 批：三條街邊的房子照真的樓層（照片裡 4～15 樓）
+      street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz) ||
+      (b.blockFaces ? {fl:clamp(b.blockLevels||b.f,1,18)} : null);
+    if (ov) { bf = ov.fl; top = gh + (bf - 1) * 3.2 + (hh(bi, 71) - 0.5) * 0.3; } // 第 72 批：三條街邊的房子照真的樓層（照片裡 4～15 樓）
     if (ov && bf===1) top=gh;
     const one = !ov && b.f <= 1 && b.h <= 2; // 一層樓的房子：牆一次到屋頂
     const st = ov && ov.st != null ? ov.st : b.st, base = VAR ? (LIGHT_ST.has(st) ? TINTS[Math.floor(hh(bi, 72) * TINTS.length)] : WHITE) : STY_COL[st] || WHITE, tint = VAR ? 0.88 + hh(bi, 2) * 0.18 : 0.9 + hh(bi, 2) * 0.16, col = shade(base, tint), low = shade(col, VAR ? 0.86 : 0.78), gcell = GROUND_OF[st] ?? 15;
@@ -1808,12 +1837,16 @@ function buildNeihu(V, opt = {}) {
     for (let i = 0; i < n; i++) {
       const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.05) continue;
       const ca = C[i], cc = C[(i + 1) % n], Lc = Math.hypot(cc[0] - ca[0], cc[1] - ca[1]), e = b.e[i] || 0;
-      const route = !school && b.fronts?.[i];
+      const route = !school && b.fronts?.[i], block = !school && b.blockFaces?.[i];
       const front = e > 0 || (faceR ? faceR[i] : b.gen ? i === 0 : !anyE);
       const shopCell = VAR ? SHOP_CELLS[Math.floor(hh(bi, 10 + i) * SHOP_CELLS.length)] : 12 + Math.floor(hh(bi, 10 + i) * 3), wcell = e ? shopCell : !VAR ? gcell : front ? fCell : sCell;
       // 第 76 批：店的招牌（每家一個，照順序輪 340 種）貼在店面貼圖那條深色的底框前面（貼圖的 6～62 px → 牆高的 0.75～0.976）；三條街臨路的一樓 nhstreet.js 會掛燈箱，那裡不貼
       const lbox = !!(VAR && e && !b.lm && !b.back && !b.site && L >= 3.5 && !(b.gen && i !== 0) && (b.gen || e >= 1) && NS.fronting((a[0] + c[0]) / 2 + (c[1] - a[1]) / L * 2, (a[1] + c[1]) / 2 - (c[0] - a[0]) / L * 2, 6));
-      const shopAt = (x0, z0, x1, z1, y1) => { if (!VAR || !e || lbox || b.back) return; const Lw = Math.hypot(x1 - x0, z1 - z0); if (Lw < 2.2) return; const ux = (x1 - x0) / Lw, uz = (z1 - z0) / Lw;
+      const shopAt = (x0, z0, x1, z1, y1) => { if (!VAR || !e || lbox || b.back) return;
+        if (block?.shops) {
+          const t=(((x0+x1)/2-ca[0])*(cc[0]-ca[0])+((z0+z1)/2-ca[1])*(cc[1]-ca[1]))/(Lc*Lc);
+          if (block.shops[Math.floor(t*block.shops.length)]!=null) return;
+        } const Lw = Math.hypot(x1 - x0, z1 - z0); if (Lw < 2.2) return; const ux = (x1 - x0) / Lw, uz = (z1 - z0) / Lw;
         shopPl.push({ x: (x0 + x1) / 2 + uz * 0.05, z: (z0 + z1) / 2 - ux * 0.05, ux, uz, w: Math.min(Lw - 0.25, 5.8), y0: y1 * 0.75, y1: y1 * 0.976, fx: uz, fz: -ux, s: shopN++ }); };
       // 第 28 批：長的店面、長的一排住家，每 6 公尺換一家（不然整排都是同一家店）
       const gWall = (x0, z0, x1, z1, y1, Lw, u1) => {
@@ -1838,6 +1871,19 @@ function buildNeihu(V, opt = {}) {
         if (top > gw + 0.01) wallQ(g, a[0], a[1], c[0], c[1], gw, top, 0, Math.max(1, Math.round(L / 6)), 0, (top - gw) / 6.4, school === 'lishan' ? 24 : upSt, col, col);
       }
       if (route) avenueWall(g,a,c,ca,cc,gh,top,bf,bi+i,e===2,route,st);
+      else if (block && Lc>1) {
+        const F=facade(g,a,c), G=facade(g,ca,cc);
+        nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
+        block.shops?.forEach((id,j,slots)=>{
+          if (id==null) return;
+          const [,,name,kind]=NH_EXTRA_SHOPS[id], span=L/slots.length,w=Lc/slots.length,u=(j+.5)*span;
+          nhStoreBay(G,(j+.5)*w,w,gh,kind,id);
+          F.box(u,.2,span-.09,.42,gh-1.04,gh-.08,[53,56,62]);
+          const [x,z]=F.pt(u,.43);
+          avenuePlates.push([x,gh-.56,z,F.ux,F.uz,span-.17,.89,SH.uv['店'+name],F.uz,-F.ux]);
+          district.blocks.drawn++;
+        });
+      }
       else if (NH_VARIETY && !school && !b.back && L>=3.8 && Lc>=3.8 && bf>=2 && onJiangnan(a,c,L)) {
         shopHouse(g,a,c,ca,cc,gh,top,bf,bi+i,e===2);
       } else if (VAR) { // 第 28 批：店門口的遮雨棚、牆上的冷氣
@@ -1845,7 +1891,7 @@ function buildNeihu(V, opt = {}) {
         if (e === 1 && L >= 2.5 && hh(bi, 80 + i) < 0.72) awning(g, a, c, L, ux, uz, ox, oz, 1.1 + 0.5 * hh(bi, 81 + i), hh(bi, 82 + i), hh(bi, 83 + i));
         if (!e && L >= 2.5 && hh(bi, 90 + i) < (front ? 0.5 : 0.3)) { const t = 0.2 + 0.6 * hh(bi, 91 + i); boxG(g, a[0] + (c[0] - a[0]) * t + ox * 0.2, a[1] + (c[1] - a[1]) * t + oz * 0.2, 0.42, 0.17, rotOf(ux, uz), 2.2, 2.75, [226, 224, 216], 20); }
       }
-      if (!route && bf>1 && L>=4.8 && (school || street)) {
+      if (!route && !block && bf>1 && L>=4.8 && (school || street)) {
         const u = (c[0]-a[0])/L, v = (c[1]-a[1])/L;
         const offset = station ? (across(a)+across(c))*0.5 : 0;
         if (school || (Math.abs(offset)<46 && (e || (u*station.ux+v*station.uz)*offset>0)))
@@ -1863,7 +1909,7 @@ function buildNeihu(V, opt = {}) {
         }
       }
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
-      if (!route && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
+      if (!route && !block?.shops && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
         const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
       }
     }
@@ -2415,6 +2461,43 @@ function buildNeihu(V, opt = {}) {
     boxG(bank('wall', sx, sz, TB), sx, sz, 0.08, 0.08, 0, 0, 3.4, [160, 166, 170], 20); colliders.push({ t: 'circle', x: sx, z: sz, r: 0.15, h: 3.4 });
     if (uv) plate(sx, 3.0, sz - 0.12, -1, 0, 3.6, 0.96, uv, false); // 正面朝北（往南開過來的人看得到）
   }
+  district.signs=nhLaneSigns(N,D,SA,bigSigns,nx,nz,roadAt,
+    (x,z)=>typeof vdNear==='function' && vdNear(x,z,2) && !N.inBig(x,z,.4) && !mrtHits(KO,[[x,z]]),
+    plate,boxG,bank,TB,inBox);
+  // 外圍步道不進汽車路網，路面略低於道路，交會處讓車道標線保持完整。
+  const signedPaths=new Set();
+  for (const [name,kind,width,pts] of D.trails) {
+    const P=[];
+    for (let j=0;j<pts.length;j+=2) P.push([AX+pts[j]/10,AZ+pts[j+1]/10]);
+    const bike=kind==='cycleway', gate=kind==='private';
+    const col=bike?[134,196,164]:gate?[155,159,164]:[235,210,182];
+    strip('walk',P,width,.026,col,2,TG);
+    if (bike) strip('walk',P,.075,.028,WHITE,2,TG);
+    for (const [x,z] of P) disc('walk',x,z,width/2,.026,col,2);
+    N.trees=N.trees.filter(([x,z])=>!P.some((p,j)=>j && segD2(x,z,...P[j-1],...p)<(width/2+.35)**2));
+    for (let i=1;i<P.length && !signedPaths.has(name);i++) {
+      const F=facade(null,P[i-1],P[i]);
+      if (F.L<2) continue;
+      const t=Math.min(7,F.L*.65), [x,z]=F.pt(t,width/2+.22), near=roadAt(x,z);
+      if (!inBox(x,z,.5) || (near && near.d<near.r.w/2+.4)) continue;
+      const g=bank('wall',x,z,TB);
+      boxG(g,x,z,.055,.055,0,0,2.5,[104,114,116],20);
+      plate(x,2.33,z,F.uz,-F.ux,1.86,.35,SA.uv['n'+(D.names.length+trailNames.indexOf(name))]);
+      if (gate) {
+        boxG(g,x,z,.16,.16,0,0,1.16,[218,145,41],20);
+        const G=facade(g,P[i-1],P[i]), [gx,gz]=G.pt(t,0);
+        G.box(t,0,.1,width+.42,.9,1,[244,242,216]);
+        for (let j=-3;j<=3;j++) G.box(t,j*.56,.12,.22,.89,1.01,[208,47,38]);
+        colliders.push({t:'box',x:gx,z:gz,hx:.1,hz:width/2,rot:rotOf(G.ux,G.uz),h:1});
+      }
+      signedPaths.add(name);
+    }
+  }
+  // 文德路加油站的北側通道（OSM way 1540898747）。兩端接出入口，站內不帶導航車流。
+  const forecourt=[[649.4,121],[670,121],[670.8,134.2]].map(([x,z])=>[AX+x,AZ+z]);
+  strip('road',forecourt,6,.026,ASPH2,8,TG);
+  for (const [x,z] of forecourt) disc('road',x,z,3,.026,ASPH2,8);
+  district.signedPaths=signedPaths.size;
   for (const bar of N.bars) { // 施工欄杆
     { const k = VD_PATH.n - 1; if (Math.hypot(bar.p[0] - VD_PATH.X[k], bar.p[1] - VD_PATH.Z[k]) < 30) continue; } // 第 91 批：高架橋從這條巷子的盡頭下來：不封起來
     const ux = Math.cos(bar.ang), uz = Math.sin(bar.ang), vx = -uz, vz = ux, w = N.inBig(bar.p[0], bar.p[1], 1) ? Math.max(bar.w, NH_BIG_W + 0.4) : bar.w, uv = SA.uv['b' + bIdx((b) => b.t === 'work')], gw = bank('wall', bar.p[0], bar.p[1], TB);
