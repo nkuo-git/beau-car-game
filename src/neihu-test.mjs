@@ -467,9 +467,9 @@ const area = I1.info.district;
 check(area.signs.named>=190 && area.signs.missing.length===0 && area.signedPaths===6,
   '路牌涵蓋所有路名，另含六條非導航通道 '+JSON.stringify(area.signs)+' paths '+area.signedPaths);
 const blocks=area.blocks;
-check(blocks.observed>=20 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
+check(blocks.observed>=129 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
   '內湖臨街外牆、街景核對立面和樓層 '+JSON.stringify(blocks));
-check(blocks.shops>=115 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
+check(blocks.shops>=156 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
 const bihu=await p.evaluate(()=>{
   const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];

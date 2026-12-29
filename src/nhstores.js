@@ -1,5 +1,5 @@
 // 地圖資料 © OpenStreetMap 貢獻者（ODbL）。依 neihu3.osm.gz 店家節點換算，部分店面依目視街景補充。店名用諧音。
-// 世界座標 x、z（公尺）、招牌、類別。按 x、z 排序，同名連鎖店各保留實際位置。
+// 世界座標 x、z（公尺）、招牌、類別、選填雨棚色。按批次追加，既有店家優先配對，同名連鎖店各保留實際位置。
 export const NH_EXTRA_SHOPS = [
   [37.3,1237.1,'喫茶去','food'],
   [47.9,1421.5,'王稻銀行','bank'],
@@ -136,7 +136,37 @@ export const NH_EXTRA_SHOPS = [
   [1465.5,1605.6,'七宜便利店','mart'],
   [1465.8,1570.7,'噹口牛肉麵','food'],
   [1465.9,1407.5,'布格漢堡','food'],
-  [1478.5,1495.3,'楊光自助餐','food']
+  [1478.5,1495.3,'楊光自助餐','food'],
+  // 文德站東側連排店面。x 依街景定位，z 取文德路臨街牆線。
+  [1609,1179,'八芳雲吉鍋貼','food'],
+  [1617,1177,'東趣釣具','fishing'],
+  [1632,1175,'立昂動物醫院','clinic'],
+  [1640,1174,'詠森木材行','lumber'],
+  [1674,1169,'光揚機車','scooter'],
+  [1681,1167,'聯豐汽車','auto'],
+  [1688,1166,'燦城汽車','auto'],
+  [1695,1165,'弘瑋電子招牌','sign'],
+  // 文德路兩側街景。無法辨識品牌的店面只標業別。
+  [916,1232,'郵局','post'],
+  [922,1232,'大慷家具名品寢具','bedding'],
+  [965,1231,'柯林助聽器','clinic'],
+  [980,1231,'台北富幫銀行','bank'],
+  [1050,1188,'鹽酥雞','food'],
+  [1146,1191,'永情房屋','estate'],
+  [1215,1229,'大澍藥局','clinic'],
+  [1248,1189,'博仕助聽器','clinic'],
+  [1392,1186,'信議房屋','estate'],
+  [1478,1185,'牙醫診所','clinic'],
+  // 內湖路一段 737 巷、19 弄與麗山街 348 巷。
+  [828,1008,'全佳便利店','mart','blue'],
+  [790,1130,'康時美藥妝','retail'],
+  [793,1115,'醬佬大刈包','food'],
+  [316,819,'拓仁補習班','school'],
+  [253,804,'菲洛索菲亞咖啡','tea'],
+  // 文德路 90 巷南側，從早餐店往東。
+  [1184,1373,'美好時光早餐','food'],
+  [1192,1373,'內湖購好慷團購','retail'],
+  [1201,1373,'亞瑪哈機車','scooter']
 ];
 
 // 招牌由外層另畫。門框、玻璃、陳列逐層往街面移，只有凸出的檯面等用盒子。
@@ -186,14 +216,101 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
       G.face(x,.25,pane*.7,1.05,1.28,ink);
       for (const s of [-1,1]) G.face(x+s*pane*.17,.28,pane*.3,1.06,1.17,gold);
     }
+  } else if (kind==='fishing') {
+    // 直立釣竿架，捲線器和不同色的竿尾。
+    G.face(x,.15,pane,.24,.48,wood);
+    G.face(x,.15,pane,1.04,1.1,steel);
+    const n=Math.max(2,Math.min(8,Math.floor(pane/.25))), step=pane/n;
+    for (let j=0;j<n;j++) {
+      const u=x+(j+.5-n/2)*step, y=high-.09*(j%3);
+      G.face(u,.18,.034,.32,y,ivory);
+      G.face(u,.21,.041,y-.18,y,j%2 ? gold : brick);
+      G.face(u+.035,.22,.10,.53,.64,steel);
+    }
+  } else if (kind==='lumber') {
+    // 後排直板、前排平疊的長料。
+    for (let j=0;j<7;j++) {
+      const y=high-.11*((j*3)%4);
+      G.face(x+(j-3)*pane/7,.16,pane*.135,.2,y,j%2 ? wood : [195,140,87]);
+    }
+    for (let j=0;j<4;j++) {
+      const y=.18+j*.14;
+      G.box(x,.27,pane*(.98-.05*j),.36,y,y+.125,j%2 ? [215,167,112] : wood);
+    }
+  } else if (kind==='scooter') {
+    // 櫥窗內的側面機車，前後輪、車殼、坐墊和把手。
+    const s=Math.min(1,pane/2);
+    for (const k of [-1,1]) {
+      const u=x+k*.63*s;
+      G.face(u,.16,.47*s,.24,.53,ink);
+      G.face(u,.17,.31*s,.15,.62,ink);
+      G.face(u,.19,.20*s,.29,.49,steel);
+    }
+    G.face(x,.21,1.24*s,.53,.66,brick);
+    G.face(x-.42*s,.22,.76*s,.64,.9,brick);
+    G.face(x-.42*s,.24,.75*s,.9,.99,ink);
+    G.face(x+.54*s,.23,.19*s,.58,1.18,brick);
+    G.face(x+.47*s,.25,.44*s,1.17,1.24,steel);
+    G.face(x+.66*s,.26,.13*s,1.04,1.15,ivory);
+  } else if (kind==='sign') {
+    // 電子招牌樣品：點陣箭頭和兩條彩色燈帶。
+    const p=Math.min(pane/10,.24);
+    G.box(x,.2,pane,.2,.35,high,ink);
+    for (const k of [-1,1]) G.face(x,.32,pane*.94,.84+k*.42,.89+k*.42,k<0 ? [61,211,215] : gold);
+    for (let j=-4;j<=4;j++) G.face(x+j*p,.33,p*.61,.82,.92,[255,84,60]);
+    for (const k of [-1,1]) for (let j=1;j<=2;j++)
+      G.face(x+(4-j)*p,.33,p*.61,.82+k*j*.14,.92+k*j*.14,[255,84,60]);
   } else if (kind==='mart' || kind==='retail') {
     const goods=[gold,green,brick,ivory], mart=kind==='mart';
+    // 本店獨有的藍棚，沿用連鎖招牌。棚頂低於店名底板 6 公分。
+    if (mart && NH_EXTRA_SHOPS[seed]?.[4]==='blue') {
+      G.box(center,.44,w,.88,top-.12,top,[41,103,168]);
+      G.face(center,.895,w,top-.19,top-.12,[26,65,129]);
+      G.face(center,.9,w,top-.12,top-.095,ivory);
+    }
     for (let r=0;r<(mart ? 3 : 2);r++) {
       const y=.31+r*(mart ? .38 : .53);
       G.face(x,.16,pane,y,y+.065,steel);
       for (let i=0;i<3;i++) {
         G.face(x+(i-1)*pane*.31,.19,pane*.27,y+.065,y+(mart ? .33 : .46),goods[(seed+r+i)&3]);
       }
+    }
+  } else if (kind==='school') {
+    // 補習班的磨砂玻璃腰帶與課表公告欄。
+    G.face(x,.14,pane,.18,1.03,[168,193,201]);
+    G.face(x,.16,pane,.87,1.03,[36,75,124]);
+    const board=Math.min(1.65,pane);
+    G.face(x,.16,board,1.09,high,wood);
+    for (let j=-1;j<=1;j++) {
+      const u=x+j*board*.31;
+      G.face(u,.18,board*.275,1.13,high-.04,ivory);
+      G.face(u,.2,board*.22,high-.16,high-.09,j===0 ? brick : green);
+    }
+  } else if (kind==='post') {
+    // 郵局綠色腰帶與紅綠雙投遞箱。
+    G.face(x,.14,pane,1.23,high,green);
+    const slot=Math.min(.48,pane/2);
+    for (const k of [-1,1]) {
+      const u=x+k*slot/2;
+      G.box(u,.24,slot*.94,.32,.18,1.18,k<0 ? green : brick);
+      G.face(u,.415,slot*.74,.95,1.02,ink);
+      G.face(u,.415,slot*.57,.70,.86,ivory);
+    }
+  } else if (kind==='bedding') {
+    // 寢具展示床、靠枕與折毯。
+    const bed=Math.min(2.4,pane);
+    G.face(x,.14,bed,.2,1.26,wood);
+    G.box(x,.23,bed,.36,.19,.67,ivory);
+    G.face(x,.43,bed*.96,.24,.48,[115,153,157]);
+    for (const k of [-1,1]) G.face(x+k*bed*.24,.19,bed*.43,.67,1.01,[247,239,218]);
+  } else if (kind==='estate') {
+    // 房仲櫥窗兩排物件卡。
+    const cols=Math.max(1,Math.min(5,Math.round(pane/.65))), step=pane/cols;
+    for (let j=0;j<cols;j++) for (let r=0;r<2;r++) {
+      const u=x+(j+.5-cols/2)*step, y=.39+r*.5;
+      G.face(u,.15,step*.9,y,y+.43,ivory);
+      G.face(u,.18,step*.72,y+.15,y+.38,(j+r)%2 ? green : [93,135,158]);
+      G.face(u,.18,step*.6,y+.05,y+.10,brick);
     }
   } else if (kind==='bank') {
     const m=Math.min(.85,pane);

@@ -22,9 +22,10 @@ import { HOME_SITES, homeFront } from './village.js';
 import { TOWER_RAMP } from './tower.js';
 import { NTUN_LINK } from './hills.js'; // 第 85 批：內湖隧道（彎的）的中線
 import { nhPass, nhSchoolSign } from './nhpass.js';
+import { nhSlope } from './nhslope.js';
 import { nhWende, nhArcWindow } from './nhwende.js';
-import { nhObservedWall, nhShowroom } from './nhobserved.js';
-import { nhTrim } from './nhsurvey.js';
+import { nhObservedWall, nhShowroom, nhHomeFront } from './nhobserved.js';
+import { nhTrim, nhSpecialFace } from './nhsurvey.js';
 import { nhBlockWall } from './nhblocks.js';
 import { nhDistrict } from './nhdistrict.js';
 import { nhLaneSigns } from './nhsigns.js';
@@ -633,6 +634,7 @@ function buildNeihu(V, opt = {}) {
   const T0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const aniso = opt.renderer ? Math.min(8, opt.renderer.capabilities.getMaxAnisotropy()) : 4;
   const N = readData(), AX = N.AX, AZ = N.AZ, [BX0, BZ0, BX1, BZ1] = N.box;
+  const drawSlope = nhSlope(N);
   const ND = N.nodes, nx = (i) => ND[i * 2], nz = (i) => ND[i * 2 + 1];
   // 第 92 批：高架橋下來那條（成功路二段456巷）→ 陽光街 → 文德路208巷 → 文德路 變成大馬路（Nick「原本最後面的那條交流道下去後要過一個ETC站出去後的內湖請做大馬路」）：
   //   一邊兩線＋人行道 3.6 公尺；壓到的房子不蓋（N.bigGone）、路面上的樹、招牌、機車不放（N.mrtIn 也看 N.inBig）
@@ -759,6 +761,7 @@ function buildNeihu(V, opt = {}) {
   }
   // 平的多邊形（從上面看朝上）：三角化
   const V2 = (p) => new THREE.Vector2(p[0], p[1]);
+  drawSlope({bank, TB, facade, quad3, cylG});
   function flatPoly(g, P, y, uvS, c, cell = 0, down = false) {
     const tri = THREE.ShapeUtils.triangulateShape(P.map(V2), []); if (!tri.length) return;
     g.grow(P.length, tri.length * 3); const k = g.v;
@@ -1848,7 +1851,7 @@ function buildNeihu(V, opt = {}) {
       const shopCell = VAR ? SHOP_CELLS[Math.floor(hh(bi, 10 + i) * SHOP_CELLS.length)] : 12 + Math.floor(hh(bi, 10 + i) * 3), wcell = e ? shopCell : !VAR ? gcell : front ? fCell : sCell;
       // 第 76 批：店的招牌（每家一個，照順序輪 340 種）貼在店面貼圖那條深色的底框前面（貼圖的 6～62 px → 牆高的 0.75～0.976）；三條街臨路的一樓 nhstreet.js 會掛燈箱，那裡不貼
       const lbox = !!(VAR && e && !b.lm && !b.back && !b.site && L >= 3.5 && !(b.gen && i !== 0) && (b.gen || e >= 1) && NS.fronting((a[0] + c[0]) / 2 + (c[1] - a[1]) / L * 2, (a[1] + c[1]) / 2 - (c[0] - a[0]) / L * 2, 6));
-      const shopAt = (x0, z0, x1, z1, y1) => { if (!VAR || !e || lbox || b.back) return;
+      const shopAt = (x0, z0, x1, z1, y1) => { if (!VAR || !e || lbox || b.back || block?.ref?.individual) return;
         if (block?.shops) {
           const t=(((x0+x1)/2-ca[0])*(cc[0]-ca[0])+((z0+z1)/2-ca[1])*(cc[1]-ca[1]))/(Lc*Lc);
           if (block.shops[Math.floor(t*block.shops.length)]!=null) return;
@@ -1883,9 +1886,17 @@ function buildNeihu(V, opt = {}) {
         const bay=(frame,j,n)=>facade(g,frame.pt(j*frame.L/n,0),frame.pt((j+1)*frame.L/n,0));
         if (ref) {
           // 商場基座的二樓另畫拱窗、百葉和廣告，住宅陽台從三樓才開始。
-          const podium=trim==='arch' || trim==='burger';
+          const podium=trim==='arch' || trim==='burger' || trim==='stoneTower';
           const upper=podium && bf>1 ? gh+(top-gh)/(bf-1) : gh;
-          nhObservedWall(F,G,upper,top,podium ? bf-1 : bf,bi+i,ref.style,ref.hex);
+          if (trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
+            const count=ref.detail && L>28 ? Math.ceil(L/14) : 1;
+            for (let j=0;j<count;j++) nhObservedWall(count===1?F:bay(F,j,count),G,upper,top,podium ? bf-1 : bf,bi+i+j,ref.style,ref.hex,ref.detail);
+          }
+          if (trim==='home' && !block.shops) {
+            const n=Math.ceil(G.L/10);
+            for (let j=0;j<n;j++) nhHomeFront(bay(G,j,n),gh,bi+i+j,ref.detail);
+          }
+          if (ref.plain && trim!=='home') nhSpecialFace(F,G,gh,top,trim,ref.hex);
           nhTrim(F,G,gh,top,bf,trim);
           if (trim==='arch') nhArcWindow(F,gh,top,bf);
           if (trim==='burger') F.face(L/2,.28,L,gh,upper,[211,181,168]);
@@ -1929,7 +1940,7 @@ function buildNeihu(V, opt = {}) {
         }
       }
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
-      if (!route && !block?.shops && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
+      if (!route && !block?.shops && !block?.ref?.individual && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
         const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
       }
     }
@@ -1937,7 +1948,9 @@ function buildNeihu(V, opt = {}) {
     flatPoly(g, P, top, 6, VAR ? shade(ROOF_COL[hh(bi, 3) < 0.6 ? 0 : hh(bi, 3) < 0.85 ? 1 : 2], 0.92 + hh(bi, 4) * 0.1) : shade([235, 233, 228], 0.9 + hh(bi, 3) * 0.15), 18);
     // 一樓的頂點顏色暗一點已經有了；頂樓加蓋、水塔、樓梯間
     const rc = b.rect;
-    if (VAR) roofBits(g, b, bi, P, n, rc, top, col, sCell, anyE);
+    // 低矮廟門和鐵皮屋用自己的金屬簷口，不再疊出住宅窗戶或加蓋。
+    const metalRoof = bf===1 && b.blockFaces?.some(f=>f?.ref?.trim==='shrine' || f?.ref?.trim==='tin');
+    if (VAR && !metalRoof) roofBits(g, b, bi, P, n, rc, top, col, sCell, anyE);
     if (rc && !b.back && bf >= 3 && !VAR) {
       const [rx, rz, hx, hz, rot] = rc, ux = Math.cos(rot), uz = -Math.sin(rot), vx = -uz, vz = ux;
       if (resSt.has(st) && bf <= 8 && hh(bi, 4) < 0.45 && hx > 3 && hz > 3) { // 頂樓加蓋（鐵皮屋）
