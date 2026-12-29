@@ -21,6 +21,10 @@ import { NEIHU_DATA } from './neihu-data.js';
 import { HOME_SITES, homeFront } from './village.js';
 import { TOWER_RAMP } from './tower.js';
 import { NTUN_LINK } from './hills.js'; // 第 85 批：內湖隧道（彎的）的中線
+import { nhPass, nhSchoolSign } from './nhpass.js';
+import { nhWende, nhArcWindow } from './nhwende.js';
+import { nhObservedWall, nhShowroom } from './nhobserved.js';
+import { nhTrim } from './nhsurvey.js';
 import { nhBlockWall } from './nhblocks.js';
 import { nhDistrict } from './nhdistrict.js';
 import { nhLaneSigns } from './nhsigns.js';
@@ -384,7 +388,9 @@ function shopAtlas(aniso) {
     const i=extraNames.size;
     if (i>=160) throw new Error('街區招牌超出貼圖');
     extraNames.add(name);
-    const bg={bank:'#066e71',clinic:'#1476a7',auto:'#292e37',tea:'#276455',beauty:'#793d65',
+    const observed={'摩絲漢堡':'#bc2b36','星巴客咖啡':'#262424','彼德好咖啡':'#1e3760','程大文理':'#c1861e',
+      '泰迴味':'#24201c','全佳便利店':'#1b775b','安淇兒婦嬰':'#b21922','蔬禾餐館':'#77797a','燦崑電器':'#254889'};
+    const bg=observed[name]||{bank:'#066e71',clinic:'#1476a7',auto:'#292e37',tea:'#276455',beauty:'#793d65',
       mart:'#13725a',office:'#324866'}[kind]||['#a72823','#873d1f','#825126','#253751'][i%4];
     reg('店'+name,i%16*120,1044+Math.floor(i/16)*28,120,28,(p,w,h)=>{
       p.fillStyle=bg; p.fillRect(0,0,w,h);
@@ -1818,7 +1824,7 @@ function buildNeihu(V, opt = {}) {
     const lakeRoad = roadAtH && !school && !b.back && cx>960 && cx<1640 && cz>490 && cz<1020 && roadAtH(cx,cz);
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
-    const ov = b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
+    const ov = b.observedLevels && !school ? {fl:b.observedLevels} : b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
       street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz) ||
       (b.blockFaces ? {fl:clamp(b.blockLevels||b.f,1,18)} : null);
     if (ov) { bf = ov.fl; top = gh + (bf - 1) * 3.2 + (hh(bi, 71) - 0.5) * 0.3; } // 第 72 批：三條街邊的房子照真的樓層（照片裡 4～15 樓）
@@ -1873,14 +1879,28 @@ function buildNeihu(V, opt = {}) {
       if (route) avenueWall(g,a,c,ca,cc,gh,top,bf,bi+i,e===2,route,st);
       else if (block && Lc>1) {
         const F=facade(g,a,c), G=facade(g,ca,cc);
-        nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
+        const ref=block.ref, trim=ref?.trim;
+        const bay=(frame,j,n)=>facade(g,frame.pt(j*frame.L/n,0),frame.pt((j+1)*frame.L/n,0));
+        if (ref) {
+          // 商場基座的二樓另畫拱窗、百葉和廣告，住宅陽台從三樓才開始。
+          const podium=trim==='arch' || trim==='burger';
+          const upper=podium && bf>1 ? gh+(top-gh)/(bf-1) : gh;
+          nhObservedWall(F,G,upper,top,podium ? bf-1 : bf,bi+i,ref.style,ref.hex);
+          nhTrim(F,G,gh,top,bf,trim);
+          if (trim==='arch') nhArcWindow(F,gh,top,bf);
+          if (trim==='burger') F.face(L/2,.28,L,gh,upper,[211,181,168]);
+        } else nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
         block.shops?.forEach((id,j,slots)=>{
           if (id==null) return;
           const [,,name,kind]=NH_EXTRA_SHOPS[id], span=L/slots.length,w=Lc/slots.length,u=(j+.5)*span;
           nhStoreBay(G,(j+.5)*w,w,gh,kind,id);
-          F.box(u,.2,span-.09,.42,gh-1.04,gh-.08,[53,56,62]);
-          const [x,z]=F.pt(u,.43);
-          avenuePlates.push([x,gh-.56,z,F.ux,F.uz,span-.17,.89,SH.uv['店'+name],F.uz,-F.ux]);
+          if (trim==='mall' || trim==='burger')
+            nhWende(bay(F,j,slots.length),bay(G,j,slots.length),gh,top,bf,name);
+          if (trim==='cars') nhShowroom(bay(F,j,slots.length),bay(G,j,slots.length),gh,top);
+          const [left,right]=block.insets?.[j]||[0,0], mid=u+(left-right)/2, width=span-left-right;
+          F.box(mid,.2,width-.09,.42,gh-1.04,gh-.08,[53,56,62]);
+          const [x,z]=F.pt(mid,.43);
+          avenuePlates.push([x,gh-.56,z,F.ux,F.uz,width-.17,.89,SH.uv['店'+name],F.uz,-F.ux]);
           district.blocks.drawn++;
         });
       }
@@ -2438,6 +2458,7 @@ function buildNeihu(V, opt = {}) {
     }
   }
   for (const s of N.nsigns) { // 公園、學校的牌子（路邊，矮的）
+    nhSchoolSign(s);
     const bi = bIdx((b) => b.nm === s.nm), uv = SA.uv['b' + bi]; if (!uv) continue; const ux = Math.cos(s.ang), uz = Math.sin(s.ang);
     boxG(bank('wall', s.p[0], s.p[1], TB), s.p[0], s.p[1], 1.55, 0.18, rotOf(ux, uz), 0, 1.0, s.t === 'school' ? [190, 180, 170] : [150, 146, 136], 20);
     plate(s.p[0], 1.42, s.p[1], ux, uz, 2.9, 0.78, uv, true); colliders.push({ t: 'box', x: s.p[0], z: s.p[1], hx: 1.55, hz: 0.25, rot: rotOf(ux, uz), h: 1.8 });
@@ -3548,6 +3569,7 @@ function buildNeihu(V, opt = {}) {
   }
   update.x = 0; update.y = 0; update.z = 0;
 
+  district.replacedArcades=nhPass(N,colliders,GB);
   const info = { district, meshes, tris: Math.round(tris), colliders: colliders.length, bigSigns: bigSigns.length, buildings: nb, arcades: nArc, sheds: nShed, shopSigns: vSigns.length, shops: { plates: shopPl.length, total: shopN, v: vSigns.length, names: SH.names.length, tints: tintSet.size }, trees: N.trees.length - nSkipT, street: NSB.info, fixArc: nFix, big: { roads: N.big.map((r) => D.names[r.nm]?.[0]), gone: N.bigGone, moved: N.bigMoved }, ms: 0, at: [AX, AZ], box: [BX0, BZ0, BX1, BZ1] };
   if (V.info) V.info.neihu = info;
   if (NSB.poles.length) V.poles = (V.poles || []).concat(NSB.poles); // 第 72 批：內湖的路燈（look.js 晚上最近的幾支真的有光）

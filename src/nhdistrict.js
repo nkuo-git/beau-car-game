@@ -1,7 +1,8 @@
+import { nhSurvey } from './nhsurvey.js';
 // 用既有路網選面向街道的牆，保留手工街屋、校園和地標。只在建城時用這些索引。
 export function nhDistrict(N,D,nx,nz,inPoly,shops) {
   const roads=new Map(), lots=new Map(), walls=new Map(), streets=new Set();
-  const stats={buildings:0,faces:0,levels:0,shops:0,styles:{}};
+  const stats={observed:0,buildings:0,faces:0,levels:0,shops:0,styles:{}};
   const cell=x=>Math.floor(x/32), key=(i,j)=>i*1024+j;
   function add(grid,entry,x,z,X,Z,m) {
     for (let i=cell(Math.min(x,X)-m);i<=cell(Math.max(x,X)+m);i++)
@@ -56,7 +57,11 @@ export function nhDistrict(N,D,nx,nz,inPoly,shops) {
         /瑞光路|洲子街|堤頂大道|陽光街|瑞湖街/.test(name)?'office':
         /麗山街|文德路|港華街|文湖街/.test(name)?'market':road.cls>=4?'lane':'avenue';
       if (!b.blockFaces) { b.blockFaces=[]; stats.buildings++; }
-      const face={nm,style};
+      const ref=nhSurvey(name,x,z,u,v), face={nm,style,ref};
+      if (ref) {
+        stats.observed++;
+        if (ref.fl) b.observedLevels=ref.fl;
+      }
       b.blockFaces[i]=face;
       stats.faces++; stats.styles[style]=(stats.styles[style]||0)+1;
       if (name) streets.add(nm);
@@ -82,7 +87,7 @@ export function nhDistrict(N,D,nx,nz,inPoly,shops) {
           const a=X+(k+.5)*w*u,c=Z+(k+.5)*w*v;
           if (Math.hypot(a+.43*v-x,c-.43*u-z)>16 || hidden(b,a,c,u,v,best)) continue;
         }
-        score=s; result={b,face,k,count};
+        score=s; result={b,face,k,count,f};
       }
     }
     return result;
@@ -98,6 +103,17 @@ export function nhDistrict(N,D,nx,nz,inPoly,shops) {
     if (!m) return;
     const slots=m.face.shops ||= Array(m.count).fill(null);
     slots[m.k]=id; stats.shops++;
+    // 挨著轉角的招牌，沿邊向內縮到不碰鄰棟的位置。
+    const {b,f,face,k,count}=m, span=f.L/count;
+    const clipped=side=>{
+      for (let d=0;d<span*.48;d+=.15) {
+        const t=span*(k+.5)+side*(span/2-.08-d);
+        if (!hidden(b,f.x+f.u*t,f.z+f.v*t,f.u,f.v,1.1)) return d;
+      }
+      return span*.48;
+    };
+    const left=clipped(-1),right=clipped(1);
+    if (left || right) (face.insets ||= [])[k]=[left,right];
   });
   return {...stats,streets:streets.size};
 }
