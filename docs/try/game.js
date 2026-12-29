@@ -23591,7 +23591,8 @@ function nhLaneFront(F,G,gh,top,bf,trim) {
     }
     for (const k of [-1,1]) G.box(m+k*(m-.16),.14,.32,.28,0,gh,brick);
     if (blue) {
-      G.box(m,.17,w,.34,gh-.95,gh-.83,tile);
+      // 梁端各讓 12 毫米，背面前移 1 公分，正面仍在 .34。
+      G.box(m,.175,w-.024,.33,gh-.95,gh-.83,tile);
       G.face(m,.19,w,gh-1.22,gh-1.14,brick);
     } else {
       G.face(m,.18,w-.7,gh-.9,gh-.24,[45,61,82]);
