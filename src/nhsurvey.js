@@ -231,12 +231,26 @@ export function nhPlaza(F,gh,top,bf) {
   // 挑高門廊、成對包柱、雙扇玻璃門與門把。
   F.face(door,.28,8*pane,0,lintel,ink);
   F.box(door,.25,8*pane,.5,lintel-.35,lintel,stone);
-  F.face(door,.32,7.5*pane,.12,lintel-.5,[48,73,82]);
+  // 窗框從門楣上方接到第三層。兩側窗與玻璃門留出深淺差。
+  const bay=6.8*pane/6;
+  for (let j=0;j<6;j++) {
+    const u=door+(j-2.5)*bay, b=j%3*6;
+    if (j!==2 && j!==3) F.face(u,.32,bay-.05,.12,2.82,[43+b,60+b,64+b]);
+    F.face(u,.32,bay-.05,3.58,gh+floor,[56+b,77+b,87+b]);
+    F.face(u,.32,bay-.05,gh+floor+.12,lintel-.45,[86+b,111+b,123+b]);
+    if (j) F.face(u-bay/2,.36,.063,3.58,lintel-.45,sill);
+  }
+  F.face(door,.37,6*bay,gh+floor,gh+floor+.12,silver);
+  F.face(door,.38,6*bay,3.58,3.72,ink);
+  F.face(door,.39,6*bay,lintel-.56,lintel-.35,ink);
   for (const side of [-1,1]) {
     const u=door+side*3.66*pane;
     F.box(u,.25,.72,.5,0,lintel-.35,stone);
     F.face(u-side*.21,.52,.19,.03,lintel-.35,silver);
     F.face(door+side*.88,.35,1.68,.04,2.76,[86,112,119]);
+    F.face(door+side*.88,.36,1.68,.12,.33,ink);
+    F.face(door+side*.88,.36,1.68,2.47,2.76,[66,93,103]);
+    F.face(door+side*2*bay,.36,.06,.12,2.82,sill);
     F.box(door+side*.16,.42,.047,.1,.82,1.64,silver);
     F.face(door+side*1.77,.38,.1,0,2.85,silver);
   }
@@ -251,6 +265,14 @@ export function nhPartialFace(F,G,gh,top,part) {
     const u=G.L-4.8, m=u-.75, x=F.L-4.8;
     G.face(u,.06,9.6,0,gh,concrete);
     G.face(m,.09,5.8,0,gh-.22,[22,27,32]);
+    // 開口越往內越暗，兩側與頂部的窄條模擬凹入的混凝土側壁和摺板。
+    for (let j=0;j<6;j++) {
+      const v=.22-j*.018, gray=86-j*13, w=5.8-j*.25;
+      const tone=[gray,gray+5,gray+8], y=gh-1.01-j*.07;
+      G.face(m,v,w,y-.066,y,tone);
+      for (const dir of [-1,1]) G.face(m+dir*(w-.12)/2,v,.12,0,y-.07,tone);
+    }
+    G.face(m,.1,4.3,0,gh-1.43,[10,13,18]);
     G.box(u,.2,9.6,.4,gh-.23,gh,[137,141,139]);
     for (const side of [-1,1]) {
       G.box(m+side*3.08,.14,.38,.28,0,gh-.23,[120,125,125]);
