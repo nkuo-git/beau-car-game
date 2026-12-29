@@ -1,3 +1,4 @@
+import { nhFaceRecord } from './nhfaces.js';
 import { nhSurvey } from './nhsurvey.js';
 // 用既有路網選面向街道的牆，保留手工街屋、校園和地標。只在建城時用這些索引。
 export function nhDistrict(N,D,nx,nz,inPoly,shops) {
@@ -57,7 +58,7 @@ export function nhDistrict(N,D,nx,nz,inPoly,shops) {
         /瑞光路|洲子街|堤頂大道|陽光街|瑞湖街/.test(name)?'office':
         /麗山街|文德路|港華街|文湖街/.test(name)?'market':road.cls>=4?'lane':'avenue';
       if (!b.blockFaces) { b.blockFaces=[]; stats.buildings++; }
-      const ref=nhSurvey(name,x,z,u,v), face={nm,style,ref};
+      const ref=nhFaceRecord(a,c) || nhSurvey(name,x,z,u,v), face={nm,style,ref};
       if (ref) {
         stats.observed++;
         if (ref.fl) b.observedLevels=ref.fl;
@@ -73,7 +74,7 @@ export function nhDistrict(N,D,nx,nz,inPoly,shops) {
     let result,score=Infinity;
     for (const f of near(walls,x,z)) {
       const {b,face,x:X,z:Z,u,v,L,best}=f;
-      if (nm!==undefined && nm!==face.nm) continue;
+      if (nm===undefined ? face.ref?.plain : nm!==face.nm) continue;
       const d=(x-X)*v-(z-Z)*u,t=(x-X)*u+(z-Z)*v;
       if (d>best+.35 || d< -23 || t< -10 || t>L+10) continue;
       const inside=inPoly(b.P,x,z);
