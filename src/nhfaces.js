@@ -145,5 +145,5 @@ export function nhFaceRecord(a,c) {
   if (!entry) return;
   const [style,hex,fl,detail,trim]=entry;
   const plain=['home','fence','blank','shrine','tin','slope','exitGlass'].includes(trim);
-  return {style,hex,fl,detail,trim,plain};
+  return {style,hex,fl,detail,trim,plain,individual:true};
 }

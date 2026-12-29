@@ -182,7 +182,14 @@ export function nhObservedWall(F,G,gh,top,bf,seed,style,hex,detail='') {
     detail==='red' ? [169,66,52] : null;
   const cage=detail==='cage' || detail==='stripe', aluminum=detail==='dark';
   function windowDetail(x,w,lo,hi,balcony,budget) {
-    if (awning && budget>0) {
+    if (detail==='stripe' && budget>=7) {
+      // 陽光街 92 巷的綠色採光罩下方有一整排白色窗籠。
+      panel(x,.52,w,hi,hi+.055,awning);
+      panel(x,.46,w,lo,lo+.024,white);
+      panel(x,.46,w,lo+(hi-lo)*.52,lo+(hi-lo)*.52+.018,steel);
+      const bars=Math.min(8,budget-3);
+      for (let j=0;j<bars;j++) panel(x+(j/(bars-1)-.5)*(w-.08),.45,.042,lo,hi,white);
+    } else if (awning && budget>0) {
       const depth=balcony ? .96 : .64;
       if (budget<5) panel(x,depth,w,hi,hi+.055,awning);
       else {

@@ -98,7 +98,7 @@ for (const [bi,b] of N.bld.entries()) {
       assert(!ref.plain || !ids.length, `${id} 非店面牆上有店招`);
       assert(surveyStyles.has(ref.style) && /^[\da-f]{6}$/i.test(ref.hex), `${id} 街景樣式或色碼異常`);
       assert(Number.isInteger(ref.fl) && ref.fl>=0, `${id} 街景樓層異常`);
-      if (ref.detail!==undefined) individual++;
+      if (ref.individual) individual++;
       checked++; done++; street.checked++;
     } else {
       pending++; street.pending++;

@@ -538,7 +538,7 @@ function nhStreetBuild(ctx) {
   // ==== 12 店門口的燈箱招牌（三條路臨路的一樓）====
   { const used = new Set();
     N.bld.forEach((b, bi) => { if (b.lm || b.back || b.site || b.mrt) return; const P = b.P, n = P.length;
-      for (let i = 0; i < n; i++) { const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (b.blockFaces?.[i]?.shops || b.blockFaces?.[i]?.ref?.plain) continue; if (b.fronts?.[i]) { info.boxes+=b.fronts[i].slots.filter(Boolean).length; continue; }
+      for (let i = 0; i < n; i++) { const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (b.blockFaces?.[i]?.shops || b.blockFaces?.[i]?.ref?.individual) continue; if (b.fronts?.[i]) { info.boxes+=b.fronts[i].slots.filter(Boolean).length; continue; }
         if (L < 3.5) continue; if (b.gen && i !== 0) continue;
         const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L, k = S.fronting(mx + ox * 2, mz + oz * 2, 6); if (!k) continue; if (!b.gen && !(b.e[i] >= 1)) continue;
         const gh = b.e.includes(2) ? 4.2 : 3.6, m = Math.max(1, Math.round(L / 6)); let y0 = gh + 0.18, h = 0.92;
