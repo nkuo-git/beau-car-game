@@ -194,3 +194,103 @@ export function nhSpecialFace(F,G,gh,top,trim,hex) {
     F.face(F.L/2,.52,F.L,top-.055,top+.04,steel);
   }
 }
+
+// 瑞光路 258 巷。從西南端往東北看，入口兩側是挑高玻璃，中央深藍帶跨層連續。
+// 窗格共用跨層立框與橫帶，不為每扇窗單獨建立物件。
+export function nhPlaza(F,gh,top,bf) {
+  const L=F.L, pane=L/48, floor=(top-gh)/(bf-1);
+  const ink=[38,53,65], sill=[119,140,151], silver=[191,203,209], stone=[181,184,180];
+  const lintel=gh+floor*2, door=9*pane;
+  F.face(L/2,.04,L,0,top,ink);
+  // 高處反射天空，街面反射對街的暗部。門廊留在玻璃面後方。
+  for (let j=0;j<48;j++) {
+    const u=(j+.5)*pane, core=j>=18 && j<25, gate=j>=5 && j<13;
+    const tint=(j*7%11)-5;
+    const lower=core ? [38,56,86] : [51+tint,75+tint,84+tint];
+    const upper=core ? [69,92,126] : [131+tint,160+tint,173+tint];
+    F.face(u,.085,pane-.04,gate ? lintel : .62,gh+3*floor,lower);
+    F.face(u,.085,pane-.04,gh+3*floor,top-.28,upper);
+    if (j>0) {
+      const y=j>5 && j<13 ? lintel : .4;
+      if (j<18 || j>=25 && j%3===0) F.box(j*pane,.16,.08,.26,y,top-.11,sill);
+      F.face(j*pane,.31,.043,y,top-.11,silver);
+    }
+  }
+  for (let k=0;k<bf-1;k++) {
+    const y=gh+k*floor;
+    const band=(a,b)=>{
+      F.face((a+b)/2,.105,b-a,y-.13,y+.08,ink);
+      F.face((a+b)/2,.12,b-a,y+.08,y+.14,sill);
+    };
+    if (k<2) {band(0,5*pane);band(13*pane,L);}
+    else band(0,L);
+    F.face(21.5*pane,.17,7*pane,y+floor*.48,y+floor*.54,ink);
+  }
+  F.box(L/2,.13,L,.26,0,.62,[105,87,77]);
+  F.box(L/2,.16,L,.32,top-.28,top,silver);
+  // 挑高門廊、成對包柱、雙扇玻璃門與門把。
+  F.face(door,.28,8*pane,0,lintel,ink);
+  F.box(door,.25,8*pane,.5,lintel-.35,lintel,stone);
+  F.face(door,.32,7.5*pane,.12,lintel-.5,[48,73,82]);
+  for (const side of [-1,1]) {
+    const u=door+side*3.66*pane;
+    F.box(u,.25,.72,.5,0,lintel-.35,stone);
+    F.face(u-side*.21,.52,.19,.03,lintel-.35,silver);
+    F.face(door+side*.88,.35,1.68,.04,2.76,[86,112,119]);
+    F.box(door+side*.16,.42,.047,.1,.82,1.64,silver);
+    F.face(door+side*1.77,.38,.1,0,2.85,silver);
+  }
+  F.box(door,.27,7*pane,.54,2.82,3.58,stone);
+  F.box(door,.31,5.8,.62,0,.12,sill);
+}
+
+// 局部可見的兩處。車道只畫入口陰影、通風格柵和柵欄，不改動可行駛範圍。
+export function nhPartialFace(F,G,gh,top,part) {
+  const concrete=[169,171,167], rim=[209,214,208], steel=[72,80,82];
+  if (part==='ramp') {
+    const u=G.L-4.8, m=u-.75, x=F.L-4.8;
+    G.face(u,.06,9.6,0,gh,concrete);
+    G.face(m,.09,5.8,0,gh-.22,[22,27,32]);
+    G.box(u,.2,9.6,.4,gh-.23,gh,[137,141,139]);
+    for (const side of [-1,1]) {
+      G.box(m+side*3.08,.14,.38,.28,0,gh-.23,[120,125,125]);
+      G.face(m+side*2.92,.3,.07,0,gh-.24,concrete);
+    }
+    for (let j=0;j<6;j++) {
+      const y=gh-.87+j*.1;
+      G.face(m,.17,5.78,y,y+.05,steel);
+    }
+    G.box(m,.22,5.8,.44,gh-1.01,gh-.88,concrete);
+    G.face(m,.45,5.78,gh-1.02,gh-.97,steel);
+    G.box(m+2.46,.26,.26,.38,.01,1.04,[227,128,46]);
+    G.box(m,.36,4.96,.12,.86,.98,rim);
+    for (let i=-4;i<=4;i++) G.face(m+i*.53,.43,.24,.86,.98,[186,52,39]);
+    G.box(m+3.1,.35,.3,.21,1.55,2.13,[26,32,32]);
+    G.face(m+3.1,.47,.14,1.9,2.04,[220,54,37]);
+    G.face(m+3.1,.47,.14,1.65,1.79,[34,91,71]);
+    const end=Math.min(top,gh+6.4);
+    F.face(x,.05,9.6,gh,end,concrete);
+    for (let y=gh;y+3.18<=end;y+=3.2) {
+      for (let i=1;i<8;i++) F.face(x,.06,9.6,y+i*.4-.02,y+i*.4,[148,153,152]);
+      for (const dx of [-3,0,3]) {
+        F.face(x+dx,.08,2.68,y+.66,y+2.87,rim);
+        F.face(x+dx,.1,2.49,y+.75,y+2.77,[69,100,97]);
+        F.face(x+dx,.13,.07,y+.75,y+2.77,rim);
+        F.box(x+dx,.14,2.74,.28,y+.57,y+.69,rim);
+      }
+    }
+  } else if (part==='yard') {
+    // 文德路90巷北側。樹後的灰色柱列、高窗及路旁矮牆。
+    const L=F.L, w=G.L;
+    F.face(L/2,.05,L,gh,top,concrete);
+    F.face(L/2,.08,L,top-2.75,top-.57,[54,64,67]);
+    for (let i=1;i<36;i++) F.face(L*i/36,.11,.075,top-2.75,top-.57,steel);
+    for (let i=0;i<=4;i++) F.box(.2+(L-.4)*i/4,.17,.4,.34,gh,top-.31,[147,149,145]);
+    F.box(L/2,.27,L,.54,top-.31,top,rim);
+    G.face(w/2,.06,w,0,gh,[130,136,131]);
+    G.box(w/2,.17,w,.34,0,1.18,[77,84,82]);
+    for (let j=1;j<=4;j++) G.face(w/2,.35,w,.24*j,.24*j+.025,[113,120,116]);
+    G.box(w/2,.2,w,.4,1.18,1.28,concrete);
+    for (let i=0;i<12;i++) G.box((i+.5)*w/12,.24,w/12,.43,1.28,1.84+.06*(i%3),[57+i%4*3,84+i%3*5,51]);
+  }
+}

@@ -135,15 +135,29 @@ const NH_FACES=new Map([
   ['11753,13731,12096,13728', ['tile','a69c92',5,'cage','']], // 早餐店、團購與車行上方連排深色外推鐵窗
   // 陽光街92巷  [1456.0, 1533.2, 90]
   ['14616,15391,14616,15225', ['tile','c4b8a8',5,'stripe','home']], // 紅綠雙色鐵捲門、白色窗籠和採光罩
+  // 瑞光路258巷  [410.1, 1628.1, 90]
+  ['4275,16272,4788,15795', ['glass','7894a2',0,'','plaza']], // 國美時代廣場臨巷面、銀色立框與挑高門廊
 ]);
 
 export const NH_FACE_COUNT=NH_FACES.size;
 
+// 鏡頭只拍到局部或受樹木遮擋。這些面保留原本的待核狀態與取景連結。
+const NH_PARTS=new Map([
+  ['3973,16549,4271,16267','ramp'], // 瑞光路258巷  [410.1, 1628.1, 90]
+  ['12090,13601,11948,13603','yard'], // 文德路90巷  [1177.9, 1365.6, 90]
+]);
+export const NH_PART_COUNT=NH_PARTS.size;
+
+function nhWallKey(a,c) {
+  return [Math.round(a[0]*10),Math.round(a[1]*10),Math.round(c[0]*10),Math.round(c[1]*10)].join(',');
+}
+export function nhFacePart(a,c) {
+  return NH_PARTS.get(nhWallKey(a,c));
+}
 export function nhFaceRecord(a,c) {
-  const key=[Math.round(a[0]*10),Math.round(a[1]*10),Math.round(c[0]*10),Math.round(c[1]*10)].join(',');
-  const entry=NH_FACES.get(key);
+  const entry=NH_FACES.get(nhWallKey(a,c));
   if (!entry) return;
   const [style,hex,fl,detail,trim]=entry;
-  const plain=['home','fence','blank','shrine','tin','slope','exitGlass'].includes(trim);
+  const plain=['home','fence','blank','shrine','tin','slope','exitGlass','plaza'].includes(trim);
   return {style,hex,fl,detail,trim,plain,individual:true};
 }

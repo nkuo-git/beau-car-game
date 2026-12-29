@@ -25,7 +25,7 @@ import { nhPass, nhSchoolSign } from './nhpass.js';
 import { nhSlope } from './nhslope.js';
 import { nhWende, nhArcWindow } from './nhwende.js';
 import { nhObservedWall, nhShowroom, nhHomeFront } from './nhobserved.js';
-import { nhTrim, nhSpecialFace } from './nhsurvey.js';
+import { nhTrim, nhSpecialFace, nhPlaza, nhPartialFace } from './nhsurvey.js';
 import { nhBlockWall } from './nhblocks.js';
 import { nhDistrict } from './nhdistrict.js';
 import { nhLaneSigns } from './nhsigns.js';
@@ -1856,6 +1856,7 @@ function buildNeihu(V, opt = {}) {
           const t=(((x0+x1)/2-ca[0])*(cc[0]-ca[0])+((z0+z1)/2-ca[1])*(cc[1]-ca[1]))/(Lc*Lc);
           if (block.shops[Math.floor(t*block.shops.length)]!=null) return;
         } const Lw = Math.hypot(x1 - x0, z1 - z0); if (Lw < 2.2) return; const ux = (x1 - x0) / Lw, uz = (z1 - z0) / Lw;
+        if (block?.fragment==='yard') { shopN++; return; } // 保留後面各店原有的招牌順序
         shopPl.push({ x: (x0 + x1) / 2 + uz * 0.05, z: (z0 + z1) / 2 - ux * 0.05, ux, uz, w: Math.min(Lw - 0.25, 5.8), y0: y1 * 0.75, y1: y1 * 0.976, fx: uz, fz: -ux, s: shopN++ }); };
       // 第 28 批：長的店面、長的一排住家，每 6 公尺換一家（不然整排都是同一家店）
       const gWall = (x0, z0, x1, z1, y1, Lw, u1) => {
@@ -1888,7 +1889,8 @@ function buildNeihu(V, opt = {}) {
           // 商場基座的二樓另畫拱窗、百葉和廣告，住宅陽台從三樓才開始。
           const podium=trim==='arch' || trim==='burger' || trim==='stoneTower';
           const upper=podium && bf>1 ? gh+(top-gh)/(bf-1) : gh;
-          if (trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
+          if (trim==='plaza') nhPlaza(F,gh,top,bf);
+          else if (trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
             const count=ref.detail && L>28 ? Math.ceil(L/14) : 1;
             for (let j=0;j<count;j++) nhObservedWall(count===1?F:bay(F,j,count),G,upper,top,podium ? bf-1 : bf,bi+i+j,ref.style,ref.hex,ref.detail);
           }
@@ -1900,6 +1902,13 @@ function buildNeihu(V, opt = {}) {
           nhTrim(F,G,gh,top,bf,trim);
           if (trim==='arch') nhArcWindow(F,gh,top,bf);
           if (trim==='burger') F.face(L/2,.28,L,gh,upper,[211,181,168]);
+        } else if (block.fragment) {
+          // 車道只占末端 9.6 公尺。其餘保留原街屋細節，避免陽台穿進車道口。
+          if (block.fragment==='ramp') {
+            const cut=f=>facade(g,f.pt(0,0),f.pt(f.L-9.6,0));
+            nhBlockWall(cut(F),cut(G),gh,top,bf,bi+i,block.style,e===2);
+          }
+          nhPartialFace(F,G,gh,top,block.fragment);
         } else nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
         block.shops?.forEach((id,j,slots)=>{
           if (id==null) return;
@@ -1941,7 +1950,7 @@ function buildNeihu(V, opt = {}) {
       }
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && !block?.shops && !block?.ref?.individual && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
-        const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
+        const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; if (block?.fragment==='yard') { vN++; continue; } vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
       }
     }
     // 屋頂（第 28 批：灰的、綠的防水漆、藍灰的）

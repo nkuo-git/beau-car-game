@@ -22829,16 +22829,30 @@ const NH_FACES=new Map([
   ['11753,13731,12096,13728', ['tile','a69c92',5,'cage','']], // 早餐店、團購與車行上方連排深色外推鐵窗
   // 陽光街92巷  [1456.0, 1533.2, 90]
   ['14616,15391,14616,15225', ['tile','c4b8a8',5,'stripe','home']], // 紅綠雙色鐵捲門、白色窗籠和採光罩
+  // 瑞光路258巷  [410.1, 1628.1, 90]
+  ['4275,16272,4788,15795', ['glass','7894a2',0,'','plaza']], // 國美時代廣場臨巷面、銀色立框與挑高門廊
 ]);
 
 const NH_FACE_COUNT=NH_FACES.size;
 
+// 鏡頭只拍到局部或受樹木遮擋。這些面保留原本的待核狀態與取景連結。
+const NH_PARTS=new Map([
+  ['3973,16549,4271,16267','ramp'], // 瑞光路258巷  [410.1, 1628.1, 90]
+  ['12090,13601,11948,13603','yard'], // 文德路90巷  [1177.9, 1365.6, 90]
+]);
+const NH_PART_COUNT=NH_PARTS.size;
+
+function nhWallKey(a,c) {
+  return [Math.round(a[0]*10),Math.round(a[1]*10),Math.round(c[0]*10),Math.round(c[1]*10)].join(',');
+}
+function nhFacePart(a,c) {
+  return NH_PARTS.get(nhWallKey(a,c));
+}
 function nhFaceRecord(a,c) {
-  const key=[Math.round(a[0]*10),Math.round(a[1]*10),Math.round(c[0]*10),Math.round(c[1]*10)].join(',');
-  const entry=NH_FACES.get(key);
+  const entry=NH_FACES.get(nhWallKey(a,c));
   if (!entry) return;
   const [style,hex,fl,detail,trim]=entry;
-  const plain=['home','fence','blank','shrine','tin','slope','exitGlass'].includes(trim);
+  const plain=['home','fence','blank','shrine','tin','slope','exitGlass','plaza'].includes(trim);
   return {style,hex,fl,detail,trim,plain,individual:true};
 }
 
@@ -23175,6 +23189,106 @@ function nhSpecialFace(F,G,gh,top,trim,hex) {
     G.box(m,.14,w,.28,gh-.1,gh+.035,shrine?[178,78,43]:steel);
     F.box(F.L/2,.25,F.L,.52,top-.10,top+.04,ink);
     F.face(F.L/2,.52,F.L,top-.055,top+.04,steel);
+  }
+}
+
+// 瑞光路 258 巷。從西南端往東北看，入口兩側是挑高玻璃，中央深藍帶跨層連續。
+// 窗格共用跨層立框與橫帶，不為每扇窗單獨建立物件。
+function nhPlaza(F,gh,top,bf) {
+  const L=F.L, pane=L/48, floor=(top-gh)/(bf-1);
+  const ink=[38,53,65], sill=[119,140,151], silver=[191,203,209], stone=[181,184,180];
+  const lintel=gh+floor*2, door=9*pane;
+  F.face(L/2,.04,L,0,top,ink);
+  // 高處反射天空，街面反射對街的暗部。門廊留在玻璃面後方。
+  for (let j=0;j<48;j++) {
+    const u=(j+.5)*pane, core=j>=18 && j<25, gate=j>=5 && j<13;
+    const tint=(j*7%11)-5;
+    const lower=core ? [38,56,86] : [51+tint,75+tint,84+tint];
+    const upper=core ? [69,92,126] : [131+tint,160+tint,173+tint];
+    F.face(u,.085,pane-.04,gate ? lintel : .62,gh+3*floor,lower);
+    F.face(u,.085,pane-.04,gh+3*floor,top-.28,upper);
+    if (j>0) {
+      const y=j>5 && j<13 ? lintel : .4;
+      if (j<18 || j>=25 && j%3===0) F.box(j*pane,.16,.08,.26,y,top-.11,sill);
+      F.face(j*pane,.31,.043,y,top-.11,silver);
+    }
+  }
+  for (let k=0;k<bf-1;k++) {
+    const y=gh+k*floor;
+    const band=(a,b)=>{
+      F.face((a+b)/2,.105,b-a,y-.13,y+.08,ink);
+      F.face((a+b)/2,.12,b-a,y+.08,y+.14,sill);
+    };
+    if (k<2) {band(0,5*pane);band(13*pane,L);}
+    else band(0,L);
+    F.face(21.5*pane,.17,7*pane,y+floor*.48,y+floor*.54,ink);
+  }
+  F.box(L/2,.13,L,.26,0,.62,[105,87,77]);
+  F.box(L/2,.16,L,.32,top-.28,top,silver);
+  // 挑高門廊、成對包柱、雙扇玻璃門與門把。
+  F.face(door,.28,8*pane,0,lintel,ink);
+  F.box(door,.25,8*pane,.5,lintel-.35,lintel,stone);
+  F.face(door,.32,7.5*pane,.12,lintel-.5,[48,73,82]);
+  for (const side of [-1,1]) {
+    const u=door+side*3.66*pane;
+    F.box(u,.25,.72,.5,0,lintel-.35,stone);
+    F.face(u-side*.21,.52,.19,.03,lintel-.35,silver);
+    F.face(door+side*.88,.35,1.68,.04,2.76,[86,112,119]);
+    F.box(door+side*.16,.42,.047,.1,.82,1.64,silver);
+    F.face(door+side*1.77,.38,.1,0,2.85,silver);
+  }
+  F.box(door,.27,7*pane,.54,2.82,3.58,stone);
+  F.box(door,.31,5.8,.62,0,.12,sill);
+}
+
+// 局部可見的兩處。車道只畫入口陰影、通風格柵和柵欄，不改動可行駛範圍。
+function nhPartialFace(F,G,gh,top,part) {
+  const concrete=[169,171,167], rim=[209,214,208], steel=[72,80,82];
+  if (part==='ramp') {
+    const u=G.L-4.8, m=u-.75, x=F.L-4.8;
+    G.face(u,.06,9.6,0,gh,concrete);
+    G.face(m,.09,5.8,0,gh-.22,[22,27,32]);
+    G.box(u,.2,9.6,.4,gh-.23,gh,[137,141,139]);
+    for (const side of [-1,1]) {
+      G.box(m+side*3.08,.14,.38,.28,0,gh-.23,[120,125,125]);
+      G.face(m+side*2.92,.3,.07,0,gh-.24,concrete);
+    }
+    for (let j=0;j<6;j++) {
+      const y=gh-.87+j*.1;
+      G.face(m,.17,5.78,y,y+.05,steel);
+    }
+    G.box(m,.22,5.8,.44,gh-1.01,gh-.88,concrete);
+    G.face(m,.45,5.78,gh-1.02,gh-.97,steel);
+    G.box(m+2.46,.26,.26,.38,.01,1.04,[227,128,46]);
+    G.box(m,.36,4.96,.12,.86,.98,rim);
+    for (let i=-4;i<=4;i++) G.face(m+i*.53,.43,.24,.86,.98,[186,52,39]);
+    G.box(m+3.1,.35,.3,.21,1.55,2.13,[26,32,32]);
+    G.face(m+3.1,.47,.14,1.9,2.04,[220,54,37]);
+    G.face(m+3.1,.47,.14,1.65,1.79,[34,91,71]);
+    const end=Math.min(top,gh+6.4);
+    F.face(x,.05,9.6,gh,end,concrete);
+    for (let y=gh;y+3.18<=end;y+=3.2) {
+      for (let i=1;i<8;i++) F.face(x,.06,9.6,y+i*.4-.02,y+i*.4,[148,153,152]);
+      for (const dx of [-3,0,3]) {
+        F.face(x+dx,.08,2.68,y+.66,y+2.87,rim);
+        F.face(x+dx,.1,2.49,y+.75,y+2.77,[69,100,97]);
+        F.face(x+dx,.13,.07,y+.75,y+2.77,rim);
+        F.box(x+dx,.14,2.74,.28,y+.57,y+.69,rim);
+      }
+    }
+  } else if (part==='yard') {
+    // 文德路90巷北側。樹後的灰色柱列、高窗及路旁矮牆。
+    const L=F.L, w=G.L;
+    F.face(L/2,.05,L,gh,top,concrete);
+    F.face(L/2,.08,L,top-2.75,top-.57,[54,64,67]);
+    for (let i=1;i<36;i++) F.face(L*i/36,.11,.075,top-2.75,top-.57,steel);
+    for (let i=0;i<=4;i++) F.box(.2+(L-.4)*i/4,.17,.4,.34,gh,top-.31,[147,149,145]);
+    F.box(L/2,.27,L,.54,top-.31,top,rim);
+    G.face(w/2,.06,w,0,gh,[130,136,131]);
+    G.box(w/2,.17,w,.34,0,1.18,[77,84,82]);
+    for (let j=1;j<=4;j++) G.face(w/2,.35,w,.24*j,.24*j+.025,[113,120,116]);
+    G.box(w/2,.2,w,.4,1.18,1.28,concrete);
+    for (let i=0;i<12;i++) G.box((i+.5)*w/12,.24,w/12,.43,1.28,1.84+.06*(i%3),[57+i%4*3,84+i%3*5,51]);
   }
 }
 
@@ -23886,7 +24000,7 @@ function nhDistrict(N,D,nx,nz,inPoly,shops) {
         /瑞光路|洲子街|堤頂大道|陽光街|瑞湖街/.test(name)?'office':
         /麗山街|文德路|港華街|文湖街/.test(name)?'market':road.cls>=4?'lane':'avenue';
       if (!b.blockFaces) { b.blockFaces=[]; stats.buildings++; }
-      const ref=nhFaceRecord(a,c) || nhSurvey(name,x,z,u,v), face={nm,style,ref};
+      const ref=nhFaceRecord(a,c) || nhSurvey(name,x,z,u,v), face={nm,style,ref,fragment:nhFacePart(a,c)};
       if (ref) {
         stats.observed++;
         if (ref.fl) b.observedLevels=ref.fl;
@@ -23902,7 +24016,7 @@ function nhDistrict(N,D,nx,nz,inPoly,shops) {
     let result,score=Infinity;
     for (const f of near(walls,x,z)) {
       const {b,face,x:X,z:Z,u,v,L,best}=f;
-      if (nm===undefined ? face.ref?.plain : nm!==face.nm) continue;
+      if (nm===undefined ? face.fragment || face.ref?.plain : nm!==face.nm) continue;
       const d=(x-X)*v-(z-Z)*u,t=(x-X)*u+(z-Z)*v;
       if (d>best+.35 || d< -23 || t< -10 || t>L+10) continue;
       const inside=inPoly(b.P,x,z);
@@ -28016,6 +28130,7 @@ function buildNeihu(V, opt = {}) {
           const t=(((x0+x1)/2-ca[0])*(cc[0]-ca[0])+((z0+z1)/2-ca[1])*(cc[1]-ca[1]))/(Lc*Lc);
           if (block.shops[Math.floor(t*block.shops.length)]!=null) return;
         } const Lw = Math.hypot(x1 - x0, z1 - z0); if (Lw < 2.2) return; const ux = (x1 - x0) / Lw, uz = (z1 - z0) / Lw;
+        if (block?.fragment==='yard') { shopN++; return; } // 保留後面各店原有的招牌順序
         shopPl.push({ x: (x0 + x1) / 2 + uz * 0.05, z: (z0 + z1) / 2 - ux * 0.05, ux, uz, w: Math.min(Lw - 0.25, 5.8), y0: y1 * 0.75, y1: y1 * 0.976, fx: uz, fz: -ux, s: shopN++ }); };
       // 第 28 批：長的店面、長的一排住家，每 6 公尺換一家（不然整排都是同一家店）
       const gWall = (x0, z0, x1, z1, y1, Lw, u1) => {
@@ -28048,7 +28163,8 @@ function buildNeihu(V, opt = {}) {
           // 商場基座的二樓另畫拱窗、百葉和廣告，住宅陽台從三樓才開始。
           const podium=trim==='arch' || trim==='burger' || trim==='stoneTower';
           const upper=podium && bf>1 ? gh+(top-gh)/(bf-1) : gh;
-          if (trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
+          if (trim==='plaza') nhPlaza(F,gh,top,bf);
+          else if (trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
             const count=ref.detail && L>28 ? Math.ceil(L/14) : 1;
             for (let j=0;j<count;j++) nhObservedWall(count===1?F:bay(F,j,count),G,upper,top,podium ? bf-1 : bf,bi+i+j,ref.style,ref.hex,ref.detail);
           }
@@ -28060,6 +28176,13 @@ function buildNeihu(V, opt = {}) {
           nhTrim(F,G,gh,top,bf,trim);
           if (trim==='arch') nhArcWindow(F,gh,top,bf);
           if (trim==='burger') F.face(L/2,.28,L,gh,upper,[211,181,168]);
+        } else if (block.fragment) {
+          // 車道只占末端 9.6 公尺。其餘保留原街屋細節，避免陽台穿進車道口。
+          if (block.fragment==='ramp') {
+            const cut=f=>facade(g,f.pt(0,0),f.pt(f.L-9.6,0));
+            nhBlockWall(cut(F),cut(G),gh,top,bf,bi+i,block.style,e===2);
+          }
+          nhPartialFace(F,G,gh,top,block.fragment);
         } else nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
         block.shops?.forEach((id,j,slots)=>{
           if (id==null) return;
@@ -28101,7 +28224,7 @@ function buildNeihu(V, opt = {}) {
       }
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && !block?.shops && !block?.ref?.individual && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
-        const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
+        const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; if (block?.fragment==='yard') { vN++; continue; } vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
       }
     }
     // 屋頂（第 28 批：灰的、綠的防水漆、藍灰的）
@@ -63953,7 +64076,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 83; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 84; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

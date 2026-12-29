@@ -2,7 +2,7 @@
 import './village-node-stub.mjs';
 import { buildNeihu } from './neihu.js';
 import { NEIHU_DATA as D } from './neihu-data.js';
-import { NH_FACE_COUNT } from './nhfaces.js';
+import { NH_FACE_COUNT, NH_PART_COUNT } from './nhfaces.js';
 import { NH_EXTRA_SHOPS } from './nhstores.js';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -18,6 +18,7 @@ const inside = (x,z) => x>=x0 && x<=x1 && z>=z0 && z<=z1;
 const round = v => Math.round(v*10)/10;
 
 // 沿用 neihu.js 的建築碰撞群組與樓高。街角、公園、湖邊等可能覆寫原始樓層。
+let fragments=0;
 const heights = new Map();
 for (const c of world.colliders) {
   if (c.t==='box' && c.g>=1e6) heights.set(c.g-1e6,c.h);
@@ -93,6 +94,10 @@ for (const [bi,b] of N.bld.entries()) {
     styles[f.style]=(styles[f.style] || 0)+1;
     if (!streets.has(name)) streets.set(name,{checked:0,pending:0});
     const street=streets.get(name), ref=f.ref;
+    if (f.fragment) {
+      assert(!ref && !ids.length, `${id} 局部紀錄與已核牆或店面重疊`);
+      fragments++;
+    }
     let view;
     if (ref) {
       assert(!ref.plain || !ids.length, `${id} 非店面牆上有店招`);
@@ -119,6 +124,7 @@ for (const [bi,b] of N.bld.entries()) {
   else partial++;
 }
 
+assert.equal(fragments,NH_PART_COUNT,'局部紀錄未對應到唯一的待核牆面');
 assert.equal(individual,NH_FACE_COUNT,'逐面紀錄未對應到唯一的遊戲牆面');
 assert(rows.length>0 && checked+pending===rows.length);
 assert.equal(rows.length,stats.faces,'立面數');
