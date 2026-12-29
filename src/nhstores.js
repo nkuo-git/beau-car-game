@@ -166,7 +166,16 @@ export const NH_EXTRA_SHOPS = [
   // 文德路 90 巷南側，從早餐店往東。
   [1184,1373,'美好時光早餐','food'],
   [1192,1373,'內湖購好慷團購','retail'],
-  [1201,1373,'亞瑪哈機車','scooter']
+  [1201,1373,'亞瑪哈機車','scooter'],
+  // 洲子街，西南側轉角店格。
+  [116.96,1065.76,'雙鑫廚具','cookware'],
+  // 港墘路 221 巷展示間、環山路二段中央店格、瑞光路轉角。
+  [332.26,1646.10,'友車汽車','auto'],
+  [647.26,626.96,'寵艾寵物','pet'],
+  [737.15,1653.24,'香姑肉羹','food'],
+  // 港華街，第 47、44 組。
+  [695.88,802.65,'岩三石頭火鍋','hotpot'],
+  [654.75,791.40,'檳榔店','betel']
 ];
 
 // 招牌由外層另畫。門框、玻璃、陳列逐層往街面移，只有凸出的檯面等用盒子。
@@ -176,6 +185,38 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
   const ink=[28,37,41], steel=[155,164,162], ivory=[234,226,202], glass=[46,72,83];
   const wood=[148,91,53], green=[44,128,112], gold=[236,174,68], brick=[177,72,48];
   const side=seed&1 ? 1 : -1;
+  if (kind==='cookware') {
+    // 洲子街從街上看最左格。右端留窗框、左端讓柱，商品架高避開花台。
+    const black=[40,43,45], red=[170,48,42], shine=[225,232,228];
+    const span=width-1.04, mid=center-.40;
+    if (span<3.4 || top<2.4) return;
+    G.face(mid,.164,span,.99,2.39,black);
+    G.face(mid,.18,span-.08,2.30,2.355,[255,221,154]);
+    G.face(mid,.186,span-.08,1,1.135,wood);
+    G.box(mid,.262,span-.08,.15,1.14,1.205,ivory);
+    // 兩口帶蓋雙耳鍋，前面加金屬亮邊。
+    for (let j=0;j<2;j++) {
+      const u=mid+span*(.34-j*.245), lid=j ? 1.645 : 1.515;
+      G.box(u,.262,.52,.15,1.205,lid,j ? steel : red);
+      G.face(u,.345,.47,lid-.07,lid-.045,shine);
+      G.face(u,.35,.57,lid,lid+.042,shine);
+      G.face(u,.32,.14,lid+.042,lid+.1,[113,120,118]);
+      for (const sign of [-1,1]) G.face(u+sign*.31,.26,.13,lid-.11,lid-.055,steel);
+    }
+    // 木板上的磁吸刀架。三把廚刀刀柄向上，刀身長短、寬度不同。
+    const rack=mid-span*.225;
+    G.face(rack,.19,span*.389,1.21,2.25,[168,113,72]);
+    G.face(rack,.21,span*.39,1.72,1.80,ink);
+    for(let j=0;j<3;j++) {
+      const u=rack+(j-1)*.315, blade=.105+.037*j, y=1.48-.085*j;
+      G.face(u,.23,blade,y,1.9,steel);
+      G.face(u+blade/2-.013,.244,.026,y+.03,1.9,shine);
+      G.face(u-blade*.18,.25,.084,1.89,2.19,black);
+      G.face(u-blade*.18,.26,.09,1.88,1.925,ivory);
+    }
+    return;
+  }
+
   G.face(center,.035,w,.08,top,ink);
   G.face(center,.065,w-.1,.15,top-.07,glass);
   G.face(center,.09,w-.1,top-.43,top-.07,[86,114,125]);
@@ -197,6 +238,74 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
   G.face(edge,.135,.07,.12,top-.49,steel);
   G.face(edge-side*door*.24,.16,.045,.87,1.35,ivory);
   const high=top-.55;
+  if (kind==='pet') {
+    // 玻璃門旁展示飼料袋、貓跳台和肉球圖案。
+    const mint=[100,184,168], coral=[222,113,84], cream=[242,223,182];
+    G.face(x,.14,pane,.18,high,[43,73,76]);
+    const rack=x-pane*.21, cat=x+pane*.28;
+    for (let row=0;row<2;row++) {
+      const y=.29+row*.57, step=pane*.16;
+      G.box(rack,.21,step*3.22,.19,y,y+.065,wood);
+      for(let i=-1;i<=1;i++) {
+        const u=rack+i*step;
+        G.face(u,.23,step*.82,y+.065,y+.48,[mint,cream,coral][i+1]);
+        G.face(u,.25,step*.82,y+.415,y+.46,ivory);
+        G.face(u,.27,step*.5,y+.18,y+.30,ink);
+      }
+    }
+    G.box(cat,.205,.11,.15,.20,1.57,cream);
+    for (let i=0;i<3;i++) G.box(cat+(i===1?-.14:.08),.245,.69,.24,.34+i*.57,.42+i*.57,wood);
+    G.face(cat,.33,.55,.42,.82,mint);
+    G.face(cat,.35,.26,.42,.68,ink);
+    G.face(cat,.35,.19,.68,.74,ink);
+    G.face(rack,.24,.38,1.49,1.68,cream);
+    for (let i=0;i<4;i++) {
+      const y=(i===0||i===3)?1.66:1.74;
+      G.face(rack+(i-1.5)*.165,.25,.116,y,y+.134,cream);
+    }
+    return;
+  }
+  if (kind==='hotpot') {
+    // 落地窗內的木桌、石鍋和小菜。保留右側或左側玻璃門。
+    const charcoal=[52,58,56], jade=[31,86,66];
+    G.face(x,.15,pane,.16,.71,jade);
+    G.face(x,.17,pane,.76,high,[88,62,44]);
+    for (const k of [-1,1]) {
+      const u=x+k*pane*.29;
+      G.face(u,.19,.04,1.57,high,ink);
+      G.face(u,.21,.32,1.48,1.62,gold);
+      G.face(u,.23,.22,1.44,1.48,ivory);
+      G.face(u,.2,.09,.1,.72,wood);
+    }
+    G.box(x,.21,pane-.08,.24,.70,.79,wood);
+    G.face(x,.24,.63,.79,.89,ink);
+    G.face(x,.26,.45,.89,.96,brick);
+    G.face(x,.28,.65,.96,1.16,charcoal);
+    G.face(x,.31,.74,1.13,1.19,steel);
+    G.face(x,.33,.63,1.17,1.21,[198,121,49]);
+    for (const k of [-1,1]) {
+      const u=x+k*pane*.30;
+      G.face(u,.28,.32,.79,.90,ivory);
+      G.face(u,.30,.24,.90,.96,k<0 ? green : brick);
+    }
+    return;
+  }
+  if (kind==='betel') {
+    // 綠色鋁框、透明販售窗、白色檯面和成排的綠色包裝。
+    const leaf=[17,125,69], mint=[125,198,107];
+    G.face(x,.145,pane,.15,.95,leaf);
+    G.face(x,.16,pane-.09,.28,.76,[19,87,58]);
+    G.face(x,.185,pane,.95,high,[49,84,76]);
+    G.face(x,.21,pane,high-.12,high,mint);
+    for (const k of [-1,0,1]) G.face(x+k*(pane-.07)/2,.24,.07,.95,high,leaf);
+    G.box(x,.225,pane,.29,.90,.99,ivory);
+    for(let j=0;j<6;j++) {
+      const u=x+((j+.5)/6-.5)*pane*.89;
+      G.face(u,.26,pane*.11,.99,1.22,j%2 ? mint : leaf);
+      G.face(u,.28,pane*.09,1.10,1.15,ivory);
+    }
+    return;
+  }
   if (kind==='tea' || kind==='food') {
     const tea=kind==='tea', trim=tea ? green : (seed&2 ? brick : wood);
     // 取餐窗、木檯和上緣燈條。茶飲放兩杯，餐食用有玻璃罩的保溫盤。
