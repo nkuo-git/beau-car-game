@@ -105,9 +105,12 @@ const keepRoad = (x, z) => inData(x, z, -8);
 const NODE = [], NID = new Map(); // 路的點：[x, z]；OSM id → 第幾個
 const nodeOf = (id) => { let i = NID.get(id); if (i == null) { i = NODE.length; NODE.push(PT.get(id).slice()); NID.set(id, i); } return i; };
 const newNode = (p) => { NODE.push([p[0], p[1]]); return NODE.length - 1; };
+const shortRoads = [], wendeRoads = [];
 const ROADS = []; // { nm（名字）, w, sw, cls, ow, hw, n: [點], gen（補的）}
 const nodeUse = new Map();
-const isRoadWay = (w) => { const t = w.tags; if (!t.highway || !RC[t.highway]) return false; if (t.area === 'yes' || +t.layer < 0 || t.tunnel === 'yes' || t.tunnel === 'building_passage') return false; if (t.highway === 'service' && /parking_aisle|drive-through/.test(t.service || '')) return false; if (t.access === 'private' && t.highway === 'service') return false; return true; };
+// 文德路西行在高架下，OSM 標成 layer=-1，仍是接到兩側巷口的平面道路。
+const wendeWest = t => t.name === '文德路' && t.highway === 'secondary' && t.layer === '-1' && !t.tunnel;
+const isRoadWay = (w) => { const t = w.tags; if (!t.highway || !RC[t.highway]) return false; if (t.area === 'yes' || (+t.layer < 0 && !wendeWest(t)) || t.tunnel === 'yes' || t.tunnel === 'building_passage') return false; if (t.highway === 'service' && /parking_aisle|drive-through/.test(t.service || '')) return false; if (t.access === 'private' && t.highway === 'service') return false; return true; };
 for (const w of WAYS) if (isRoadWay(w)) for (const id of w.nds) nodeUse.set(id, (nodeUse.get(id) || 0) + 1);
 for (const w of WAYS) {
   if (!isRoadWay(w)) continue;
@@ -138,8 +141,9 @@ for (const w of WAYS) {
     const n = []; let j = 0;
     for (let i = 0; i < pts.length && j < simp.length; i++) if (pts[i] === simp[j]) { n.push(run[i].id ? nodeOf(run[i].id) : newNode(run[i].p)); j++; }
     let L = 0; for (let i = 1; i < n.length; i++) L += Math.hypot(NODE[n[i]][0] - NODE[n[i - 1]][0], NODE[n[i]][1] - NODE[n[i - 1]][1]);
-    if (L < 6 || (w.tags.highway === 'service' && L < 25)) continue;
-    ROADS.push({ nm: w.tags.name || '', en: w.tags['name:en'] || '', ...rw, hw: w.tags.highway, n, osm: w.id, cut: [run[0].cut ? 1 : 0, run[run.length - 1].cut ? 1 : 0] });
+    if (L < 6 || (w.tags.service === 'driveway' && L < 25)) continue;
+    const list = wendeWest(w.tags) ? wendeRoads : w.tags.highway === 'service' && L < 25 ? shortRoads : ROADS;
+    list.push({ nm: w.tags.name || '', en: w.tags['name:en'] || '', ...rw, hw: w.tags.highway, n, osm: w.id, cut: [run[0].cut ? 1 : 0, run[run.length - 1].cut ? 1 : 0] });
   }
 }
 console.log(`roads (OSM, clipped): ${ROADS.length}`);
@@ -240,6 +244,25 @@ function nearRoad(x, z, filt) { // 最近的路：{ r, k, d（到中線）, gap�
 }
 
 // ---- 2. （舊的）西邊沒資料補巷子：neihu3.osm 整個範圍都有資料，不補了 ----
+// 短巷接在尾端，保留既有道路編號與共用路口節點。
+ROADS.push(...shortRoads);
+// 文德站一號出口（mrt.js）在站心西側，樓梯和門柱距西行中線約 3 m。
+// 只在出口前留一條 5 m 車道，兩端預留路寬變化的距離，切點共用、保留原方向。
+for (const r of wendeRoads) {
+  const station = PT.get('3501186375');
+  if (!station) { ROADS.push(r); continue; }
+  const east = station[0] - 4, west = station[0] - 48;
+  const i = r.n.findIndex((id, j) => j > 0 && NODE[r.n[j - 1]][0] > east && NODE[id][0] < west);
+  if (i < 0) { ROADS.push(r); continue; }
+  const a = NODE[r.n[i - 1]], b = NODE[r.n[i]];
+  const atX = x => newNode([x, a[1] + (x - a[0]) * (b[1] - a[1]) / (b[0] - a[0])]);
+  const from = atX(east), to = atX(west);
+  ROADS.push(
+    { ...r, n: [...r.n.slice(0, i), from], cut: [r.cut[0], 0] },
+    { ...r, n: [from, to], w: 5, cut: [0, 0] },
+    { ...r, n: [to, ...r.n.slice(i)], cut: [0, r.cut[1]] },
+  );
+}
 indexRoads();
 
 // ---- 路口：一個點有幾條路用 ----
@@ -367,6 +390,29 @@ for (const b of BLD) paintPoly(b.p, 2, (v) => v !== 2);
 }
 console.log(`buildings (OSM): ${BLD.length}`);
 
+// 步道、自行車道和私人通道只留鋪面，不進汽車導航圖。
+const trails = [];
+for (const w of WAYS) {
+  const t=w.tags;
+  if (!t.name || t.area==='yes' || t.indoor || t.tunnel || +t.layer<0) continue;
+  const kind=t.highway==='service' && t.access==='private' ? 'private' : t.highway;
+  if (!['private','footway','cycleway','path','steps'].includes(kind)) continue;
+  const width=kind==='private'?4:kind==='cycleway'?2.6:2;
+  let path=[];
+  function flush() {
+    if (path.length>=2) {
+      trails.push([t.name,kind,width,path.flatMap(p=>p.map(q))]);
+      for (let i=1;i<path.length;i++) paintCapsule(path[i-1],path[i],width/2+.75,3);
+    }
+    path=[];
+  }
+  for (const p of wayPts(w)) {
+    if (inData(...p)) path.push(p);
+    else flush();
+  }
+  flush();
+}
+
 // ---- 補房子：沿著路的兩邊一塊一塊放（空的地方才放）----
 const KEJI = polyItems.find((it) => it.tags.landuse === 'industrial' && /內湖科技園區/.test(it.tags.name || '')); // 內科：辦公大樓
 const kejiP = KEJI ? KEJI.rings[0] : null;
@@ -452,9 +498,10 @@ for (const r of ROADS) if (r.nm === '江南街') {
 }
 // 同門牌的樓層點歸在一起。遊戲只需要臨街位置和最高已知樓層，不匯出門牌或戶別。
 const avenues = ['江南街','港墘路','內湖路一段','內湖路二段'];
+const streetList=[...new Set([...avenues,...ROADS.map(r=>r.nm).filter(Boolean)])];
 const doors = new Map();
 for (const [id,{tags:t}] of NODES) {
-  const street = avenues.indexOf(t['addr:street']), no = t['addr:housenumber'];
+  const street = streetList.indexOf(t['addr:street']), no = t['addr:housenumber'];
   if (street<0 || !no) continue;
   const [x,z] = PT.get(id);
   if (!inData(x,z)) continue;
@@ -466,12 +513,13 @@ for (const [id,{tags:t}] of NODES) {
   doors.set(key,d);
 }
 // 保留既有建築及巷口。短路段原本排不下大街廓，沿門牌投影試放窄面寬街屋。
-const fronts = [];
+const fronts = [], localLevels=[];
 const openSpace = AREAS.filter(a=>a.t==='parking'||a.t==='plaza');
-for (const {street,x,z,f} of doors.values()) {
-  const near = nearRoad(x,z,r=>r.nm===avenues[street]);
+for (const {street,x,z,f} of [...doors.values()].sort((a,b)=>Number(a.street>=avenues.length)-Number(b.street>=avenues.length))) {
+  const near = nearRoad(x,z,r=>r.nm===streetList[street]);
   if (!near || near.gap>28) continue;
-  fronts.push([street,q(x),q(z),f]);
+  if (street<avenues.length) fronts.push([street,q(x),q(z),f]);
+  else if (f) localLevels.push([streetList[street],q(x),q(z),f]);
   const {r,k}=near, a=NODE[r.n[k-1]], b=NODE[r.n[k]];
   const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
   if (len<1) continue;
@@ -831,7 +879,8 @@ const out = {
   cross: CROSS.map((c) => [q(c[0]), q(c[1]), Math.round(c[2] * 1000), q(c[3])]),
   signs: SIGNS.map((s) => [q(s[0]), q(s[1]), Math.round(s[2] * 1000), s[3]]),
   nsigns: NAMESIGNS.map((s) => [q(s[0]), q(s[1]), Math.round(s[2] * 1000), s[3], s[4]]),
-  avenues, fronts, lm: LM,
+  avenues, fronts, trails, lm: LM,
+  districtLevels:localLevels.map(([nm,...p])=>[NAMES.findIndex(n=>n[0]===nm),...p]),
   bars: BARS.map((b) => [q(b[0]), q(b[1]), Math.round(b[2] * 1000), q(b[3])]),
   trees: treeOut,
 };

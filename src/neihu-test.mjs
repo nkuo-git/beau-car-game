@@ -464,6 +464,12 @@ const I1 = await p.evaluate(() => { const V = window.__D().VIL, N = V.neihu, I =
 console.log('1', el(), JSON.stringify(I1));
 check(I1.info && I1.info.buildings > 3000 && I1.info.meshes < 260 && I1.info.colliders > 5000, `neihu built: ${I1.info?.buildings} buildings, ${I1.info?.meshes} meshes, ${I1.info?.tris} tris, ${I1.info?.colliders} colliders, ${I1.info?.ms} ms`);
 const area = I1.info.district;
+check(area.signs.named>=190 && area.signs.missing.length===0 && area.signedPaths===6,
+  '路牌涵蓋所有路名，另含六條非導航通道 '+JSON.stringify(area.signs)+' paths '+area.signedPaths);
+const blocks=area.blocks;
+check(blocks.observed>=20 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
+  '內湖臨街外牆、街景核對立面和樓層 '+JSON.stringify(blocks));
+check(blocks.shops>=115 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
 const bihu=await p.evaluate(()=>{
   const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];
@@ -762,6 +768,15 @@ perf.street = await shotAt('7a-street-gangqian', S7.sp);
 perf.eye = await shotAt('7b-eye-gangqian', S7.sp, 'eye');
 await shotAt('7c-park',{x:1518,z:854,heading:0},'air',{at:[1533,49,879],look:[1478,1,839]});
 perf.rev = await shotAt('7c-street-west', { ...S7.sp, heading: S7.sp.heading + Math.PI });
+// 用橫向鏡位對照街景，讓相鄰店面和上方樓層都入鏡。
+await p.setViewportSize({width:844,height:390});
+for (const [id,x,z,tx,tz,y=2.3,h=5] of [
+    ['wende',1349,1212,1351,1227,2.4,4.7],['huanshan',321,469,332,484],['lishan',187,842,197,847],
+    ['arches',1114,1214,1123,1230,2.6,6.6],['bank',336,1409,342,1426,2.4,9],['cars',666,1617,684,1646],
+    ['zhouzi',244,1133,246,1147,2.4,7],['ruiguang',553,1543,567,1538],['ganghua',472,724,468,713]]) {
+  await shotAt('7c-'+id,{x:x-10,z:z+8,heading:0},'air',{at:[x,y,z],look:[tx,h,tz]});
+}
+await p.setViewportSize({width:390,height:844});
 for (const [id,x,z,tx,tz,y=2.25] of [['jiangnan',721,1307,708,1299],['gangqian',534,1245,556,1243],
     ['neihu1',70,907,51,881],['neihu2',911,1178,899,1166],['mart',493,1470,481,1462],
     ['soy',715,955,704,946],['pub',1720,890,1732,874],['lane103',1045,832,1040,791],
