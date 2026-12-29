@@ -190,5 +190,7 @@ export function nhSpecialFace(F,G,gh,top,trim,hex) {
       }
     }
     G.box(m,.14,w,.28,gh-.1,gh+.035,shrine?[178,78,43]:steel);
+    F.box(F.L/2,.25,F.L,.52,top-.10,top+.04,ink);
+    F.face(F.L/2,.52,F.L,top-.055,top+.04,steel);
   }
 }

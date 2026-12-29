@@ -23173,6 +23173,8 @@ function nhSpecialFace(F,G,gh,top,trim,hex) {
       }
     }
     G.box(m,.14,w,.28,gh-.1,gh+.035,shrine?[178,78,43]:steel);
+    F.box(F.L/2,.25,F.L,.52,top-.10,top+.04,ink);
+    F.face(F.L/2,.52,F.L,top-.055,top+.04,steel);
   }
 }
 
@@ -28106,7 +28108,9 @@ function buildNeihu(V, opt = {}) {
     flatPoly(g, P, top, 6, VAR ? shade(ROOF_COL[hh(bi, 3) < 0.6 ? 0 : hh(bi, 3) < 0.85 ? 1 : 2], 0.92 + hh(bi, 4) * 0.1) : shade([235, 233, 228], 0.9 + hh(bi, 3) * 0.15), 18);
     // 一樓的頂點顏色暗一點已經有了；頂樓加蓋、水塔、樓梯間
     const rc = b.rect;
-    if (VAR) roofBits(g, b, bi, P, n, rc, top, col, sCell, anyE);
+    // 低矮廟門和鐵皮屋用自己的金屬簷口，不再疊出住宅窗戶或加蓋。
+    const metalRoof = bf===1 && b.blockFaces?.some(f=>f?.ref?.trim==='shrine' || f?.ref?.trim==='tin');
+    if (VAR && !metalRoof) roofBits(g, b, bi, P, n, rc, top, col, sCell, anyE);
     if (rc && !b.back && bf >= 3 && !VAR) {
       const [rx, rz, hx, hz, rot] = rc, ux = Math.cos(rot), uz = -Math.sin(rot), vx = -uz, vz = ux;
       if (resSt.has(st) && bf <= 8 && hh(bi, 4) < 0.45 && hx > 3 && hz > 3) { // 頂樓加蓋（鐵皮屋）
