@@ -70,6 +70,7 @@ function camera(nm,a,b,exact=false) {
 
 const rows=[], streets=new Map(), shops=new Set(), styles={};
 const surveyStyles=new Set(['tile','balcony','shop','office','glass','brick']);
+const surveyed93=new Set();
 let individual=0, checked=0, pending=0, full=0, partial=0, none=0, withLevels=0;
 let north=0, ganghua=0, exact=0, missing=0;
 for (const [bi,b] of N.bld.entries()) {
@@ -103,6 +104,12 @@ for (const [bi,b] of N.bld.entries()) {
       assert(!ref.plain || !ids.length, `${id} 非店面牆上有店招`);
       assert(surveyStyles.has(ref.style) && /^[\da-f]{6}$/i.test(ref.hex), `${id} 街景樣式或色碼異常`);
       assert(Number.isInteger(ref.fl) && ref.fl>=0, `${id} 街景樓層異常`);
+      if (/^[abc]93F/.test(ref.trim)) {
+        assert(ref.individual && ref.custom && ref.trim.slice(4)===bi+'x'+i, id+' 逐層外牆位置不符');
+        assert(!surveyed93.has(ref.trim), id+' 逐層外牆重複');
+        assert(!ref.fl || ref.fl===fl, id+' 街景與遊戲樓層不符');
+        surveyed93.add(ref.trim);
+      }
       if (ref.individual) individual++;
       checked++; done++; street.checked++;
     } else {
@@ -140,6 +147,7 @@ for (const [bi,i,count] of [[340,6,9],[355,1,1],[669,5,1],[1446,1,1],[3246,0,1]]
   assert(row?.[12]>=count,'江南街 71 巷支弄店面缺漏 '+bi+'/'+i);
 }
 
+assert.equal(surveyed93.size,678,'試玩 93 逐層外牆缺漏');
 assert.equal(fragments,NH_PART_COUNT,'局部紀錄未對應到唯一的待核牆面');
 assert.equal(individual,NH_FACE_COUNT,'逐面紀錄未對應到唯一的遊戲牆面');
 assert(rows.length>0 && checked+pending===rows.length);
