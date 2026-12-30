@@ -1087,6 +1087,7 @@ function buildNeihu(V, opt = {}) {
         side.face(depth*.66,.06,.06,y+1.45,y+2.24,ivory);
       }
     }
+    const upperStart=g.ni;
     box(L/2,0,L+.13,.34,top,top+.34,band);
     const count=Math.max(1,Math.round(L/(tall?3.6:5.1))), span=L/count;
     for(let j=0;j<count;j++) {
@@ -1159,6 +1160,11 @@ function buildNeihu(V, opt = {}) {
           for(const dy of [1.28,1.37,1.46]) face(x+.308,d+.48,.15,y+dy,y+dy+.024,ink);
         }
       }
+    }
+    // 試玩頁把這些舊陽台的三角面留到同一格最後畫，超高時只切換繪製範圍。
+    if(opt.streetDetail && b.jn && !tall && b.f>1) {
+      (g.upperRows??=[]).push(g.i.slice(upperStart,g.ni));
+      g.ni=upperStart;
     }
     if(style==='red'||style==='white') {
       const pole=L*.78;
@@ -3534,9 +3540,16 @@ function buildNeihu(V, opt = {}) {
   // ==== 全部放進 group ====
   const group = new THREE.Group(); group.name = 'neihu';
   let tris = 0, meshes = 0; const tileMeshes = [];
+  const upperTiles=[];
   const ORDER = ['ground', 'area', 'walk', 'road', 'paint', 'wall', 'sign2', 'sign3'];
   for (const [key, b] of [...banks.entries()].sort((p, q) => ORDER.indexOf(p[1].mat) - ORDER.indexOf(q[1].mat))) {
+    const lowerCount=b.g.ni;
+    if(b.g.upperRows) for(const indices of b.g.upperRows) {
+      b.g.grow(0,indices.length);
+      b.g.i.set(indices,b.g.ni);b.g.ni+=indices.length;
+    }
     if (!b.g.v) continue; const m = new THREE.Mesh(b.g.geometry(), mats[b.mat]); m.name = 'nh-' + key; m.matrixAutoUpdate = false; m.updateMatrix();
+    if(b.g.upperRows) upperTiles.push([m.geometry,lowerCount]);
     m.userData.c = [b.cx, b.cz]; m.userData.r = b.size * 0.75; m.userData.far = b.mat === 'paint' ? 420 : b.mat === 'sign2' || b.mat === 'sign3' ? 700 : b.mat === 'wall' ? 1300 : 1500;
     group.add(m); tileMeshes.push(m); tris += b.g.ni / 3; meshes++;
   }
@@ -3743,7 +3756,7 @@ function buildNeihu(V, opt = {}) {
   let detail;
   const P = {
     setStreetDetail: opt.streetDetail && (on=>{
-      if (on) detail ??= opt.streetDetail(group, JN_ROWS, mats, SANS);
+      if (on) detail ??= opt.streetDetail(group, JN_ROWS, mats, SANS, colliders, upperTiles);
       else { detail?.dispose(); detail=null; }
       return detail;
     }),
