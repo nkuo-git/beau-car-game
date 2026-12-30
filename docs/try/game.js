@@ -35912,11 +35912,8 @@ function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
         for(let j=-1;j<=1;j++) box(x-.091,1.49+j*.117,1.43,.107,.55,.596,j?0xa46231:0xbf8247);
         for(const s of [-1,1]) box(x-.091+s*.607,1.49,.068,.305,.144,.55,0x714021);
         for(let j=0;j<10;j++) box(x+cw*(j-4.5)*.097,1.012,.027,.028,.27,1.005,0x49361e);
-        // 兩店間的停車標桿，貼齊分戶線，與路緣保留距離。
-        rod(u-w/2,1.13,.13,u-w/2,1.13,2.43,.038,0x969da1,metal);
-        box(u-w/2,1.181,.265,.053,2.09,2.457,0x23619b,metal);
-        for(const [a,b,W,H] of [[.047,2.27,.027,.21],[0,2.362,.112,.026],[0,2.273,.112,.026],[-.047,2.319,.026,.086]])
-          box(u-w/2+a,1.211,W,.012,b-H/2,b+H/2,0xfffdeb);
+        for(const f of [-.42,-.18,.09,.43])
+          box(u+w*f,.152,.043,.08,.52,2.45,0x392924);
       } else if(name.includes('鍋貼')) {
         // 熱煎台下方的不鏽鋼抽屜、把手與透氣格。
         for(const s of [-1,1]) {
@@ -35933,6 +35930,15 @@ function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
         box(t,.91,.086,.074,1.226,1.414,black);
         box(t,.912,.334,.066,1.336,1.531,black);
         box(t,.951,.283,.017,1.365,1.503,0x374e4e,'glass');
+        // 靠柱的取餐架和已裝袋的便當。
+        const rack=u-w*.357;
+        box(rack,1.62,.842,.45,.16,.84,0x845637);
+        box(rack,1.62,.875,.49,.84,.89,0xc59666);
+        for(const j of [-1,0,1]) {
+          const a=rack+j*.269,h=j===0?1.26:1.16;
+          box(a,1.63,.245,.303,.89,h,0x262628);
+          for(const d of [-1,1])rod(a+.085*d,1.63,h,a,1.63,h+.125,.014,0xbad156);
+        }
         // 若上游尚未補側招，先保留白底紅框的燈箱與兩支托架。
         if(!blade) {
           const a=u+.418*w;
@@ -36047,7 +36053,7 @@ function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
         box(u,2.57,.38,.036,2.32,3.265,0xe5e3d8);
         box(u,2.594,.329,.018,2.9,3.225,0x174289);
         for(const [x,y,w,h] of [[-.051,2.96,.033,.208],[.006,3.137,.115,.03],[.064,3.047,.03,.105],[.006,3.033,.115,.031]])
-          box(u+x,2.608,w,.009,y,y+h,0xffffff);
+          box(u-x,2.608,w,.009,y,y+h,0xffffff);
         for(let i=0;i<5;i++)box(u,2.594,.28-.021*(i%3),.019,2.4+i*.09,2.423+i*.09,i===3?0xb25143:0x49515a);
       }
     }
@@ -36057,6 +36063,7 @@ function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
     for(const shop of shops) {
       const [weight,kind,name,,,blade]=shop,w=weight*unit,u=edge+w/2;
       edge+=w;
+      if(name?.includes('海南')) windowPane(u,.114,w-.35,1.13,2.38);
       if(kind==='door'||kind==='plain'||kind==='clinic'||kind==='salon'||kind==='print'||kind==='mart')
         windowPane(u,.112,w-.36,.24,2.65);
       if(kind!=='door'&&kind!=='shutter'&&name) {
@@ -36757,19 +36764,63 @@ function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
         const items=(dishes.find(([re])=>re.test(name))?.[1] || (tea?'高山青茶 台灣紅茶 茉香綠茶 鮮奶茶 檸檬茶':'')).split(' ');
         c.save();c.translate(x,y);
         rect(0,0,768,256,'#271c18');
-        // 畫面左邊留給側貼，三張招貼在檯燈下，最下層是瓶罐和碗碟。
-        for(let j=0;j<3;j++) {
-          const X=190+j*188,s=items[j];
-          rect(X,12,182,123,j===1?accent:'#493531');
-          if (!s) { for(let k=0;k<6;k++) dab(X+91,116-k*13,64,9,k%2?paper:"#c6b59e"); }
-          else {dish(X+91,53,s);rect(X,97,182,38,paper);label(s,X+91,115,29,169,ink);}
+        if(/海南/.test(name)) {
+          // 隔著深色木窗看向內用座位。
+          rect(0,0,768,256,'#262a20');
+          rect(224,43,451,131,'#775137');
+          for(let i=0;i<36;i++) rect(226+i*12.4,43,2,131,'#513425');
+          for(const x of [289,394,499]) {
+            rect(x,64,69,88,ink);rect(x+4,68,61,80,'#ceab78');
+            dab(x+34,113,21,16,'#9a5626');dab(x+46,98,7,10,'#5a643f');
+            dab(x+25,23,35,12,'#ffc86a20');dab(x+25,23,15,3,paper);
+          }
+          rect(588,44,68,124,'#19251e');
+          [...'海南雞飯'].forEach((v,i)=>label(v,622,61+29*i,24,36,gold));
+          for(const x of [207,426,603]) {
+            rect(x,175,148,10,'#b5844b');rect(x+69,185,10,70,ink);
+            for(const a of [x+7,x+96]) {
+              rect(a,158,46,11,ink);
+              for(const dx of [0,20,40])rect(a+dx,159,6,91,ink);
+            }
+          }
+        } else if(/豐和|盒餐|鍋貼|餃/.test(name)) {
+          const gyoza=/鍋貼|餃/.test(name);
+          rect(0,0,768,256,gyoza?'#68716d':'#b7ac96');
+          for(let i=0;i<16;i++)rect(i*48,0,2,256,'#38393955');
+          for(let i=0;i<8;i++)rect(0,i*32,768,2,'#38393955');
+          const hood=gyoza?245:488;
+          rect(hood,0,262,94,'#444b47');
+          for(let i=0;i<10;i++) rect(hood+6,6+i*8,250,4,'#878b83');
+          rect(hood-8,86,278,15,'#b7b9b2');
+          if(gyoza) {
+            rect(0,0,768,42,'#942922');
+            label(items.join('  '),473,21,23,537,paper);
+          } else {
+            rect(531,146,171,87,'#62625f');rect(542,152,107,81,'#a3a3a0');
+            dab(616,145,88,13,'#cdc8b8');rect(601,124,31,12,ink);
+          }
+          const start=gyoza?508:210;
+          rect(start,194,248,13,'#47443a');
+          for(let j=0;j<3;j++) for(let k=0;k<9-j*2;k++) {
+            const x=start+11+j*79,y=181-k*11;
+            if(gyoza) dab(x+31,y+4,32,9,k%2?'#ccc7b5':'#f6f1df');
+            else {rect(x,y,67,9,paper);rect(x,y,67,2,'#ad6342');}
+          }
+        } else {
+          // 畫面左邊留給側貼，三張招貼在檯燈下，最下層是瓶罐和碗碟。
+          for(let j=0;j<3;j++) {
+            const X=190+j*188,s=items[j];
+            rect(X,12,182,123,j===1?accent:'#493531');
+            if (!s) { for(let k=0;k<6;k++) dab(X+91,116-k*13,64,9,k%2?paper:"#c6b59e"); }
+            else {dish(X+91,53,s);rect(X,97,182,38,paper);label(s,X+91,115,29,169,ink);}
+          }
+          for(let j=0;j<20;j++) {
+            const X=j*37+16,H=32+rnd()*32;
+            rect(X,211-H,27,H,[accent,'#906135','#575b35','#b3814b'][j%4]);
+            rect(X-1,208-H,29,6,gold);rect(X+5,217-H,16,21,paper);rect(X+2,214-H,3,H-6,'#fff4');
+          }
+          rect(0,211,768,9,'#987157');rect(0,220,768,3,'#ffe4ae');
         }
-        for(let j=0;j<20;j++) {
-          const X=j*37+16,H=32+rnd()*32;
-          rect(X,211-H,27,H,[accent,'#906135','#575b35','#b3814b'][j%4]);
-          rect(X-1,208-H,29,6,gold);rect(X+5,217-H,16,21,paper);rect(X+2,214-H,3,H-6,'#fff4');
-        }
-        rect(0,211,768,9,'#987157');rect(0,220,768,3,'#ffe4ae');
         rect(768,0,256,256,paper);rect(772,4,248,248,accent);rect(779,11,234,234,paper);
         rect(779,11,234,47,bg?'#'+bg:ink);
         label(name||'現場供應',896,34,32,218,fg?'#'+fg:paper);
