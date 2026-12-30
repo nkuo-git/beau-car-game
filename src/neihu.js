@@ -387,9 +387,13 @@ function shopAtlas(aniso) {
   for (const [,,name,kind] of NH_EXTRA_SHOPS) {
     if (extraNames.has(name)) continue;
     const i=extraNames.size;
-    if (i>=170) throw new Error('街區招牌超出貼圖');
+    if (i>=182) throw new Error('街區招牌超出貼圖');
     extraNames.add(name);
-    const observed={'盛太郎和食':'#bf3934','雪求咖啡':'#103c31','賀旺淨水':'#2668a6',
+    const observed={'禾連家電':'#203a92','金媄服飾':'#b32942','集嗑人間茶館':'#15543a',
+      '里記延叁溫體牛':'#bc2422','杉葉機車':'#c42528','樹民經濟便當':'#211e1b',
+      '桂來彪湖南臘肉':'#b32824','譯牛車':'#292724','無勁藏串燒居酒屋':'#503729',
+      '佳樂馥超市':'#e27324',
+      '盛太郎和食':'#bf3934','雪求咖啡':'#103c31','賀旺淨水':'#2668a6',
       '好樂青自助洗衣':'#304769','冬港生魚片':'#da5142','大耀家電維修':'#ffbf31','一留眼鏡':'#205da8',
       '大平油漆行':'#faf6db','艾堤早餐吧':'#894b43','富慷文德藥局':'#ffe073',
       '肉杯杯茶飲':'#91cde9','康捷牙醫':'#473544','楊光自助餐':'#ffcc52','岩三石頭火鍋':'#104932','檳榔店':'#08783d',
@@ -398,12 +402,18 @@ function shopAtlas(aniso) {
       '泰迴味':'#24201c','全佳便利店':'#1b775b','安淇兒婦嬰':'#b21922','蔬禾餐館':'#77797a','燦崑電器':'#254889'};
     const bg=observed[name]||{bank:'#066e71',clinic:'#1476a7',auto:'#292e37',tea:'#276455',beauty:'#793d65',
       mart:'#13725a',office:'#324866'}[kind]||['#a72823','#873d1f','#825126','#253751'][i%4];
-    // 第 17 欄是江南街。前 160 格沿用原位置，最後 10 格放在 h339 右側。
-    const sx=i<160 ? i%16*120 : 640+(i-160)*120;
-    const sy=i<160 ? 1044+Math.floor(i/16)*28 : 1012;
+    // 前 170 格沿用原位置，新增的兩排放在巷招右側。
+    const sx=i<160 ? i%16*120 : i<170 ? 640+(i-160)*120 : 1160+(i-170)%6*120;
+    const sy=i<160 ? 1044+Math.floor(i/16)*28 : i<170 ? 1012 : 1598+Math.floor((i-170)/6)*32;
     reg('店'+name,sx,sy,120,28,(p,w,h)=>{
       p.fillStyle=bg; p.fillRect(0,0,w,h);
       p.fillStyle=kind==='mart'?'#ffae3c':'#f2d69f'; p.fillRect(2,h-4,w-4,2);
+      if (kind==='appliance') {
+        p.fillStyle='#c5263c'; p.fillRect(0,0,w*.42,h);
+        T(p,'禾連',w*.21,h/2,17,'#fff',w*.39);
+        T(p,'家電',w*.71,h/2,17,'#fff',w*.50);
+        return;
+      }
       if (kind==='breakfast') {
         p.fillStyle='#212026'; p.fillRect(w/2,0,w/2,h);
         T(p,'艾堤早餐吧',w/4,h/2,14,'#fff9ed',w/2-6);
@@ -1875,7 +1885,8 @@ function buildNeihu(V, opt = {}) {
       // 第 76 批：店的招牌（每家一個，照順序輪 340 種）貼在店面貼圖那條深色的底框前面（貼圖的 6～62 px → 牆高的 0.75～0.976）；三條街臨路的一樓 nhstreet.js 會掛燈箱，那裡不貼
       const lbox = !!(VAR && e && !b.lm && !b.back && !b.site && L >= 3.5 && !(b.gen && i !== 0) && (b.gen || e >= 1) && NS.fronting((a[0] + c[0]) / 2 + (c[1] - a[1]) / L * 2, (a[1] + c[1]) / 2 - (c[0] - a[0]) / L * 2, 6));
       const shopAt = (x0, z0, x1, z1, y1) => { if (!VAR || !e || lbox || b.back) return;
-        if (block?.ref?.individual) {
+        // 這六面原有生成橫招，重畫後保留其序號。泰迴味原本只有固定招。
+        if (block?.ref?.individual || ['l86Tea','l86Appliance','l86Display','l86Shutter','l86Fashion','l86Rack'].includes(block?.ref?.trim)) {
           // 本批核對的牆仍占用舊店招序號，避免影響後面的店家。
           if (block.ref.reserve && Math.hypot(x1-x0,z1-z0)>=2.2) shopN++;
           return;
@@ -1920,7 +1931,7 @@ function buildNeihu(V, opt = {}) {
           if (trim==='plaza') nhPlaza(F,gh,top,bf);
           else if (trim?.startsWith('zhou')) nhZhou(F,G,gh,top,bf,trim);
           else if (trim==='soup') nhLaneFront(F,G,gh,top,bf,trim);
-          else if (!trim?.startsWith('river') && trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
+          else if ((!ref.custom || trim==='c86BlueMail') && !trim?.startsWith('river') && trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
             const count=ref.detail && L>28 ? Math.ceil(L/14) : 1;
             for (let j=0;j<count;j++) nhObservedWall(count===1?F:bay(F,j,count),G,upper,top,podium ? bf-1 : bf,bi+i+j,ref.style,ref.hex,ref.detail,trim==='water' && j===0 ? .04 : 0);
           }
@@ -1932,6 +1943,7 @@ function buildNeihu(V, opt = {}) {
             nhStoreBay(G,Lc/2,Lc,gh,'crates',bi);
             G.face(Lc/2,.052,Lc,gh-1.09,gh,[45,113,76]);
           } else if (trim==='claw') nhPartialFace(F,G,gh,top,trim);
+          else if (ref.custom) nhLaneFront(F,G,gh,top,bf,trim);
           else if (ref.plain && trim!=='home') {
             nhSpecialFace(F,G,gh,top,trim,ref.hex);
             nhLaneFront(F,G,gh,top,bf,trim);
