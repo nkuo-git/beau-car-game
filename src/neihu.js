@@ -369,7 +369,12 @@ function facadeAtlas(aniso) {
 // 第 76 批：每家店的招牌：一張 2048×2048：橫的 192×48 × 340（h0…h339）、直的 48×192 × 84（v0…v83）；名字每個組合只用一次、14 種顏色、三成多一行小字
 const SHOP_NH = 340, SHOP_NV = 84;
 function shopAtlas(aniso) {
-  const W = 2048, H = 2048, [c, g] = cv(W, H), uv = {}, names = [];
+  // 保留原有圖格。固定招牌超過 182 種後，每增加 16 種向下加 32 像素。
+  const fixedCount = new Set(NH_EXTRA_SHOPS.map(s => s[2])).size;
+  const extraRows = Math.max(0, Math.ceil((fixedCount - 182) / 16));
+  const W = 2048, H = 2048 + 32 * extraRows;
+  if (H > 4096) throw new Error('街區招牌超出貼圖');
+  const [c, g] = cv(W, H), uv = {}, names = [];
   const SC = [['#d6342b', '#ffffff'], ['#f3c623', '#1a1a1a'], ['#1f5fae', '#ffffff'], ['#2a8a4a', '#ffffff'], ['#ffffff', '#c22020'], ['#f28c28', '#ffffff'], ['#6b3fa0', '#ffffff'], ['#ffffff', '#1f5fae'], ['#1a1a1a', '#f3c623'], ['#e5007d', '#ffffff'], ['#00a39a', '#ffffff'], ['#ffffff', '#2a8a4a'], ['#8a2b1a', '#ffe9b0'], ['#2b2b2b', '#e8c66a']];
   const NC = SHOP_PRE.length * SHOP_KIND.length, R = rng(20261108);
   const nameOf = (i) => { const k = (i * 1021) % NC; return SHOP_PRE[k % SHOP_PRE.length] + SHOP_KIND[Math.floor(k / SHOP_PRE.length)]; }; // 1021 跟 2400 互質：2400 個以內不重複
@@ -382,29 +387,40 @@ function shopAtlas(aniso) {
       if (fr < 0.5) { g2.strokeStyle = fg; g2.lineWidth = 2; g2.strokeRect(3, 3, w - 6, h - 6); } else if (fr < 0.75) { g2.fillStyle = fg; g2.fillRect(0, h - 5, w, 5); } // 邊框／下面一條／什麼都沒有
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
-  // 1044–1325 留給其他街區，按連鎖店名共用招牌。
+  // 同名連鎖店共用一格。
+  const observed={'芝馬街美語':'#168859','夠夠騎換電站':'#f5f4f1','匯峰汽車服務中心':'#e7e6e1',
+    '宏森文理補習班':'#609758','麥味燈早午餐':'#184c3e','米栗咖啡':'#694332',
+    '曼嘟髮型':'#33332d','大中樺銀樓':'#a62a27','居禾喜':'#504b48',
+    '柯妮卡影像':'#2d4e99','清欣福泉':'#27584c','文芯牙醫':'#e4c867',
+    '旺望精品百貨':'#153899','阿益蔬果':'#e2e9da','荳點':'#e4ba4d',
+    '仲勝鐘錶眼鏡':'#70273c','仁鴻耳鼻喉科':'#26564a','環杉健康素食':'#80b451',
+    '圓大藥局':'#f0f3e9','阿芹水餃':'#e6ddd0','雞達雞排茶飲':'#e1cfab',
+    '江楠生活百貨':'#f1cb35','年帶電視':'#282729','霖俊民牙醫':'#f2efe2',
+    '佑康中醫診所':'#eaece3','牛尚野牛肉麵':'#f2f0ec','花物記事':'#efebe1',
+    '手工皂方':'#f0e8dc','呷尚飽早餐':'#242125','桐花牌廚具':'#272329',
+    '玉峰珠寶銀樓':'#981c2d','摸摸購物':'#cc367a','膨派火鍋':'#252633',
+    '優艾福熙健身':'#a6282a','晶誠資訊':'#343c43',
+    '禾連家電':'#203a92','金媄服飾':'#b32942','集嗑人間茶館':'#15543a',
+    '里記延叁溫體牛':'#bc2422','杉葉機車':'#c42528','樹民經濟便當':'#211e1b',
+    '桂來彪湖南臘肉':'#b32824','譯牛車':'#292724','無勁藏串燒居酒屋':'#503729',
+    '佳樂馥超市':'#e27324',
+    '盛太郎和食':'#bf3934','雪求咖啡':'#103c31','賀旺淨水':'#2668a6',
+    '好樂青自助洗衣':'#304769','冬港生魚片':'#da5142','大耀家電維修':'#ffbf31','一留眼鏡':'#205da8',
+    '大平油漆行':'#faf6db','艾堤早餐吧':'#894b43','富慷文德藥局':'#ffe073',
+    '肉杯杯茶飲':'#91cde9','康捷牙醫':'#473544','楊光自助餐':'#ffcc52','岩三石頭火鍋':'#104932','檳榔店':'#08783d',
+    '雙鑫廚具':'#39383a','友車汽車':'#34383e','寵艾寵物':'#eae9df','香姑肉羹':'#ffda39',
+    '摩絲漢堡':'#bc2b36','星巴客咖啡':'#262424','彼德好咖啡':'#1e3760','程大文理':'#c1861e',
+    '泰迴味':'#24201c','全佳便利店':'#1b775b','安淇兒婦嬰':'#b21922','蔬禾餐館':'#77797a','燦崑電器':'#254889'};
   const extraNames=new Set();
   for (const [,,name,kind] of NH_EXTRA_SHOPS) {
     if (extraNames.has(name)) continue;
     const i=extraNames.size;
-    if (i>=182) throw new Error('街區招牌超出貼圖');
     extraNames.add(name);
-    const observed={'禾連家電':'#203a92','金媄服飾':'#b32942','集嗑人間茶館':'#15543a',
-      '里記延叁溫體牛':'#bc2422','杉葉機車':'#c42528','樹民經濟便當':'#211e1b',
-      '桂來彪湖南臘肉':'#b32824','譯牛車':'#292724','無勁藏串燒居酒屋':'#503729',
-      '佳樂馥超市':'#e27324',
-      '盛太郎和食':'#bf3934','雪求咖啡':'#103c31','賀旺淨水':'#2668a6',
-      '好樂青自助洗衣':'#304769','冬港生魚片':'#da5142','大耀家電維修':'#ffbf31','一留眼鏡':'#205da8',
-      '大平油漆行':'#faf6db','艾堤早餐吧':'#894b43','富慷文德藥局':'#ffe073',
-      '肉杯杯茶飲':'#91cde9','康捷牙醫':'#473544','楊光自助餐':'#ffcc52','岩三石頭火鍋':'#104932','檳榔店':'#08783d',
-      '雙鑫廚具':'#39383a','友車汽車':'#34383e','寵艾寵物':'#eae9df','香姑肉羹':'#ffda39',
-      '摩絲漢堡':'#bc2b36','星巴客咖啡':'#262424','彼德好咖啡':'#1e3760','程大文理':'#c1861e',
-      '泰迴味':'#24201c','全佳便利店':'#1b775b','安淇兒婦嬰':'#b21922','蔬禾餐館':'#77797a','燦崑電器':'#254889'};
     const bg=observed[name]||{bank:'#066e71',clinic:'#1476a7',auto:'#292e37',tea:'#276455',beauty:'#793d65',
       mart:'#13725a',office:'#324866'}[kind]||['#a72823','#873d1f','#825126','#253751'][i%4];
-    // 前 170 格沿用原位置，新增的兩排放在巷招右側。
-    const sx=i<160 ? i%16*120 : i<170 ? 640+(i-160)*120 : 1160+(i-170)%6*120;
-    const sy=i<160 ? 1044+Math.floor(i/16)*28 : i<170 ? 1012 : 1598+Math.floor((i-170)/6)*32;
+    // 前 182 格沿用原位置，後續各排從直招下方開始。
+    const sx=i>=182 ? (i-182)%16*128+4 : i<160 ? i%16*120 : i<170 ? 640+(i-160)*120 : 1160+(i-170)%6*120;
+    const sy=i>=182 ? 2050+Math.floor((i-182)/16)*32 : i<160 ? 1044+Math.floor(i/16)*28 : i<170 ? 1012 : 1598+Math.floor((i-170)/6)*32;
     reg('店'+name,sx,sy,120,28,(p,w,h)=>{
       p.fillStyle=bg; p.fillRect(0,0,w,h);
       p.fillStyle=kind==='mart'?'#ffae3c':'#f2d69f'; p.fillRect(2,h-4,w-4,2);
@@ -414,7 +430,7 @@ function shopAtlas(aniso) {
         T(p,'家電',w*.71,h/2,17,'#fff',w*.50);
         return;
       }
-      if (kind==='breakfast') {
+      if (name==='艾堤早餐吧') {
         p.fillStyle='#212026'; p.fillRect(w/2,0,w/2,h);
         T(p,'艾堤早餐吧',w/4,h/2,14,'#fff9ed',w/2-6);
         T(p,'剪・撿頭毛',3*w/4,h/2,14,'#f3f1ef',w/2-6);
@@ -427,7 +443,7 @@ function shopAtlas(aniso) {
         T(p,'公益彩券',3*w/4,h/2,14,'#b62722',w/2-6);
         return;
       }
-      const navy=['富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
+      const navy=['夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
       const fg=navy?'#10294b':name==='岩三石頭火鍋'?'#ffdf54':name==='香姑肉羹'?'#ae1916':name==='寵艾寵物'?'#213343':'#fffdf5';
       T(p,name,w/2,h/2-1,18,fg,w-9);
     });
@@ -1966,7 +1982,9 @@ function buildNeihu(V, opt = {}) {
           if (trim==='mall' || trim==='burger')
             nhWende(bay(F,j,slots.length),bay(G,j,slots.length),gh,top,bf,name);
           if (trim==='cars') nhShowroom(bay(F,j,slots.length),bay(G,j,slots.length),gh,top);
-          const [left,right]=block.insets?.[j]||[0,0], mid=u+(left-right)/2, width=span-left-right;
+          // 411 巷轉角的斜牆貼近背板，早餐店牌位再讓出 8 公分。
+          const [lo,right]=block.insets?.[j]||[0,0];
+          const left=trim==='a87F3461x0' ? Math.max(lo,.08) : lo, mid=u+(left-right)/2, width=span-left-right;
           F.box(mid,.2,width-.09,.42,gh-1.04,gh-.08,[53,56,62]);
           const [x,z]=F.pt(mid,.43);
           avenuePlates.push([x,gh-.56,z,F.ux,F.uz,width-.17,.89,SH.uv['店'+name],F.uz,-F.ux]);

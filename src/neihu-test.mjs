@@ -467,9 +467,9 @@ const area = I1.info.district;
 check(area.signs.named>=190 && area.signs.missing.length===0 && area.signedPaths===6,
   '路牌涵蓋所有路名，另含六條非導航通道 '+JSON.stringify(area.signs)+' paths '+area.signedPaths);
 const blocks=area.blocks;
-check(blocks.observed>=268 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
+check(blocks.observed>=640 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
   '內湖臨街外牆、街景核對立面和樓層 '+JSON.stringify(blocks));
-check(blocks.shops>=184 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
+check(blocks.shops>=221 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
 const bihu=await p.evaluate(()=>{
   const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];
@@ -888,7 +888,7 @@ check(Object.keys(S7t.kinds).length >= 4 && S7t.cheap >= S7t.built * 0.6 && S7t.
   return { hidden: lots.filter((j) => !j.lod.car.visible && Math.hypot(j.x - me.x, j.z - me.z) > 130).length, shown: lots.filter((j) => j.lod.car.visible).length, farOnes: lots.filter((j) => Math.hypot(j.x - me.x, j.z - me.z) > 130).length }; });
   console.log('7t far', JSON.stringify(far));
   check(far.hidden === far.farOnes && far.farOnes > 0, `drive to 江南街: the ${far.farOnes} bay cars more than 130 m away are hidden (${far.shown} still shown)`); }
-// ==== 7u 第 76 批（Nick「內湖的店每間都要不一樣 房子也不要一樣」）：每家店自己的招牌（一張 2048² 的圖、幾百個不一樣的店名）、房子的牆色每棟不一樣 ====
+// ==== 7u 第 76 批（Nick「內湖的店每間都要不一樣 房子也不要一樣」）：每家店自己的招牌（一張 寬 2048、依店名數加高的圖、幾百個不一樣的店名）、房子的牆色每棟不一樣 ====
 const S7u = await p.evaluate(() => { const D = window.__D(), N = D.VIL.neihu, I = D.VIL.info.neihu, sh = I.shops; let m = null; N.group.traverse((o) => { if (o.name === 'nh-shops') m = o; });
   const uv = m?.geometry.getAttribute('uv'), tris = m ? m.geometry.index ? m.geometry.index.count / 3 : m.geometry.getAttribute('position').count / 3 : 0;
   // 連續 60 塊招牌（每塊 4 個點＝一面）的左下角 uv：都要不一樣（鄰居不會同一家店）
@@ -896,7 +896,7 @@ const S7u = await p.evaluate(() => { const D = window.__D(), N = D.VIL.neihu, I 
   const map = m?.material.map, em = m?.material.emissiveMap;
   return { sh, has: !!m, tris, uniq: keys.size, tex: map ? [map.image.width, map.image.height] : null, glow: !!m && em === map && m.material.emissiveIntensity > 0 && m.material.emissiveIntensity < 0.5 }; });
 console.log('7u shops', el(), JSON.stringify(S7u));
-check(S7u.has && S7u.sh && S7u.sh.plates > 3000 && S7u.sh.total > S7u.sh.plates && S7u.sh.names >= 400 && S7u.tex && S7u.tex[0] === 2048 && S7u.tris >= S7u.sh.plates * 2, `shop signs (第 76 批): ${S7u.sh?.plates} storefront plates + ${S7u.sh?.total - S7u.sh?.plates} street lightboxes / vertical signs on one ${S7u.tex?.join('×')} atlas of ${S7u.sh?.names} made-up names (mesh ${S7u.tris} tris)`);
+check(S7u.has && S7u.sh && S7u.sh.plates > 3000 && S7u.sh.total > S7u.sh.plates && S7u.sh.names >= 400 && S7u.tex && S7u.tex[0] === 2048 && S7u.tex[1] >= 2112 && S7u.tex[1] <= 4096 && S7u.tex[1] % 32 === 0 && S7u.tris >= S7u.sh.plates * 2, `shop signs (第 76 批): ${S7u.sh?.plates} storefront plates + ${S7u.sh?.total - S7u.sh?.plates} street lightboxes / vertical signs on one ${S7u.tex?.join('×')} atlas of ${S7u.sh?.names} made-up names (mesh ${S7u.tris} tris)`);
 check(S7u.uniq >= 58 && S7u.glow, `60 neighbouring shop plates use ${S7u.uniq} different signs; the sign material glows at night (emissiveMap = map)`);
 check(S7u.sh && S7u.sh.tints >= 300, `house wall colours: ${S7u.sh?.tints} different tints over the city (was 1 near-white)`);
 await p.evaluate(() => { const D = window.__D(); D.LOOK.set(1); D.LOOK.setHour(18.1); D.LOOK.setRain(0); }); await p.waitForTimeout(1500); // 傍晚、畫質「高」（照片是傍晚拍的）
