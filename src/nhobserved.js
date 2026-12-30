@@ -1,6 +1,6 @@
 // 臨街二樓以上。高度以樓層為單位，沿用同一塊牆的幾何和材質。
 // 一面牆最多 124 個四邊形。立體線腳從低樓層開始，遠處改用正面色帶。
-export function nhObservedWall(F,G,gh,top,bf,seed,style,hex,detail='') {
+export function nhObservedWall(F,G,gh,top,bf,seed,style,hex,detail='',capStart=0) {
   const L=F.L, m=L/2, n=Math.min(40,bf-1), s=Math.abs(seed|0);
   if (n<1 || L<2 || top<=gh+.2) return;
   const base=gh+.035, dy=(top-base)/n, rgb=parseInt(hex,16);
@@ -221,7 +221,7 @@ export function nhObservedWall(F,G,gh,top,bf,seed,style,hex,detail='') {
     // 老公寓的鋁窗大小不一，外推鐵窗、百葉冷氣和小瓷磚窗台各戶不同。
     const count=Math.max(1,Math.min(6,Math.round(L/3.5),Math.floor((left-6)/(3*n))));
     const w=L/count;
-    if (left>=3*count*n+5) slab(m,.29,L,n-.065,n,lit);
+    if (left>=3*count*n+5) slab(m+capStart/2,.29,L-capStart,n-.065,n,lit);
     else panel(m,.29,L,n-.065,n,lit);
     for (let i=0;i<n;i++) for (let j=0;j<count;j++) {
       const k=(s+5*i+j*3+i*j)%7, u=(j+.5)*w, x=u+(k%3-1)*w*.03;

@@ -387,18 +387,38 @@ function shopAtlas(aniso) {
   for (const [,,name,kind] of NH_EXTRA_SHOPS) {
     if (extraNames.has(name)) continue;
     const i=extraNames.size;
-    if (i>=160) throw new Error('街區招牌超出貼圖');
+    if (i>=170) throw new Error('街區招牌超出貼圖');
     extraNames.add(name);
-    const observed={'岩三石頭火鍋':'#104932','檳榔店':'#08783d',
+    const observed={'盛太郎和食':'#bf3934','雪求咖啡':'#103c31','賀旺淨水':'#2668a6',
+      '好樂青自助洗衣':'#304769','冬港生魚片':'#da5142','大耀家電維修':'#ffbf31','一留眼鏡':'#205da8',
+      '大平油漆行':'#faf6db','艾堤早餐吧':'#894b43','富慷文德藥局':'#ffe073',
+      '肉杯杯茶飲':'#91cde9','康捷牙醫':'#473544','楊光自助餐':'#ffcc52','岩三石頭火鍋':'#104932','檳榔店':'#08783d',
       '雙鑫廚具':'#39383a','友車汽車':'#34383e','寵艾寵物':'#eae9df','香姑肉羹':'#ffda39',
       '摩絲漢堡':'#bc2b36','星巴客咖啡':'#262424','彼德好咖啡':'#1e3760','程大文理':'#c1861e',
       '泰迴味':'#24201c','全佳便利店':'#1b775b','安淇兒婦嬰':'#b21922','蔬禾餐館':'#77797a','燦崑電器':'#254889'};
     const bg=observed[name]||{bank:'#066e71',clinic:'#1476a7',auto:'#292e37',tea:'#276455',beauty:'#793d65',
       mart:'#13725a',office:'#324866'}[kind]||['#a72823','#873d1f','#825126','#253751'][i%4];
-    reg('店'+name,i%16*120,1044+Math.floor(i/16)*28,120,28,(p,w,h)=>{
+    // 第 17 欄是江南街。前 160 格沿用原位置，最後 10 格放在 h339 右側。
+    const sx=i<160 ? i%16*120 : 640+(i-160)*120;
+    const sy=i<160 ? 1044+Math.floor(i/16)*28 : 1012;
+    reg('店'+name,sx,sy,120,28,(p,w,h)=>{
       p.fillStyle=bg; p.fillRect(0,0,w,h);
       p.fillStyle=kind==='mart'?'#ffae3c':'#f2d69f'; p.fillRect(2,h-4,w-4,2);
-      const fg=name==='岩三石頭火鍋'?'#ffdf54':name==='香姑肉羹'?'#ae1916':name==='寵艾寵物'?'#213343':'#fffdf5';
+      if (kind==='breakfast') {
+        p.fillStyle='#212026'; p.fillRect(w/2,0,w/2,h);
+        T(p,'艾堤早餐吧',w/4,h/2,14,'#fff9ed',w/2-6);
+        T(p,'剪・撿頭毛',3*w/4,h/2,14,'#f3f1ef',w/2-6);
+        return;
+      }
+      if (kind==='lunchDraw') {
+        p.fillStyle='#fbfbf6'; p.fillRect(0,0,w/2,h);
+        p.fillStyle='#ffe399'; p.fillRect(w/2,0,w/2,h);
+        T(p,'式拾福',w/4,h/2,15,'#282733',w/2-6);
+        T(p,'公益彩券',3*w/4,h/2,14,'#b62722',w/2-6);
+        return;
+      }
+      const navy=['富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
+      const fg=navy?'#10294b':name==='岩三石頭火鍋'?'#ffdf54':name==='香姑肉羹'?'#ae1916':name==='寵艾寵物'?'#213343':'#fffdf5';
       T(p,name,w/2,h/2-1,18,fg,w-9);
     });
   }
@@ -1900,15 +1920,18 @@ function buildNeihu(V, opt = {}) {
           if (trim==='plaza') nhPlaza(F,gh,top,bf);
           else if (trim?.startsWith('zhou')) nhZhou(F,G,gh,top,bf,trim);
           else if (trim==='soup') nhLaneFront(F,G,gh,top,bf,trim);
-          else if (trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
+          else if (!trim?.startsWith('river') && trim!=='stone' && trim!=='blank' && trim!=='slope' && trim!=='exitGlass') {
             const count=ref.detail && L>28 ? Math.ceil(L/14) : 1;
-            for (let j=0;j<count;j++) nhObservedWall(count===1?F:bay(F,j,count),G,upper,top,podium ? bf-1 : bf,bi+i+j,ref.style,ref.hex,ref.detail);
+            for (let j=0;j<count;j++) nhObservedWall(count===1?F:bay(F,j,count),G,upper,top,podium ? bf-1 : bf,bi+i+j,ref.style,ref.hex,ref.detail,trim==='water' && j===0 ? .04 : 0);
           }
           if (trim==='home' && !block.shops) {
             const n=Math.ceil(G.L/10);
             for (let j=0;j<n;j++) nhHomeFront(bay(G,j,n),gh,bi+i+j,ref.detail);
           }
-          if (trim==='claw') nhPartialFace(F,G,gh,top,trim);
+          if (trim==='crates') {
+            nhStoreBay(G,Lc/2,Lc,gh,'crates',bi);
+            G.face(Lc/2,.052,Lc,gh-1.09,gh,[45,113,76]);
+          } else if (trim==='claw') nhPartialFace(F,G,gh,top,trim);
           else if (ref.plain && trim!=='home') {
             nhSpecialFace(F,G,gh,top,trim,ref.hex);
             nhLaneFront(F,G,gh,top,bf,trim);
