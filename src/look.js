@@ -907,7 +907,10 @@ function createLook(o) {
     PP.bloom.strength = THREE.MathUtils.lerp(POST.bloom, LAMP.bloom, TD.night); PP.bloom.threshold = THREE.MathUtils.lerp(POST.thr, LAMP.thr, TD.night); // 第 34 批：光暈照「晚上」不照「燈亮」：傍晚太陽還在的時候不會把天空暈成一片白
     PP.q.material.uniforms.toneMappingExposure.value = TD.exp; // 第 47 批：這一行以前被上面的註解吃掉了（超高一直是 0.45）
     PP.bloom.render(R, null, PP.b, 0, false);
-    PP.q.material.uniforms.tDiffuse.value = PP.b.texture; R.setRenderTarget(null); PP.q.render(R);
+    PP.q.material.uniforms.tDiffuse.value = PP.b.texture; R.setRenderTarget(null);
+    const base=PP.q.material, film=streetDetail?.cameraPass(cam,PP,TD);
+    if (film) PP.q.material=film;
+    try { PP.q.render(R); } finally { PP.q.material=base; }
     R.info.autoReset = true;
   }
 
@@ -950,9 +953,10 @@ function createLook(o) {
   function apply(lv) {
     const was = LV; LV = lv;
     // 試玩限定。離開超高畫質就釋放近景和反射緩衝區，同步移除陰影與發光招牌的參照。
-    if (streetDetail) streetDetail.group.traverse(x=>{
-      SHAD.delete(x); MATS.delete(x.material); SIGNS.delete(x.material);
-    });
+    if (streetDetail) {
+      streetDetail.group.traverse(x=>SHAD.delete(x));
+      for (const m of Object.values(streetDetail.materials)) { MATS.delete(m); SIGNS.delete(m); }
+    }
     streetDetail = V.neihu?.setStreetDetail?.(lv===2);
     if (lv > 0) {
       if (was === 0) { capture(); lights(true); crownsOn(true, lv === 2); }
