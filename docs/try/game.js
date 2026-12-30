@@ -36003,7 +36003,7 @@ function jiangnanDetail(parent, rows, mats, font) {
   }
   // 依同一條街道中心線逐漸切換曝光。以場景的深度分出遠景，保留近處暗部細節。
   function cameraPass(cam,pp,time) {
-    if(!group.visible||!cam.isPerspectiveCamera) return;
+    if(!cam.isPerspectiveCamera) return;
     const {x,z}=cam.position;
     let d=Infinity;
     for(let i=1;i<path.length;i++) {
