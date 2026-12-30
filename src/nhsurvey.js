@@ -7339,6 +7339,19 @@ function nhLaneA91(F,G,gh,top,bf,trim) {
       p(x+j*.114*s,.052*s,y+.035*s,y+.079*s,0xf3cd64,v+.095+j*.004);
     }
   }
+  // 高低錯開的花束，花心與花瓣依束號變化。
+  function bouquet(x,b,s,v,n) {
+    pot(x,b,s,v,[0x9d6960,0xc6b698,0x86555b,0xdcd3c4][n%4]);
+    for(let i=0;i<3+n%3;i++) {
+      const a=(i*2.4+n),u=x+Math.cos(a)*.154*s,y=b+s*(.573+.108*Math.sin(a));
+      const r=s*(.054+.009*((n+i)%3)),z=v+.069+i*.011;
+      const c=[0xfff4ef,0xb38aca,0xe3c9ed,0xfdfbf5,0x955d9e][(i+n*3)%5];
+      p(u,.017,b+.316*s,y,0x507236,v+.054+i*.002);
+      p(u,2*r,y-r*.58,y+r*.58,c,z);
+      p(u,1.15*r,y-r,y+r,c,z+.003);
+      p(u,.68*r,y-.34*r,y+.34*r,i%2?0xf1bf62:0xda997e,z+.006);
+    }
+  }
   function stripes(x,w,b,t,c,v,step=.16) {
     const n=Math.max(1,Math.floor(w/step));
     for(let i=0;i<n;i++) p(x+w*((i+.5)/n-.5),.026,b,t,c,v);
@@ -7560,7 +7573,8 @@ function nhLaneA91(F,G,gh,top,bf,trim) {
       for(let j=0;j<2;j++) {
         const y=.216+j*.814;
         p(W*.349,W*.631,y,y+.059,ivory,.54,.368);
-        for(let i=0;i<4;i++) bloom(W*(.113+i*.155),y+.063,.812+(i+j)%2*.184,.478,(i+j)%2?0xa984bd:0xfff5f3);
+        for(let i=0;i<4;i++) bouquet(W*([.113,.26,.414,.583][i]+j*.009),y+.063,
+          [.79,.997,.72,.91,1.04,.77,.943,.825][i+j*4],.479+.016*(i%2),i+j*4);
       }
       p(W*.765,.042,.858,1.382,silver,.245,.068);
       level(1,.743,1,true);
@@ -7569,7 +7583,53 @@ function nhLaneA91(F,G,gh,top,bf,trim) {
       p(W/2,W-.143,1.888,2.349,0x885d3c,.264);
       p(W/2,W-.11,.053,.791,0x963b34,.616,.511);
       p(W/2,W-.071,.801,.867,0xc06048,.651,.554);
-      for(let i=0;i<2;i++) bloom(W*(.264+i*.456),.87,.93-i*.164,.556,i?0xe9aa96:ivory);
+      for(let i=0;i<2;i++) bouquet(W*(.264+i*.456),.87,1.067-i*.293,.556,8+i);
+      return;
+    case 'a91F1452x3':
+      // 14.2 米側面。三跨各自退進，深灰肋柱前後錯位，跨層連續。
+      skin(0xc8ccca,0x747b7a);
+      for(let k=1;k<=bf;k++) {
+        level(k);
+        const h=k===1?3.6:3.2;
+        for(const u of [.014,.339,.657,.986]) for(const s of [-1,1]) {
+          const x=W*u+s*.085;
+          p(x,.113,0,h,0x343c42,s<0?.822:.767,.692);
+          p(x-.033,.02,0,h,0x656c70,s<0?.829:.774);
+        }
+        if(k===1) {
+          pane(W*.498,W*.269,.034,3.272,4,0x343a3e,0x222a2e,.202,true);
+          for(const u of [.174,.819]) {
+            const x=W*u;
+            p(x,W*.249,.015,.484,0x51595a,.69,.645);
+            p(x,W*.253,.488,.551,0x9a9f99,.721,.669);
+            for(let i=0;i<7;i++) pot(x+(i-3)*.463,.556,.86+((i*3)%5)*.184,.621,i%2?0x685a47:0x48564b);
+          }
+          continue;
+        }
+        const d=[.674,.737,.611][k%3];
+        for(let j=0;j<3;j++) {
+          level(k,[.027,.352,.67][j],[.326,.644,.973][j]);
+          const x=W/2,v=j===0?d:j===1?.428:.69-(d-.61)*.6;
+          p(x,W-.024,.006,.228,0xe1e3df,v,v-.034);
+          p(x,W-.047,.019,.074,0xa4acab,v+.007);
+          pane(x,W-.189,.248,3.042,3+(k+j)%2,j===1?0x1e2327:0x444c51,
+            j===1?0x22292f:k%2?0x465760:0x526469,j===1?.235:.141);
+          if(j===1) continue;
+          const t=1.181+.042*((j+k)%3);
+          if(j===0) {
+            p(x,W-.131,.245,t,k%2?0x38464f:0x48565c,v-.043,.053);
+            for(let i=1;i<4;i++)p(x+(i-2)*W*.238,.032,.246,t,0x27333c,v-.031);
+          } else {
+            for(let i=0;i<3;i++) {
+              const u=x+(i-1)*W*.314;
+              for(let r=0;r<4;r++)p(u,W*.301,.401+r*.193,.43+r*.193,0x879596,v-.041);
+            }
+            for(const i of [-1.5,-.5,.5,1.5])p(x+i*W*.314,.042,.242,t,ink,v-.024,.046);
+          }
+          p(x,W-.082,t+.005,t+.063,0x333b3f,v-.009,.074);
+          if(k===bf)p(x,W-.026,3.067,3.192,ivory,v-.012,v-.057);
+        }
+      }
       return;
     case 'a91F1452x0':
       skin(0xe2e3df,0xb4b9bb);
@@ -7649,7 +7709,12 @@ function nhLaneA91(F,G,gh,top,bf,trim) {
             p(x,W-.046,.38,.502,0x93928a,.879,.841);
             hood(x,W-.024,2.95,j===2?ivory:pine,j===2?silver:0x284d42,.863);
             for(const s of [-1,1]) p(x+s*(W/2-.2),.057,.51,2.707,zinc,.739,.051);
-            for(let i=0;i<8;i++) pot(W*(.09+i*.116),.506,.72+(i+2*j)%4*.161,.749,i%3?clay:0x716657);
+            const c=x+(j===0?.477:j===2?-.477:0),w=W-(j===1?.84:1.65);
+            pane(c,w,.774,2.47,j===1?5:4,j===2?silver:zinc,j===1?0x43565c:0x526568,.131);
+            cage(c,w+.103,.681,2.538,j===1?'horizontal':'bars',j===2?silver:0x798681,.342);
+            if(j!==1) ac(j===0?.78:W-.78,1.534,.549);
+            const pots=[[.088,.191,.292,.485,.72,.835,.909],[.112,.204,.431,.597,.689,.877],[.099,.188,.272,.377,.563,.791,.901]][j];
+            pots.forEach((u,i)=>pot(W*u,.506,.64+((3*i+2*j)%7)*.117,.72+.021*(i%3),[clay,0x77695d,0xb78256,0x9b5137][(i+j)%4]));
           } else if(k===3) {
             pane(x,W-.46,.48,2.79,5,zinc,0x5e787d,.232);
             if(j!==1) cage(x,W-.373,.442,2.84,'horizontal',silver,.551);
@@ -7786,6 +7851,10 @@ function nhLaneB91(F,G,gh,top,bf,trim) {
     const right=cage(.906,.144,{lo:.98,hi:2.34,n:1,ac:1});
     // b20r 的窄面與旁側小氣窗。正對綠棚為原有 2981，這裡不再畫綠棚。
     const slim=(kind,o)=>[[.425,.393,kind,o],[.768,.126,'window',{n:1,ac:1,lo:1.128,hi:2.19}]];
+    // 2979 左段兩戶，最右一列保留外機小窗，與 2980 分開。
+    const twins=(a,b)=>[[.204,.355,...a],[.593,.362,...b],cage(.866,.096,{lo:1.03,hi:2.369,n:2,ac:1})];
+    const arch=(plants,dry)=>['balcony',{lo:.25,n:6,frame:white,pattern:'arch',plants,dry}];
+    const dark=['cage',{n:6,frame:iron,pane:0x283942,pattern:'horizontal'}];
     const gable=(x,c)=>[band(.025,.192,c),cage(x,.106,{hood:jade,n:2})];
     return {
       // b13 為 2022 年 4 月。布條只留紅底金邊，不畫不確定的字。
@@ -7815,7 +7884,9 @@ function nhLaneB91(F,G,gh,top,bf,trim) {
         2:[[.14,.173,'window',{lo:1.061,hi:2.118,hood:steel,n:1}]]},
       b91F2977x0:{wall:0xd6c9b0,lines:.213,
         1:[[.665,.595,'fence',{hi:2.08}],ac(.738,.147,2.186),ac(.9,.147,2.186),
-          awn(.714,.55,white,2.842),tree(.187,.334,.12,3.53)]},
+          awn(.714,.55,white,2.842),tree(.119,.218,.12,3.53),tree(.292,.122,.08,2.92),
+          [.184,.356,'hedge'],[.25,.48,'foliage',{lo:.36,hi:3.56}]],
+        2:[[.247,.484,'foliage',{lo:0,hi:2.97}],[.61,.23,'foliage',{lo:0,hi:1.44}]]},
       b91F2978x0:{wall:0xd6c8ac,
         1:[[.476,.573,'gate',{hi:2.49}],awn(.5,.97,0x858985,2.587),tree(.098,.165,.11,2.523),
           [.879,.21,'pots',{count:3,bloom:red}]],
@@ -7828,10 +7899,17 @@ function nhLaneB91(F,G,gh,top,bf,trim) {
       b91F2971x0:{inset:.024,wall:0xe0e3e2,lines:.224,
         1:[[.235,.122,'cabinet'],[.63,.52,'hedge'],tree(.093,.133,.11,2.73),tree(.817,.147,.73,2.882)],
         upper:gable(.93,0xbac2c5)},
-      // b17r 左側公寓的末列僅小窗籠，右側 2980 才有六種逐樓窗型。
+      // b17r 左側公寓，接續 2978 長棚與整排陽台。
       b91F2979x0:{inset:.009,wall:0xd3c4a4,lines:.22,
-        1:[awn(.237,.436,0x8d918e,2.619),[.635,.31,'hedge'],[.887,.173,'fence',{hi:1.729,color:iron}]],
-        upper:[cage(.866,.096,{lo:1.03,hi:2.369,n:2,ac:1})]},
+        1:[[.102,.17,'gate',{hi:2.49,frame:iron}],[.276,.153,'door',{hi:2.49,n:3}],
+          [.415,.102,'gate',{hi:2.49}],awn(.25,.486,0x8d918e,2.619),
+          [.635,.31,'hedge'],[.887,.173,'fence',{hi:1.729,color:iron}]],
+        2:twins(['cage',{n:6,hood:mint,pattern:'horizontal',plants:4}],dark),
+        3:twins(arch(5,true),arch(3,false)),
+        4:twins(dark,['cage',{n:6,pattern:'arch',dry:true}]),
+        5:twins(['bay',{n:6,frame:white,hood:jade}],['balcony',{lo:.26,n:5,frame:iron,plants:4}]),
+        6:twins(arch(2,false),arch(0,true)),
+        7:twins(['window',{n:7,hood:steel,pane:0x657c80}],['window',{n:6,hood:steel,curtain:3}])},
       b91F2980x0:{wall:0xd8c9ac,lines:.219,
         1:[[.524,.884,'fence',{color:0x393e40,hi:1.648,front:true}],[.653,.608,'hedge'],
           [.214,.252,'tree',{lo:.106,hi:2.672,bloom:0xc8615c}]],
@@ -8028,6 +8106,18 @@ function nhLaneB91(F,G,gh,top,bf,trim) {
           box(x+a,.186,b-.004,.281,o.brick?.458:.122,y,[0x44663a,0x476638,0x375c36][i%3]);
           face(x+a,.334,b*.91,y-.083,y+.022,0x698842);
         });
+      } else if(kind==='foliage') {
+        // 樹冠分層錯開，後方樹遮處留素牆。
+        repeat(11,w,(a,i,b)=>{
+          const q=x+a,r=(hi-lo)*Math.sqrt(1-(a*1.92/w)**2);
+          const y=lo+(hi-lo-r)*.33;
+          face(q,.351,b*.997,y,y+r*.94,0x305436);
+          for(let j=0;j<5;j++) {
+            const l=y+r*(.18*j+.038*Math.sin(i*3+j)+.04);
+            face(q+b*.09*Math.cos(i+j),.358+j*.008,b*.81,l,l+r*.195,
+              [0x456935,0x628444,0x35592f,0x75924e,0x4c763e][(i*3+j)%5]);
+          }
+        });
       } else if(kind==='tree') {
         const trunk=hi-(hi-lo)*(o.palm?.27:.39);
         if(o.palm) {
@@ -8145,6 +8235,17 @@ function nhLaneB91(F,G,gh,top,bf,trim) {
           box(x,.195,w,.343,lo-(o.base?.187:.083),lo,o.base??frame);
           for(const s of sides) box(x+s*(w/2-.016),.186,.032,.304,lo,bal?railTop:hi,frame);
           if(o.plants) pots(lo,.193,o.plants);
+          if(o.dry) {
+            const y=hi-.37;
+            box(x,.189,w-.08,.034,y,y+.029,steel);
+            repeat(4,2.16,(a,i)=>{
+              const q=x+a, col=[0xbac7cf,0x445876,0xc29481,ivory][i];
+              face(q,.199,.024,y-.139,y,ivory);
+              face(q,.218,.333,y-.79+.047*i,y-.11,col);
+              face(q,.226,.49,y-.394,y-.138,col);
+              face(q,.232,.105,y-.193,y-.111,shade(col,.67));
+            });
+          }
           if(o.rail) face(x,.348,w-.025,lo,lo+.624,o.rail);
           else bars(lo,bal?railTop:hi,.347,o.pattern);
           if(bal) box(x,.343,w,.062,railTop,railTop+.061,frame);
@@ -8504,14 +8605,25 @@ function nhLaneC91(F,G,gh,top,bf,trim) {
     canopy(G,r,w*.204,h*.627,rgb(0x6b7e86),false);
     for(const j of [-2,0,1]) G.face(r+w*j*.035,.644,.16,h*.627,h*.627+.071,wood);
   }
-  // 長牆兩翼在陽台外緣以外，棚下各色布幔留出入門缺口。
+  // 巷邊植栽。深色葉叢疊上嫩葉，枝條從盆緣長出。
+  function foliage(u,b,h,v) {
+    const n=Math.ceil(b/.105);
+    for(let j=0;j<n;j++) {
+      const t=u+b*((j+.5)/n-.5),k=b/n,z=.22+h*(.57+.43*Math.cos(j*2.73)**2);
+      G.face(t,v,k,.183,z,rgb(j%3?0x28583d:0x416d39));
+      G.face(t+k*.104,v+.012,k*.67,.21,z-.073,j%2?leaf:jade);
+      G.face(t-k*.163,v+.019,k*.51,z-.105,z-.013,rgb(j%2?0x92ad52:0x518647));
+    }
+  }
+  // 332 右翼貼近行人路線，首層收平。外機留在右端路線較寬的位置。
   function awning(x,w,h) {
     const y=h*.824;
     for(const s of [-1,1]) {
       const u=x+w*.395*s;
-      G.box(u,.353,w*.21-.034,.642,.018,h-.012,rgb(spec.wall));
-      ac(G,u-w*.06*s,.622,.23,.841);
-      ac(G,u-w*.028*s,.622,.26,.819);
+      if(s>0) G.box(u,.037,w*.21-.034,.026,.018,h-.012,rgb(spec.wall));
+      const shallow={face:(a,v,...q)=>G.face(a,.052+v*.21,...q),
+        box:(a,v,b,d,...q)=>G.box(a,.052+v*.21,b,d*.21,...q)};
+      for(const j of [-1,1])ac(shallow,u+j*.574,0,.226,.827);
     }
     for(let j=0;j<7;j++) {
       const t=y-.036*j;
@@ -8520,31 +8632,51 @@ function nhLaneC91(F,G,gh,top,bf,trim) {
     const count=Math.round(w/.208);
     for(let i=0;i<count;i++)
       G.face(x+w*((i+.5)/count-.5),.869,.061,y-.236,y-.151,steel);
-    const tones=[jade,wood,rgb(0xd27e41),rgb(0x785871)];
+    const tones=[rgb(0xd47b38),rgb(0x356842),rgb(0x865139),rgb(0x568345)];
     for(let j=0;j<8;j++) {
-      const u=x+w*(3.5-j)/8, b=w/8;
+      const u=x+w*(3.5-j)/8,b=w/8;
       if(j===3||j===4) {
         unit(G,u,b,0,h,'gate',{head:.711,rim:0x4a524c},true);
-        for(const s of [-1,1]) planter(G,u+s*b*.37,.457,.031,b*.207,false);
+        for(const s of [-1,1]) planter(G,u+s*b*.37,.139,.031,b*.207,false);
       } else {
-        const n=j===6?1:17;
-        for(let i=0;i<n;i++) G.face(u+b*((i+.5)/n-.5),.811,b/n-.003,
-          h*(j===6?.214:.49+.058*(j%3))+.009*(i%2),y-.193,tones[j===6?3:j===7?0:i%2?0:j%3?2:1]);
-        G.box(u,.837,b-.012,.085,y-.263,y-.202,j===7?jade:grey);
+        // 兩端留出外機和轉角，橫條隨布摺逐階向下、向外展開。
+        if(j>0&&j<7) {
+          G.face(u,.064,b-.068,.018,y-.192,rgb(0x272d2a));
+          for(let k=-9;k<=9;k++) G.face(u+k*b*.049,.075,.028,.034,y-.204,grey);
+          for(const k of [-1,1])G.face(u+k*.087,.089,.034,.84,1.19,steel);
+        }
+        const rows=[9,8,7,0,0,6,5,4][j],step=Math.min(.139,(y-.218-(j>=5?2.12:1.19))/rows);
+        for(let i=0;i<rows;i++) {
+          const z=y-.208-i*step,v=.125+i*.011;
+          const col=j===6?rgb(0x76536d):j===7?jade:tones[(i+j)%4];
+          G.box(u,v,b-.026,.018,z-step,z,shade(col,i%2?.945:1));
+          G.face(u,v+.013,b-.034,z-step,z-step+.014,shade(col,.68));
+        }
+        G.box(u,.136,b-.012,.084,y-.226,y-.176,j===7?jade:grey);
       }
+    }
+    for(const j of [0,1,2,3,4]) {
+      const u=w*(.641+j*.026),b=w*.023;
+      planter(G,u,.201,.03,b,false);
+      foliage(u,b,[.43,.86,.57,.99,.68][j],.247);
     }
   }
   function entry(x,w,h,o) {
-    const n=Math.ceil(w/.156);
-    G.face(x,.049,w-.106,.016,h*.753,ink);
+    // 338 左戶的左端貼著轉角走道。欄門縮至步道內側，踏階以窄淺石鼻收邊。
+    const l=o.pot?w-.053:w*.723, n=Math.ceil(l/.156);
+    G.face(l/2+.024,.034,l-.038,.016,h*.753,ink);
     for(let j=0;j<n;j++) {
-      const u=w*((j+.5)/n-.5);
-      if(Math.abs(u)>1) G.face(x+u,.094,.049,.052,h*.747,grey);
+      const u=l*((j+.5)/n);
+      if(Math.abs(u-x)>1) G.face(u,.046,.043,.052,h*.747,grey);
     }
-    for(let j=0;j<3;j++) G.box(x,.675-.22*j,2.19-.027*j,.218,.012,.12+.114*j,steel);
-    glazing(G,x,.179,1.93,.36,h*.739,silver,ink,2,true);
-    for(let j=0;j<5;j++) G.face(x,.259,1.88,.48+.16*j,.506+.16*j,steel);
-    if(o.pot) for(let j=0;j<2;j++) planter(G,x-1.57-.665*j,.353,.034,.603,false);
+    for(let j=0;j<3;j++) G.box(x,.152-.044*j,2.19-.027*j,.043,.012,.12+.114*j,steel);
+    glazing(G,x,.061,1.93,.36,h*.739,silver,ink,2,true);
+    for(let j=0;j<5;j++) G.face(x,.103,1.88,.48+.16*j,.506+.16*j,steel);
+    if(o.pot) for(let j=0;j<3;j++) {
+      const t=x-1.363-.647*j;
+      planter(G,t,.143,.034,.589,false);
+      foliage(t,.543,[.39,.78,.51][j],.176);
+    }
     canopy(G,x,w-.079,h*.813,rgb(o.hood),true);
   }
   function garden(x,w,h) {

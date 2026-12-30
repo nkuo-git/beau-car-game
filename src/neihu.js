@@ -2036,6 +2036,10 @@ function buildNeihu(V, opt = {}) {
         if (top > gw + 0.01) wallQ(g, a[0], a[1], c[0], c[1], gw, top, 0, Math.max(1, Math.round(L / 6)), 0, (top - gw) / 6.4, school === 'lishan' ? 24 : upSt, col, col);
       }
       if (route) avenueWall(g,a,c,ca,cc,gh,top,bf,bi+i,e===2,route,st);
+      // 從江南街 71 巷 19 號回望可見的側牆。地圖未把它列為臨街面，單獨接上正面的格柵。
+      else if (!block && i===3 && b.blockFaces?.[0]?.ref?.trim==='a91F1452x0') {
+        nhLaneFront(facade(g,a,c),facade(g,ca,cc),gh,top,bf,'a91F1452x3');
+      }
       else if (block && Lc>1) {
         const F=facade(g,a,c), G=facade(g,ca,cc);
         const ref=block.ref, trim=ref?.trim;
