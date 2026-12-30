@@ -26087,6 +26087,26 @@ function nhPartialFace(F,G,gh,top,part) {
 
 // 住宅的一樓依街景分成藤牆、院門和捲門。窗框沿用樓上同棟材質。
 function nhLaneFront(F,G,gh,top,bf,trim) {
+  // 這幾段一樓貼著巷道或行人轉角。只縮門前護欄、花台等的深度，保留樓上陽台的挑出量。
+  if (/^[a-f]92F/.test(trim)) {
+    const scale={
+      e92F339x3:.22,e92F339x4:.21,e92F2988x0:.2,e92F2987x0:.25,
+      a92F355x1:.29,a92F3242x0:.33,a92F3243x0:.45,a92F3244x0:.55,
+      a92F3245x0:.5,a92F3246x0:.4,a92F3247x0:.8,a92F3248x0:.83,
+      a92F3249x0:.5,a92F3251x0:.58,c92F1771x0:.3,d92F346x15:.35,
+      c92F1764x0:.5,c92F1767x0:.44,c92F1770x0:.55,c92F1776x0:.4,
+      a92F1463x3:.21,a92F4435x0:.4,c92F1773x0:.43,
+      d92F1474x3:.31,d92F1486x0:.32,d92F1487x0:.4,
+      d92F1488x0:.42,d92F1489x0:.42,d92F1490x0:.35
+    }[trim];
+    if (scale) {
+      const wall=G;
+      G={...wall,
+        face(u,v,w,lo,hi,col) { wall.face(u,v*scale,w,lo,hi,col); },
+        box(u,v,w,d,lo,hi,col) { wall.box(u,v*scale,w,d*scale,lo,hi,col); }
+      };
+    }
+  }
   if (/^[ade]92F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (trim.startsWith('b92F')) return nhLaneB91(F,G,gh,top,bf,trim);
   if (trim.startsWith('c92F')) return nhLaneC92(F,G,gh,top,bf,trim);
