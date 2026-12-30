@@ -388,7 +388,11 @@ function shopAtlas(aniso) {
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
   // 同名連鎖店共用一格。
-  const observed={'歐雅國際花藝學薈':'#191b1f','宏泉洗衣店':'#173c75','饗健康餐盒':'#f7a527',
+  const observed={'佳芯乾洗店':'#214c87','荳花店':'#fff8ed','華盛墩幼兒園':'#f5d653',
+      '緹媽媽輕食咖啡':'#212426','白采小姐':'#737978','牛伊牛厚切牛排':'#b62723',
+      '艾兒美甲美睫':'#1c1b20','曉庭院泰食':'#754126','蝦批店到店':'#ec4b28',
+      '七展茶':'#183657','吉興臭臭鍋':'#713b85','小麥自煮餐':'#c7271f',
+      '歐雅國際花藝學薈':'#191b1f','宏泉洗衣店':'#173c75','饗健康餐盒':'#f7a527',
       '仙廚房':'#e4e9e7','金日髮廊':'#873453','幸馥滷味':'#e37348',
       '姜記古早味豬腳':'#e1bf39','越南小吃':'#e8e7dc','昌宏刻印配鎖行':'#30274b',
       '七三七老山冬牛肉麵':'#b6363a','珍飽健康流食坊':'#e7e7dc','享恩台南虱目魚':'#a5302b',
@@ -504,6 +508,33 @@ function shopAtlas(aniso) {
       if (name==='歐雅國際花藝學薈') {
         T(p,'花藝',18,h/2,13,'#e1dcca',29);
         T(p,name,76,h/2,12,'#faf9f5',79);
+        return;
+      }
+      if (name==='荳花店') {
+        p.fillStyle='#fff8ed'; p.fillRect(0,0,w,h);
+        p.fillStyle='#85233d';
+        for (const x of [3,w-6]) p.fillRect(x,2,3,h-4);
+        T(p,name,w/2,h/2,21,'#85233d',w-25);
+        return;
+      }
+      if (name==='七展茶'||name==='小麥自煮餐') {
+        const gold=name==='七展茶'?'#e9c377':'#ffdf53';
+        T(p,name,w/2,h/2-1,18,gold,w-9);
+        return;
+      }
+      if (name==='華盛墩幼兒園') {
+        p.fillStyle='#28854a';
+        for (const y of [0,h-4]) p.fillRect(0,y,w,4);
+        const ink=['#c93628','#1a5389','#367b37','#c53432','#225185','#9c3973'];
+        [...name].forEach((ch,i)=>T(p,ch,w*(i+.5)/6,h/2,18,ink[i],w/6-1));
+        return;
+      }
+      if (name==='牛伊牛厚切牛排'||name==='緹媽媽輕食咖啡') {
+        const steak=name==='牛伊牛厚切牛排';
+        T(p,name.slice(0,3),w*.235,h*.5,19,'#fff9eb',w*.425);
+        p.fillStyle=steak?'#ffdc7f':'#bdbcb9';
+        p.fillRect(w*.47,h*.17,1,h*.66);
+        T(p,name.slice(3),w*.731,h*.5,13,'#fff9eb',w*.45);
         return;
       }
       const navy=['仙廚房','幸馥滷味','姜記古早味豬腳','越南小吃','珍飽健康流食坊','TOKO絲莉安蒂','三明治','七三七蒙女鞋','好來屋娃娃園','揉屋冰品','湯一斤拉麵','開欣涼麵','烏濃茶飲','七三柒乾拌麵','泳和豆漿','昭境中醫','柒柒潤餅刈包','濟淵棠中醫診所','柒三柒刀削麵','美好食光早午餐','南洋叢霖','彰畫肉圓臭豆腐','勝慶棉被寢具','柒三柒炒米粉','水果大旺','池尚木片便當','古灶味麻油豬肝麵線','阿和豬腸冬粉','力才牙醫診所','市壹布行','誠記東山鴨頭','拓普手機配件','珍好味香炸雞','莊佳班麻油雞','勤韻音樂','菜老師蔬食便當','生活館五金百貨','夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
@@ -2120,7 +2151,7 @@ function buildNeihu(V, opt = {}) {
         }
       }
       // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
-      const signFloors=block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F/.test(block.ref.trim)
+      const signFloors=block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F/.test(block.ref.trim)
         ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && (block?.ref?.reserve || !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {

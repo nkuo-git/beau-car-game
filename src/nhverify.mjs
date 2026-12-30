@@ -130,6 +130,16 @@ assert(lane71?.checked>=55 && lane71.pending===0,'江南街 71 巷立面缺漏')
 const laneShops=rows.filter(r=>r[3]==='江南街71巷' && r[12]>0).map(r=>r[0]);
 for (const bi of [1440,1450,1451,1452]) assert(laneShops.includes(bi), '江南街 71 巷店面缺漏 '+bi);
 
+// 75 弄還有一面被遮蔽，保留待核。額外確認同一面牆上的店格都有對應到原位置。
+for (const [alley,count] of [[16,38],[65,15],[75,16],[93,17]]) {
+  const road='江南街71巷'+alley+'弄';
+  assert(streets.get(road)?.checked>=count,road+'立面缺漏');
+}
+for (const [bi,i,count] of [[340,6,9],[355,1,1],[669,5,1],[1446,1,1],[3246,0,1]]) {
+  const row=rows.find(r=>r[0]===bi && r[1]===i);
+  assert(row?.[12]>=count,'江南街 71 巷支弄店面缺漏 '+bi+'/'+i);
+}
+
 assert.equal(fragments,NH_PART_COUNT,'局部紀錄未對應到唯一的待核牆面');
 assert.equal(individual,NH_FACE_COUNT,'逐面紀錄未對應到唯一的遊戲牆面');
 assert(rows.length>0 && checked+pending===rows.length);
