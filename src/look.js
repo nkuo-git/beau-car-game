@@ -150,12 +150,15 @@ const WETO = `if (wWet > 0.0 && abs(vBW.y - wetY) < 1.0) { vec4 rp = reflM * vec
 const WETL = `#include <roughnessmap_fragment>
   if (lkWet > 0.0) { float wk = lkWet * smoothstep(0.6, 0.85, bN().y) * (1.0 - bGreen) * smoothstep(300.0, 40.0, vBD); diffuseColor.rgb *= mix(1.0, ${f3(WET.darkL)}, wk); roughnessFactor = mix(roughnessFactor, ${f3(WET.roughL)}, wk); }`;
 const VDECL = 'varying vec3 vBW; varying float vBD; varying vec3 vBN;';
-const VPOS = `#include <project_vertex>
+// 內湖批次建築沒有頂點法線。SwiftShader 正規化零向量會產生 NaN，經光暈擴散成黑畫面。
+// 試玩超高保留零向量，讓 bN 改用面的位置差求法線。
+const VPOS = (safe) => `#include <project_vertex>
   { vec4 w4 = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
     w4 = instanceMatrix * w4;
   #endif
-    vBW = (modelMatrix * w4).xyz; vBD = -mvPosition.z; vBN = normalize(mat3(modelMatrix) * objectNormal); }`;
+    vBW = (modelMatrix * w4).xyz; vBD = -mvPosition.z; vBN = mat3(modelMatrix) * objectNormal;
+    ${safe ? 'vBN *= inversesqrt(max(dot(vBN,vBN),1e-12));' : 'vBN = normalize(vBN);'} }`;
 // 最後一道：曝光、色調（ACES）、sRGB、四角暗一點（跟 OutputPass＋VignetteShader 一樣）
 const FINAL = {
   uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: LT.exp }, offset: { value: 0.7 }, darkness: { value: POST.vig } },
@@ -294,6 +297,7 @@ function createLook(o) {
   let lampSent = -1, signK = -1;
   let PLAINR = null; const PLAINM = new Set(); // 圓塔（plain）的材質：別的家的外殼也用同一個，所以記材質不是記東西
   function plainMats() { const r = plainOf(); if (r === PLAINR) return; PLAINR = r; PLAINM.clear(); if (r) r.traverse((x) => { if (x.material) for (const m of [].concat(x.material)) PLAINM.add(m); }); }
+  let streetDetail=null;
   function patchMat(m) {
     if (!m || MATS.has(m) || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m === grassMat || m.isShaderMaterial || PLAINM.has(m)) return;
     MATS.add(m);
@@ -305,14 +309,15 @@ function createLook(o) {
       const pbr = pbrOk(this), road = roadOf(this);
       if (pbr) { const T = TEX; Object.assign(sh.uniforms, { tAsA: { value: T.asA }, tAsN: { value: T.asN }, tGrA: { value: T.grA }, tGrN: { value: T.grN }, tCoA: { value: T.coA }, tCoN: { value: T.coN } }, WU); }
       if (LV === 1) sh.uniforms.lkWet = WL;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VDECL).replace('#include <project_vertex>', VPOS);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VDECL).replace('#include <project_vertex>', VPOS(pbr && streetDetail));
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + VDECL + NOISE + 'float bGreen = 0.0;' + (pbr ? PBRH + WETH : '') + (LV === 1 ? 'uniform float lkWet;' : ''))
         .replace('#include <color_fragment>', COLOR(pbr, road, pbr && MAX, LV === 1))
         .replace('#include <normal_fragment_maps>', pbr ? PBRN : '#include <normal_fragment_maps>')
         .replace('#include <roughnessmap_fragment>', (pbr ? WETR : LV === 1 ? WETL : '#include <roughnessmap_fragment>') + (LV === 1 ? '' : '\nroughnessFactor = clamp(roughnessFactor * (0.85 + 0.3 * bnoise(vBW * 5.0)), 0.04, 1.0);'))
         .replace('#include <opaque_fragment>', pbr ? WETO : '#include <opaque_fragment>');
+      if (pbr && streetDetail) streetDetail.patch(sh,this);
     };
-    m.customProgramCacheKey = function () { const rd = roadOf(this); return (key0 ? key0.call(this) : obc0 ? obc0.toString() : '') + '|lk' + LV + (pbrOk(this) ? (MAX ? 'px' : 'p') : '') + (rd != null ? 'r' + rd : ''); };
+    m.customProgramCacheKey = function () { const rd = roadOf(this); return (key0 ? key0.call(this) : obc0 ? obc0.toString() : '') + '|lk' + LV + (pbrOk(this) ? (MAX ? 'px' : 'p') : '') + (rd != null ? 'r' + rd : '') + (streetDetail?.variant(this) || ''); };
     m.needsUpdate = true; st.mats = MATS.size;
     if (m.emissiveMap && m.emissiveMap === m.map && m.emissiveIntensity < 0.5 && !SIGNS.has(m)) { SIGNS.set(m, m.emissiveIntensity); signK = -1; } // 招牌：晚上加亮
   }
@@ -880,6 +885,7 @@ function createLook(o) {
     R.info.autoReset = false; R.info.reset();
     const wk = wetK * (1 - 0.75 * TD.warm * TD.day * (1 - rainK)) * (1 - cave);
     WU.wetK.value = wk; WU.wetR.value = 1 - WET.dayR * TD.day; WU.wetP.value = WET.dayP * TD.day; WU.wetRain.value = rainK * (1 - cave); WU.wetT.value = (performance.now() / 1000) % 600;
+    streetDetail?.reflect(cam,scene,R,r0);
     if (wk > 0.01) wetRender(cam); else st.wetCalls = 0;
     R.setRenderTarget(PP.a); MASKU.value = 1; r0(scene, cam); MASKU.value = 0;
     PP.ao.camera = cam; PP.ao.render(R, PP.b, PP.a);
@@ -928,6 +934,11 @@ function createLook(o) {
   }
   function apply(lv) {
     const was = LV; LV = lv;
+    // 試玩限定。離開超高畫質就釋放近景和反射緩衝區，同步移除陰影與發光招牌的參照。
+    if (streetDetail) streetDetail.group.traverse(x=>{
+      SHAD.delete(x); MATS.delete(x.material); SIGNS.delete(x.material);
+    });
+    streetDetail = V.neihu?.setStreetDetail?.(lv===2);
     if (lv > 0) {
       if (was === 0) { capture(); lights(true); crownsOn(true, lv === 2); }
       else if (was !== lv) { shadowCfg(lv); lampsOff(); lampsOn(); crownsOn(true, lv === 2); } // 第 37 批：漂亮 ↔ 最真實：影子大小、燈的數目不一樣；第 43 批：卡片的樹只有最真實
@@ -989,6 +1000,7 @@ function createLook(o) {
       scene.environmentIntensity = TD.envI * k + cave * 0.3;
       if (hemi) { hemi.intensity = TD.hemiI + (CAVE_I - TD.hemiI) * cave; hemi.color.lerpColors(TD.hemiC, CC, cave); hemi.groundColor.lerpColors(TD.hemiG, CG, cave); } }
     WL.value = LV === 1 ? wetK * (1 - cave) : 0;
+    streetDetail?.update(cam,TD.lamp);
     lodStep(cam, false);
     scanStep(300, dt);
     lampStep(cam, dt);

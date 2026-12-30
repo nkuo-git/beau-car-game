@@ -3740,13 +3740,20 @@ function buildNeihu(V, opt = {}) {
   const info = { district, meshes, tris: Math.round(tris), colliders: colliders.length, bigSigns: bigSigns.length, buildings: nb, arcades: nArc, sheds: nShed, shopSigns: vSigns.length, shops: { plates: shopPl.length, total: shopN, v: vSigns.length, names: SH.names.length, tints: tintSet.size }, trees: N.trees.length - nSkipT, street: NSB.info, fixArc: nFix, big: { roads: N.big.map((r) => D.names[r.nm]?.[0]), gone: N.bigGone, moved: N.bigMoved }, ms: 0, at: [AX, AZ], box: [BX0, BZ0, BX1, BZ1] };
   if (V.info) V.info.neihu = info;
   if (NSB.poles.length) V.poles = (V.poles || []).concat(NSB.poles); // 第 72 批：內湖的路燈（look.js 晚上最近的幾支真的有光）
+  let detail;
   const P = {
+    setStreetDetail: opt.streetDetail && (on=>{
+      if (on) detail ??= opt.streetDetail(group, JN_ROWS, mats, SANS);
+      else { detail?.dispose(); detail=null; }
+      return detail;
+    }),
     bridgeY:N.bridgeY, group, info, inside, update, uncull, place, routeTo, roadName, bigSigns,
     names: D.names, link: LK, destNode, pathTo: (x, z) => pathTo(x, z, destNode), data: N, hillH, inBox,
     roadAt: (x, z) => { const r = roadAt2(x, z); return r ? { d: r.d, w: r.r.w, sw: r.r.sw, nm: r.r.nm >= 0 ? D.names[r.r.nm][0] : '' } : null; }, // 第 78 批：最近的路（離路中線幾公尺、幾寬、人行道）：mrt.js 的柱子不放在車道上
     street: NSB.spots, // 第 72 批：街景的東西在哪裡（測試、截圖）
     ringAt, ringN, ringBox: RING.slice(), // 第 27 批：外面那圈山的地形（hills.js 包進 V.heightAt）
     dispose() {
+      detail?.dispose();
       NSB.disposeScooters();
       uncull(); uncarve(); group.removeFromParent(); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       for (const m of Object.values(mats)) m.dispose(); for (const t of [FA.tex, SA.tex, NSB.tex, tAsph, tPave, tGround, waterTex]) t.dispose();
