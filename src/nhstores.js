@@ -1,5 +1,5 @@
 // 地圖資料 © OpenStreetMap 貢獻者（ODbL）。依 neihu3.osm.gz 店家節點換算，部分店面依目視街景補充。店名用諧音。
-// 世界座標 x、z（公尺）、招牌、類別、選填雨棚色。按批次追加，既有店家優先配對，同名連鎖店各保留實際位置。
+// 世界座標 x、z（公尺）、招牌、類別、選填櫥窗或雨棚樣式。按批次追加，既有店家優先配對，同名連鎖店各保留實際位置。
 export const NH_EXTRA_SHOPS = [
   [37.3,1237.1,'喫茶去','food'],
   [47.9,1421.5,'王稻銀行','bank'],
@@ -198,11 +198,75 @@ export const NH_EXTRA_SHOPS = [
   [719.55,1341.75,'佳樂馥超市','mart'],
   [196.0,857.15,'禾連家電','appliance'],
   [199.7,835.8,'金媄服飾','dresses'],
-  [552.65,1524.5,'集嗑人間茶館','tea']
+  [552.65,1524.5,'集嗑人間茶館','tea'],
+  [122.0,779.9,'芝馬街美語','school'],
+  [117.1,778.55,'夠夠騎換電站','scooter','battery'],
+  [75.85,682.45,'匯峰汽車服務中心','auto','shut'],
+  [386.05,945.85,'宏森文理補習班','school','shut'],
+  [61.75,816.0,'麥味燈早午餐','breakfast','brunch'],
+  [1030.9,825.35,'米栗咖啡','tea'],
+  [792.3,1099.5,'曼嘟髮型','beauty'],
+  [791.05,1104.45,'大中樺銀樓','retail','gold'],
+  [853.8,892.1,'居禾喜','food','dumplings'],
+  [827.6,969.2,'柯妮卡影像','retail','photo'],
+  [829.5,961.8,'清欣福泉','tea'],
+  [834.4,1126.05,'芝馬街美語','school'],
+  [789.2,980.05,'文芯牙醫','clinic'],
+  [850.2,996.65,'旺望精品百貨','retail'],
+  [891.25,1004.35,'阿益蔬果','crates','produce'],
+  [842.8,829.8,'荳點','food','cafe'],
+  [749.7,969.55,'仲勝鐘錶眼鏡','optical','watches'],
+  [780.05,977.7,'仁鴻耳鼻喉科','clinic'],
+  [805.0,984.3,'環杉健康素食','food'],
+  [809.7,985.6,'圓大藥局','pharmacy'],
+  [914.8,1007.25,'阿芹水餃','food'],
+  [760.75,1371.95,'雞達雞排茶飲','food','friedTea'],
+  [755.35,1370.7,'江楠生活百貨','retail'],
+  [534.8,1651.05,'年帶電視','office'],
+  [1354.7,1368.4,'霖俊民牙醫','clinic'],
+  [1392.2,1367.8,'佑康中醫診所','clinic'],
+  [685.5,1381.1,'牛尚野牛肉麵','food'],
+  [702.55,1378.35,'花物記事','retail','flowers'],
+  [1251.3,1353.467,'麥味燈早午餐','breakfast','brunch'],
+  [880.5,1450.35,'手工皂方','retail','shut'],
+  [873.95,1456.0,'呷尚飽早餐','breakfast'],
+  [1403.7,1367.7,'桐花牌廚具','retail','cooktop'],
+  [852.75,1443.8,'玉峰珠寶銀樓','retail','gold'],
+  [26.9,1045.65,'摸摸購物','office'],
+  [137.65,1094.05,'膨派火鍋','hotpot'],
+  [247.15,1120.15,'優艾福熙健身','gym'],
+  [299.6,1398.4,'晶誠資訊','office']
 ];
 
 // 招牌由外層另畫。門框、玻璃、陳列逐層往街面移，只有凸出的檯面等用盒子。
 export function nhStoreBay(G,center,width,gh,kind,seed) {
+  // 同類店家的櫥窗依實際業務區分。已畫整幅捲門的店只掛招牌。
+  const store=NH_EXTRA_SHOPS[seed], display=store?.[3]===kind ? store[4] : undefined;
+  if (display==='shut') return;
+  if (kind==='gym') {
+    // 深色落地窗後的兩座訓練架，中間留玻璃雙門。
+    const y=gh-1.1, w=width-.12;
+    const panel=(u,z,l,b,t,c)=>G.face(center+u*w,z,l*w,b*y,t*y,c);
+    const ash=[82,89,96], dark=[28,35,40], steel=[152,160,164], red=[164,45,39];
+    panel(0,.042,1,0,1,dark);
+    for (const s of [-1,1]) {
+      panel(.313*s,.057,.354,.04,.96,[49,61,67]);
+      panel(.064*s,.057,.12,.04,.85,[69,83,88]);
+      panel(.018*s,.08,.007,.39,.58,steel);
+      for (const x of [.222,.404]) {
+        panel(x*s,.075,.012,.08,.81,ash);
+        panel(x*s,.085,.024,.07,.14,red);
+      }
+      panel(.313*s,.09,.21,.79,.82,red);
+      panel(.313*s,.10,.28,.53,.55,steel);
+      for (const x of [.194,.432]) panel(x*s,.115,.018,.44,.64,dark);
+      panel(.313*s,.12,.113,.25,.31,[108,50,43]);
+      panel(.313*s,.132,.012,.07,.25,ash);
+    }
+    panel(0,.15,.96,.91,.96,ash);
+    return;
+  }
+
   if (kind==='appliance' || kind==='dresses') {
     const electric=kind==='appliance', W=width-.14, H=gh-1.1;
     if (W<3.3 || H<2.1) return;
@@ -291,7 +355,7 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
     for(let j=-2;j<=2;j++)f(.875+j*.021,.278,.021,.388,.885-.102*Math.abs(j),j%2?pine:[103,143,73]);
     return;
   }
-  if (nhAlleyShop(G,center,width,gh,kind) || nhMarket(G,center,width,gh,kind)) return;
+  if (nhAlleyShop(G,center,width,gh,kind) || nhMarket(G,center,width,gh,kind,display)) return;
   const top=gh-1.1, w=width-.14;
   if (w<.8 || top<1.9) return;
   const ink=[28,37,41], steel=[155,164,162], ivory=[234,226,202], glass=[46,72,83];
@@ -350,6 +414,135 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
   G.face(edge,.135,.07,.12,top-.49,steel);
   G.face(edge-side*door*.24,.16,.045,.87,1.35,ivory);
   const high=top-.55;
+  if (display==='battery') {
+    // 換電櫃的紫色面板、電池抽屜與狀態燈。
+    const unit=Math.min(pane/5,.41);
+    G.box(x,.185,5*unit,.215,.09,1.81,[85,58,142]);
+    for(let i=-2;i<=2;i++) for(let j=0;j<4;j++) {
+      const u=x+i*unit,y=.19+j*.39;
+      G.face(u,.306,unit*.87,y,y+.32,ink);
+      G.face(u,.321,unit*.52,y+.09,y+.17,steel);
+      G.face(u,.334,unit*.34,y+.24,y+.27,(i+j)%4?[98,200,153]:gold);
+    }
+    return;
+  }
+  if (display==='gold' || display==='photo') {
+    const jewel=display==='gold';
+    G.box(x,.203,pane,.19,.09,.8,jewel?[103,56,44]:[47,69,94]);
+    G.face(x,.31,pane,.78,.84,ivory);
+    for(let i=-1;i<=1;i++) {
+      const u=x+i*pane*.32,size=Math.min(.51,pane*.26);
+      if(jewel) {
+        G.face(u,.164,size,.86,1.43,ink);
+        G.face(u,.179,size*.54,1.43,1.58,ink);
+        for(let j=-3;j<=3;j++) {
+          const y=1.02+.046*Math.abs(j)**1.55;
+          G.face(u+size*j*.11,.2,size*.105,y,y+.087,gold);
+        }
+      } else {
+        G.face(u,.16,size,1,1.41,steel);
+        G.face(u,.172,size*.89,1.04,1.36,[33,50,63]);
+        G.face(u,.19,size*.72,1.11,1.31,[183,211,205]);
+        G.face(u,.21,size*.58,1.19,1.31,[85,146,186]);
+        G.face(u,.226,size*.27,1.12,1.24,green);
+      }
+    }
+    return;
+  }
+  if (display==='flowers') {
+    for(let j=-1;j<=1;j++) {
+      const u=x+j*pane*.31;
+      G.face(u,.157,pane*.23,.55,1.39,[54,92,60]);
+      for(let i=0;i<4;i++) {
+        const y=1.37+.14*(i%2);
+        G.face(u+pane*(i-1.5)*.058,.185,pane*.052,y,y+.13,i%3?ivory:[205,120,127]);
+      }
+    }
+    return;
+  }
+  if (display==='cooktop') {
+    // 廚具展示櫃、雙口爐和抽油煙機。
+    G.box(x,.234,pane,.26,.1,.92,[158,76,61]);
+    for(const k of [-1,1]) {
+      G.face(x+k*pane*.24,.37,pane*.452,.15,.88,wood);
+      G.face(x+k*pane*.24,.38,.24,.74,.77,steel);
+      G.face(x+k*pane*.18,.23,pane*.23,1,1.085,ink);
+    }
+    G.box(x,.25,pane,.295,.92,1,ivory);
+    G.face(x,.21,pane*.25,1.81,top,steel);
+    G.box(x,.248,pane*.76,.205,1.68,1.83,steel);
+    G.face(x,.36,pane*.72,1.7,1.74,ink);
+    return;
+  }
+  if (display==='brunch') {
+    G.face(x,.149,pane,.11,high,[53,71,68]);
+    G.box(x,.21,pane,.21,.12,.94,[158,114,76]);
+    G.face(x,.33,pane,.91,.99,ivory);
+    for(let j=-1;j<=1;j++) {
+      const u=x+j*pane*.294;
+      G.face(u,.17,pane*.266,high-.43,high,ivory);
+      for(let k=0;k<3;k++) G.face(u,.19,pane*.18,high-.32+k*.11,high-.29+k*.11,k?ink:green);
+      G.face(u,.23,.18,1,1.22,ivory);
+      G.face(u,.25,.18,1.11,1.16,green);
+    }
+    return;
+  }
+  if (display==='friedTea') {
+    G.face(x,.14,pane,.16,.93,brick);
+    G.face(x,.17,pane*.88,.26,.81,ivory);
+    G.box(x,.24,pane,.38,.91,1,steel);
+    G.face(x,.15,pane,high-.08,high,[255,225,163]);
+    G.face(x+pane*.133,.22,pane*.53,1,1.39,steel);
+    G.face(x+pane*.133,.25,pane*.48,1.04,1.34,ink);
+    for (const s of [-1,1]) {
+      const u=x+pane*(.133+.12*s);
+      G.face(u,.28,pane*.203,1.06,1.16,gold);
+      G.face(u+.04,.295,pane*.147,1.15,1.21,[182,99,47]);
+      const cup=x-pane*.286+s*.115;
+      G.face(cup,.29,.167,1,1.27,s<0?ivory:[167,93,57]);
+      G.face(cup,.3,.19,1.27,1.307,[119,72,145]);
+      G.face(cup,.31,.022,1.306,1.42,ivory);
+    }
+    return;
+  }
+  if (display==='dumplings') {
+    // 灰木紋檯面、紅底品項牌與兩疊竹蒸籠。
+    G.face(x,.14,pane,.12,.93,[99,87,80]);
+    for (let j=-6;j<=6;j++) G.face(x+j*pane/14,.165,.022,.14,.93,[71,60,52]);
+    G.box(x,.24,pane,.38,.93,1,steel);
+    const d=Math.min(.48,pane*.235);
+    for (const side of [-1,1]) {
+      const u=x+side*d*.64;
+      G.face(u,.16,d,high-.25,high,brick);
+      for (let k=-1;k<=1;k++) G.face(u+k*d*.244,.178,d*.16,high-.169,high-.08,ivory);
+      for (let j=0;j<(side<0?3:2);j++) {
+        const b=1+j*.14;
+        G.box(u,.219,d,.285,b,b+.137,[198,142,76]);
+        G.face(u,.367,d,b+.106,b+.137,[240,199,137]);
+        for(const s of [-1,1]) G.face(u+s*d*.42,.368,d*.155,b,b+.102,[152,97,54]);
+      }
+    }
+    return;
+  }
+  if (display==='cafe') {
+    // 木牆旁的黃白餐盤海報，橘色雨遮下半開的捲門。
+    G.box(x,.195,pane,.24,.09,.92,wood);
+    G.face(x,.325,pane,.92,1,ivory);
+    G.face(x,.16,pane,high-.33,high-.09,steel);
+    for (let j=2;j<5;j++) G.face(x,.175,pane,high-j*.067,high-j*.067+.015,ink);
+    G.box(x,.23,pane,.27,high-.09,high,[220,116,46]);
+    const u=x-pane*.35;
+    G.face(u,.18,.64,.95,1.66,wood);
+    G.face(u,.195,.56,1,1.61,[252,216,88]);
+    G.face(u,.21,.45,1.09,1.43,ivory);
+    G.face(u,.23,.39,1.48,1.54,[104,76,54]);
+    G.face(u-.109,.24,.106,1.16,1.28,gold);
+    for(let j=-2;j<=2;j++){
+      const b=1.25-.016*j*j;
+      G.face(u+.087+j*.041,.25,.04,b,b+.123-Math.abs(j)*.022,j%2?[174,95,39]:[210,132,61]);
+    }
+    return;
+  }
   if (kind==='breakfast') {
     // 文德路同一格，左側早餐吧、右側鐵捲門。
     const shutter=center-w*.25;
@@ -403,6 +596,12 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
         if (drug) {
           G.face(u,.19,pane*.123,y+.053,y+.31,[green,ivory,brick,steel][(i+j)%4]);
           G.face(u,.203,pane*.119,y+.181,y+.225,[248,218,113]);
+        } else if (display==='watches' && i===2) {
+          G.face(u,.19,.063,y+.064,y+.33,j%2?ink:[139,85,46]);
+          G.face(u,.202,.145,y+.127,y+.272,j%2?steel:gold);
+          G.face(u,.21,.117,y+.141,y+.258,ivory);
+          G.face(u,.225,.011,y+.195,y+.245,ink);
+          G.face(u-.013,.23,.034,y+.193,y+.205,ink);
         } else {
           for(const side of [-1,1]) G.face(u+side*pane*.027,.21,pane*.049,y+.145,y+.227,steel);
           G.face(u,.226,pane*.121,y+.188,y+.207,ink);
@@ -546,7 +745,7 @@ export function nhStoreBay(G,center,width,gh,kind,seed) {
   } else if (kind==='mart' || kind==='retail') {
     const goods=[gold,green,brick,ivory], mart=kind==='mart';
     // 本店獨有的藍棚，沿用連鎖招牌。棚頂低於店名底板 6 公分。
-    if (mart && NH_EXTRA_SHOPS[seed]?.[4]==='blue') {
+    if (mart && display==='blue') {
       G.box(center,.44,w,.88,top-.12,top,[41,103,168]);
       G.face(center,.895,w,top-.19,top-.12,[26,65,129]);
       G.face(center,.9,w,top-.12,top-.095,ivory);
@@ -752,7 +951,7 @@ function nhAlleyShop(G,center,width,gh,kind) {
 }
 
 // 正看店面時 t 由左往右，u 由大往小。上方留給外層的店招。
-function nhMarket(G,center,width,gh,kind) {
+function nhMarket(G,center,width,gh,kind,display) {
   if (kind!=='sashimi' && kind!=='repair' && kind!=='paints' &&
       kind!=='crates' && kind!=='brine') return false;
   const W=width-.14, H=gh-1.10;
@@ -865,6 +1064,16 @@ function nhMarket(G,center,width,gh,kind) {
     for (let j=0;j<4;j++) for (let k=0;k<(j===1||j===3?2:1);k++) {
       const t=.401+j*.159, y=.053+k*.424;
       b(t,.165,.146,.22,y,y+.355,(j+k)%2?green:[26,110,69]);
+      if (display==='produce' && (j%2===0 || k===1)) {
+        const color=[red,[151,187,70],amber,[82,156,63]][j];
+        for (let i=-1;i<=1;i++) {
+          const a=t+i*.042, z=y+.403+(i===0?.04:0);
+          f(a,.237,.038,z-.043,z+.066,color);
+          f(a,.241,.027,z+.066,z+.084,color);
+          f(a+.006,.254,.013,z+.084,z+.103,dark);
+          f(a-.008,.26,.007,z+.041,z+.058,ivory);
+        }
+      }
       f(t,.286,.151,y+.358,y+.403,jade);
       f(t,.29,.062,y+.266,y+.329,dark);
       for (let m=-2;m<=2;m++) f(t+.026*m,.291,.016,y+.056,y+.218,dark);
