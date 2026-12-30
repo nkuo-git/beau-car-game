@@ -467,9 +467,42 @@ const area = I1.info.district;
 check(area.signs.named>=190 && area.signs.missing.length===0 && area.signedPaths===6,
   '路牌涵蓋所有路名，另含六條非導航通道 '+JSON.stringify(area.signs)+' paths '+area.signedPaths);
 const blocks=area.blocks;
-check(blocks.observed>=640 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
+check(blocks.observed>=1040 && blocks.buildings>=3000 && blocks.streets>=170 && blocks.levels>=1000 && Object.keys(blocks.styles).length===5,
   '內湖臨街外牆、街景核對立面和樓層 '+JSON.stringify(blocks));
-check(blocks.shops>=221 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
+check(blocks.shops>=300 && blocks.shops===blocks.drawn, '街區店格與實際招牌數相符 '+blocks.drawn);
+const lanes737=await p.evaluate(()=>{
+  const V=window.__D().VIL,N=V.neihu;
+  let faces=0, checked=0;
+  for(const b of N.data.bld) for(const f of b.blockFaces||[]) {
+    if(f && N.names[f.nm]?.[0]?.startsWith('內湖路一段737巷')) {
+      faces++;
+      if(f.ref) checked++;
+    }
+  }
+  // 用直線量車道的淨寬。路口的分隔島和市場小路旁的外牆也要在。
+  function clear(trim,t,r,depth) {
+    const match=f=>f?.ref?.trim===trim;
+    const b=N.data.bld.find(b=>b.blockFaces?.some(match));
+    if(!b) return false;
+    const i=b.blockFaces.findIndex(match);
+    const a=b.P[i], d=b.P[(i+1)%b.P.length], u=d[0]-a[0], v=d[1]-a[1], L=Math.hypot(u,v);
+    for(let j=-1;j<=depth;j+=.2) {
+      const X=a[0]+u*t-v*j/L,Z=a[1]+v*t+u*j/L;
+      if(V.colliders.some(c=>{
+        const x=X-c.x,z=Z-c.z,co=Math.cos(c.rot||0),sn=Math.sin(c.rot||0);
+        return c.t==='circle'?Math.hypot(x,z)<c.r+r:
+          Math.abs(co*x-sn*z)<c.hx+r && Math.abs(sn*x+co*z)<c.hz+r;
+      })) return false;
+    }
+    return true;
+  }
+  return {faces,checked,gate:clear('d88LotGate',.5,1,6),
+    ramp:[.25,.75].every(t=>clear('d88LotRamp',t,1,5)),
+    divider:!clear('d88LotRamp',.5,.15,3),pass:clear('d88LotPass',.5,.35,6)};
+});
+check(lanes737.faces>=241 && lanes737.checked===lanes737.faces &&
+  lanes737.gate && lanes737.ramp && lanes737.divider && lanes737.pass,
+  '737巷與支巷街景、露天停車場入口、雙車道和市場通道 '+JSON.stringify(lanes737));
 const bihu=await p.evaluate(()=>{
   const N=window.__D().VIL.neihu, B=N.data.lm.bihu, a=B.walk173003788,b=B.walk452639053;
   const same=(u,v)=>u[0]===v[0] && u[1]===v[1];

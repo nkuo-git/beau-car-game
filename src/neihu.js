@@ -388,7 +388,33 @@ function shopAtlas(aniso) {
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
   // 同名連鎖店共用一格。
-  const observed={'芝馬街美語':'#168859','夠夠騎換電站':'#f5f4f1','匯峰汽車服務中心':'#e7e6e1',
+  const observed={'仙廚房':'#e4e9e7','金日髮廊':'#873453','幸馥滷味':'#e37348',
+      '姜記古早味豬腳':'#e1bf39','越南小吃':'#e8e7dc','昌宏刻印配鎖行':'#30274b',
+      '七三七老山冬牛肉麵':'#b6363a','珍飽健康流食坊':'#e7e7dc','享恩台南虱目魚':'#a5302b',
+      '紅梁炭烤燒餅舖':'#654339','TOKO絲莉安蒂':'#e8e8e3','三明治':'#e6a646',
+      '基仕補習班':'#672746','鮮活蝦料理':'#b7333b','七三七蒙女鞋':'#f1c92e',
+      '好來屋娃娃園':'#ed8eac','珍煮單茶飲':'#363138','佳茵英語':'#b6323c',
+      '雞富炸雞':'#d78741','揉屋冰品':'#f0dfcd','湯一斤拉麵':'#e6e8ee',
+      '雞大耶':'#e2a52e','開欣涼麵':'#d6e2b6','曉林髮廊':'#65a62c',
+      '仁從眾牛排':'#a72630','烏濃茶飲':'#d2bd58','亞鈺快剪':'#212025',
+      '七三柒乾拌麵':'#ebd799','泳和豆漿':'#eae6dc','佳鼎珠寶':'#28242e',
+      '康仕美麗湖藥局':'#2456ae','春添藥局':'#273952','昭境中醫':'#d3c4ad',
+      '杏壹港墘藥局':'#008197','柒柒潤餅刈包':'#f2eade','濟淵棠中醫診所':'#f0eff0',
+      '鈺峰珠寶鑽金店':'#b82d37','柒三柒刀削麵':'#e2ac4a','向日奎文理補習班':'#185948',
+      '美好食光早午餐':'#f2f0ee','富圓藥房':'#914649','柒三柒超商':'#c3383d',
+      '南洋叢霖':'#e3e5df','彰畫肉圓臭豆腐':'#f1eee1','勝慶棉被寢具':'#efdee0',
+      '柒三柒炒米粉':'#f1b42f','康拜手搖茶':'#af2343','飆瀚健康屋':'#ab3440',
+      '水果大旺':'#e1a453','銀向雲泰美食館':'#55368b','池尚木片便當':'#f1e4d6',
+      '碧杉岩桶仔雞':'#a93339','甄味肉圓':'#a4584a','古灶味麻油豬肝麵線':'#e4dcca',
+      '百翰外語':'#42872e','L吉DC模型車':'#2b2a30','鼎湘小館':'#483537',
+      '滷嘟香滷味':'#b02d2b','橋記麵食':'#bd3036','均禾素食':'#b12831',
+      '阿和豬腸冬粉':'#f0c73d','伸仔滷味':'#a52f25','冰品甜湯':'#d7858d',
+      '力才牙醫診所':'#eee5c4','市壹布行':'#f1eee5','誠記東山鴨頭':'#eae7db',
+      '拓普手機配件':'#f6f6f2','阿樺食堂':'#252541','珍好味香炸雞':'#f1ce6c',
+      '莊佳班麻油雞':'#f3ba24','若斯特西堤咖啡':'#204936','球堡早午餐':'#d74424',
+      '勤韻音樂':'#d3e0bd','菜老師蔬食便當':'#f2f1de','生活館五金百貨':'#c99479',
+      '漾仔造型髮藝':'#67696d','絲碧靜洗衣':'#49525b','速酷電動機車':'#252429',
+      '芝馬街美語':'#168859','夠夠騎換電站':'#f5f4f1','匯峰汽車服務中心':'#e7e6e1',
     '宏森文理補習班':'#609758','麥味燈早午餐':'#184c3e','米栗咖啡':'#694332',
     '曼嘟髮型':'#33332d','大中樺銀樓':'#a62a27','居禾喜':'#504b48',
     '柯妮卡影像':'#2d4e99','清欣福泉':'#27584c','文芯牙醫':'#e4c867',
@@ -443,7 +469,25 @@ function shopAtlas(aniso) {
         T(p,'公益彩券',3*w/4,h/2,14,'#b62722',w/2-6);
         return;
       }
-      const navy=['夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
+      if (name==='拓普手機配件') {
+        for(const x of [1,w-22]) {
+          p.fillStyle='#409858'; p.fillRect(x,3,21,10);
+          p.fillStyle='#bf4166'; p.fillRect(x,19,21,4);
+        }
+        T(p,name,w/2,h/2,15,'#242431',w-48);
+        return;
+      }
+      if (name==='莊佳班麻油雞'||name==='阿樺食堂'||name==='珍好味香炸雞') {
+        const chicken=name==='莊佳班麻油雞';
+        const fg=chicken?'#9a241d':name==='阿樺食堂'?'#f4d78c':'#af2226';
+        if(chicken) {
+          T(p,'腰尺',12,h/2,9,fg,18);
+          T(p,'麵線',w-12,h/2,9,fg,18);
+        }
+        T(p,name,w/2,h/2,18,fg,chicken?w-43:w-10);
+        return;
+      }
+      const navy=['仙廚房','幸馥滷味','姜記古早味豬腳','越南小吃','珍飽健康流食坊','TOKO絲莉安蒂','三明治','七三七蒙女鞋','好來屋娃娃園','揉屋冰品','湯一斤拉麵','開欣涼麵','烏濃茶飲','七三柒乾拌麵','泳和豆漿','昭境中醫','柒柒潤餅刈包','濟淵棠中醫診所','柒三柒刀削麵','美好食光早午餐','南洋叢霖','彰畫肉圓臭豆腐','勝慶棉被寢具','柒三柒炒米粉','水果大旺','池尚木片便當','古灶味麻油豬肝麵線','阿和豬腸冬粉','力才牙醫診所','市壹布行','誠記東山鴨頭','拓普手機配件','珍好味香炸雞','莊佳班麻油雞','勤韻音樂','菜老師蔬食便當','生活館五金百貨','夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
       const fg=navy?'#10294b':name==='岩三石頭火鍋'?'#ffdf54':name==='香姑肉羹'?'#ae1916':name==='寵艾寵物'?'#213343':'#fffdf5';
       T(p,name,w/2,h/2-1,18,fg,w-9);
     });
@@ -1840,6 +1884,37 @@ function buildNeihu(V, opt = {}) {
     if (b.site) { nb++; return; } // 第 72 批：工地（nhstreet.js 自己蓋）
     const P = b.P, n = P.length; let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= n; cz /= n;
     const g = bank('wall', cx, cz, TB);
+    // 737 巷與麗山街的露天停車場、工地和院門。仍沿用原街面鍵，清掉整棟碰撞和屋頂。
+    const openIndex=b.blockFaces?.findIndex(f=>f?.ref?.trim?.startsWith('d88Lot'));
+    const openFront=b.blockFaces?.[openIndex]?.ref?.trim;
+    if (openFront) {
+      const o=P[openIndex], back=P[(openIndex+n-1)%n];
+      const edge=facade(g,o,P[(openIndex+1)%n]), D=Math.hypot(o[0]-back[0],o[1]-back[1]);
+      // 西側兩塊地之間舊輪廓相隔 2.43 公尺，現場的圍籬和鷹架連在一起。
+      const span=edge.L+(openFront==='d88LotSiteWest'?2.43:0);
+      const lot=facade(g,edge.pt(0,-D),edge.pt(span,-D));
+      const rot=rotOf(edge.ux,edge.uz);
+      lot.depth=D;
+      lot.solid=(u,v,w,d,h)=>{
+        const [x,z]=lot.pt(u,v);
+        colliders.push({t:'box',x,z,hx:w/2,hz:d/2,rot,h});
+      };
+      lot.panel=(points,color)=>{
+        const xyz=points.map(([u,v,h])=>{const [x,z]=lot.pt(u,v);return [x,h,z];});
+        for(const i of [1,2]) triBoth(g,xyz[0],xyz[i],xyz[i+1],20,color);
+      };
+      flatPoly(g,[o,edge.pt(span,0),lot.pt(span,0),lot.pt(0,0)],.036,4,[128,125,115],20);
+      const floors=b.observedLevels||1;
+      nhLaneFront(lot,lot,3.6,3.6+3.2*(floors-1),floors,openFront);
+      b.openYard=floors===1;
+      // 保留移除前的順序，後面街區的隨機招牌不會換店。
+      if(NH_VARIETY && resSt.has(b.st) && b.e[openIndex] && !b.back) {
+        shopN+=Math.max(1,Math.round(edge.L/6));
+        if(openFront==='d88LotNorth') vN++;
+      }
+      nb++;
+      return;
+    }
     if (N.lm?.dgq?.toilets && inPoly(N.lm.dgq.toilets,cx,cz)) {
       // 廁所的低屋頂和通風百葉，避免套用一般商店或公寓的入口。
       for(let i=0;i<n;i++) {
@@ -2015,8 +2090,11 @@ function buildNeihu(V, opt = {}) {
           if (!b.back) colliders.push({ t: 'circle', x: px, z: pz, r: 0.42, h: gh, g: GB + bi });
         }
       }
+      // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
+      const signFloors=block?.ref?.reserve && b.observedLevels && /^[abcd]88/.test(block.ref.trim)
+        ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
-      if (!route && (block?.ref?.reserve || !block?.shops && !block?.ref?.individual) && e && bf >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
+      if (!route && (block?.ref?.reserve || !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
         const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; if (block?.fragment==='yard' || block?.ref?.reserve) { vN++; continue; } vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
       }
     }
@@ -3581,7 +3659,7 @@ function buildNeihu(V, opt = {}) {
   let mapReady = false;
   function mapBuild() {
     if (mapReady || typeof Path2D === 'undefined') return; mapReady = true;
-    for (const b of N.bld) { if (b.back || b.mrt) continue; const t = mt(b.P[0][0], b.P[0][1]); if (!t.bld) t.bld = new Path2D(); b.P.forEach((p, i) => (i ? t.bld.lineTo(p[0], p[1]) : t.bld.moveTo(p[0], p[1]))); t.bld.closePath(); }
+    for (const b of N.bld) { if (b.back || b.mrt || b.openYard) continue; const t = mt(b.P[0][0], b.P[0][1]); if (!t.bld) t.bld = new Path2D(); b.P.forEach((p, i) => (i ? t.bld.lineTo(p[0], p[1]) : t.bld.moveTo(p[0], p[1]))); t.bld.closePath(); }
     for (const a of N.areas) { if ((a.t !== 'park' && a.t !== 'pitch' && a.t !== 'water') || areaOut(a)) continue; const t = mt(a.P[0][0], a.P[0][1]); const key = a.t === 'water' ? 'water' : 'park'; if (!t[key]) t[key] = new Path2D(); a.P.forEach((p, i) => (i ? t[key].lineTo(p[0], p[1]) : t[key].moveTo(p[0], p[1]))); t[key].closePath(); }
     for (const r of N.roads) for (let k = 1; k < r.n.length; k++) { const a = r.n[k - 1], b = r.n[k], t = mt((nx(a) + nx(b)) / 2, (nz(a) + nz(b)) / 2), wk = Math.max(5, Math.round(r.w * 0.95)) + (r.cls <= 2 ? 100 : 0); let p = t.roads.get(wk); if (!p) t.roads.set(wk, (p = new Path2D())); p.moveTo(nx(a), nz(a)); p.lineTo(nx(b), nz(b)); }
   }

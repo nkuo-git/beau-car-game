@@ -372,6 +372,10 @@ export function nhPartialFace(F,G,gh,top,part) {
 
 // 住宅的一樓依街景分成藤牆、院門和捲門。窗框沿用樓上同棟材質。
 export function nhLaneFront(F,G,gh,top,bf,trim) {
+  if (trim.startsWith('a88')) return nhLaneA88(F,G,gh,top,bf,trim);
+  if (trim.startsWith('b88')) return nhLaneB88(F,G,gh,top,bf,trim);
+  if (trim.startsWith('c88')) return nhLaneC88(F,G,gh,top,bf,trim);
+  if (trim.startsWith('d88')) return nhLaneD88(F,G,gh,top,bf,trim);
   if (trim.startsWith('a87')) return nhLaneA87(F,G,gh,top,bf,trim);
   if (trim.startsWith('b87')) return nhLaneB87(F,G,gh,top,bf,trim);
   if (trim.startsWith('c87')) return nhLaneC87(F,G,gh,top,bf,trim);
@@ -4760,4 +4764,2403 @@ function nhLaneD87(F,G,gh,top,bf,trim) {
       }else for(let j=0;j<6;j++) band(F,x+.015,x+.395,y+(.21+j*.1)*h,y+(.219+j*.1)*h,.306,ivory);
     }
   });
+}
+
+// 由 nhLaneFront 分派。自畫樓上及首層，固定店格如有需要由外層另接。
+// 從街上看，沿牆 u 從右到左。F 是樓上，G 是實際首層退縮線。
+function nhLaneA88(F,G,gh,top,bf,trim) {
+  const L=F.L,w=G.L,m=L/2,c=w/2,n=bf-1,dy=n>0?(top-gh)/n:0;
+  if(!trim?.startsWith('a88')||Math.min(w,L)<2||gh<2.6||top<gh) return;
+  const white=[235,235,226],steel=[166,174,172],silver=[210,215,210],ink=[39,45,45],dark=[60,68,68],glass=[73,103,110];
+  const red=[175,49,42],pale=[215,214,206],brick=[152,109,89],mint=[137,183,149],jade=[67,110,90];
+  function skin(col,low=col) {
+    if(n>0) F.face(m,.019,L,gh,top,col);
+    G.face(c,.018,w,.012,gh,low);
+  }
+  function floors(draw) {
+    for(let i=0;i<n;i++)draw(gh+i*dy,i);
+  }
+  function cooler(R,x,b,y) {
+    R.box(x,.155,b,.231,y,y+.518,[209,207,192]);
+    R.face(x+b*.095,.286,b*.664,y+.058,y+.461,[105,112,109]);
+    for(let j=0;j<4;j++)R.face(x+b*.095,.297,b*.64,y+.098+j*.09,y+.124+j*.09,steel);
+    R.face(x-b*.359,.288,b*.125,y+.301,y+.395,glass);
+  }
+  function canopy(x,b,y,col,edge) {
+    G.box(x,.308,b,.552,y,y+.11,col);
+    G.face(x,.599,b-.014,y+.008,y+.057,edge);
+    for(const s of [-1,1])G.face(x+s*b*.416,.19,.045,y-.228,y,edge);
+  }
+  // 逐戶配置，色、樓上窗型、底層、框、玻璃與配件。
+  const spec=(nhLaneA88.rows??={
+    a88F4550x0:'ccc7b8 cage vineGate 625d53 4b5051 vine,plants,visor',
+    a88F1638x3:'d7cebb stall none bbb6a4 635f57 green',
+    a88F1833x0:'cec6b0 bay none e1e4d9 77786a ac,visor,stair',
+    a88F687x2:'a75d50 mixed none 584a43 584940 double',
+    a88F1820x2:'cdcabd cage lattice c2ccc1 475957 hood,double,visor,fu,fan',
+    a88F1830x0:'e1e1d9 mixed roll 709881 505955 hood,plants,whiteBand',
+    a88F944x2:'c5c0b3 triple dark 363a3d 303338 green,red,plants',
+    a88F2869x1:'c5c2b6 mixed roll a5a397 474f4c hood,teal,plants,visor',
+    a88F1848x3:'ccc8ba salon none 908f84 505656 double',
+    a88F1846x3:'c8c6b9 cage none ccc5af 424744 double,fan,marketStripe',
+    a88F1863x1:'e2dfd4 twin lattice 877561 72796b double,firstAC,hedge,green',
+    a88F1633x3:'c8c7be mixed none b8ae99 5b6354 ac,hood,visor,firstAC',
+    a88F1634x3:'d5cfc1 cage none 887a67 625f57 hood,horiz',
+    a88F1814x0:'e0dccf mixed none b58360 6d6253 visor,spots',
+    a88F1635x1:'d7cdb9 cage none c5c7c6 656467 ac4,visor',
+    a88F1807x3:'e6e3da cage silver a1b6b0 48645d fan,hood,ac,black',
+    a88F4546x0:'c7b897 tower silver cdbda8 64676a plants,visor',
+    a88F1810x0:'c9c8ba cage lattice acc4a2 444b48 hood,yellow',
+    a88F1827x0:'c9bca2 cage none 564b45 605c51 firstBay,rail',
+    a88F1821x0:'d1c6ac bay roll 756e60 766f64 plants,hood,darkrim,visor',
+    a88F1819x0:'b39b80 tower silver 736959 514b47 red',
+    a88F1817x0:'d9d8d0 mixed lattice cccfc9 626664 firstBay,green',
+    a88F1818x0:'c3b696 bay silver 474444 737267 hood,plants,ac,rust,red',
+    a88F1816x0:'ddded6 slim dark e9e9de 768480 -',
+    a88F3158x1:'c9b89e mixed none 877058 575252 ac,visor',
+    a88F3485x0:'ad9b87 tower glass 8c927c 485451 green,ac',
+    a88F3481x3:'b46155 triple none c4c2af 60544f ac,visor,whiteBand',
+    a88F646x1:'c5bba0 market none a7afa3 4a5858 -',
+    a88F646x2:'d2c8ac cage none cfd4c8 69716a hood,ac,green',
+    a88F1815x1:'c5c3b8 mixed silver d0cbb7 515554 firstBay,rust,plants,rail',
+    a88F1831x0:'d7d1c3 cage none 91a398 41484f brickLow,hood,plants,upperOnly,firstAC',
+    a88F1813x0:'d6cfb9 mixed none b78a68 5c5951 visor,spots',
+    a88F1825x0:'c9b89c band none 424348 636671 ac',
+    a88F1824x0:'a68561 tower crimson 514335 463f38 visor',
+    a88F1809x0:'c1ac83 tower silver 715658 4c504c ac,visor',
+    a88F1815x0:'e0dfd8 blind small 8b826a 544d41 -',
+    a88F1811x0:'d3d1bf cage none 605d58 565757 visor,ac,rail',
+    a88F4541x0:'a98864 tower silver 624f47 414145 green,red',
+    a88F3489x0:'d8c8ad slim none b7bda9 62675d green',
+    a88F3490x0:'d7c6b1 cage none e1e4e1 685e52 hood,plants,upperOnly,fan',
+    a88F664x1:'d0c3ac avenue aisle 56575a 667072 -',
+    a88F665x3:'c4cbd2 slim deli c9d1bf 747e85 archTop',
+    a88F2435x0:'999995 blue none 51545b 8498a0 stone,hedge',
+    a88F1149x0:'a98068 bay pillars e2e4e0 788b82 -',
+    a88F4561x0:'b9b6ac cage roll d4d4d1 616765 firstBay,whiteRoll',
+    a88F4593x0:'d5cbb9 cage glass 815947 42423f plants,visor,leftRed',
+    a88F3118x0:'d4ccba cage roll d8d7cd 4e4d46 redRoof,plants,upperOnly,leftEntry,ac',
+    a88F2550x0:'c7ad88 slim dark 75624d 56565b ac,hedge',
+    a88F2411x0:'d0c1a4 bal garage 474847 656563 horiz,hedge',
+    a88F1115x0:'e0d9cb cage counter a29373 5b5446 visor,leftRed,stair',
+    a88F1116x0:'e7dece cage none 8c836c 5e5a4d hat',
+    a88F1317x0:'d6bd96 bay silver dad9c8 87877d visor,red,stairRight',
+    a88F2296x0:'d7d2c2 bal dark 493834 605e6a curve,frame',
+    a88F2328x0:'a4614b twin roll e8e4d5 758b8a pairHat,whiteBand,whiteRoll,ironEntry',
+    a88F2319x0:'908d88 band none 302d29 816f54 horiz,visor',
+    a88F2321x0:'d6d7ce twin roll 595854 404041 leftAC,visor,rightWhite',
+    a88F2339x0:'565c64 slot dark 353c46 292736 ribs',
+    a88F2326x2:'757d87 prism roll 566474 3d4b61 whiteRoll',
+    a88F2342x0:'c1aaa1 bay roll e5e1d5 8f9994 rail,frame',
+    a88F2312x0:'d6bfad twin gold e9e4da 625858 curve,hedge,brickLow',
+    a88F3065x0:'c48d61 mixed silver c7b490 5a524b flip,fan,green,red,plants',
+    a88F4618x0:'c3926b cage mesh cbd0c0 656660 ac4,firstBay,visor',
+    a88F3079x0:'c08960 cage mesh e4deca 675750 fan,plants,visor',
+    a88F3063x0:'c5865c mixed glass bcb7aa 5a5142 stair,ac,visor,firstBay',
+    a88F3072x0:'bd885c cage mesh c5b8a4 584d43 double,fan,visor,whiteRight',
+    a88F3075x0:'c28662 cage silver 9d5246 57483e fan,green,teal,plants',
+    a88F3127x0:'dcd8c9 split garage b8bfab 535651 red,visor,terraCore',
+    a88F4598x0:'d2cbbe split silver d1c9b5 4e4b44 red,rust,brownCore',
+    a88F4632x0:'d6d3c4 cage roll 949184 52524f hood,green,rightSteel,ac',
+    a88F3110x0:'e4dfcf cage redBrick d4d3c9 777871 plants,upperOnly,visor,fan,ac,stairRight,whiteStair',
+    a88F3115x0:'c9c4b9 cage roll 615858 526059 plants,upperOnly,double,ironEntry,whiteRoll,black,sash',
+    a88F3108x0:'d2cdb8 cage leftGlass c6caca 6d787f visor,net,stair,ochre',
+    a88F1348x0:'e3d7c6 cage none d8dfd1 686353 stair,hood,fan,openFirst',
+    a88F1921x0:'cabca2 vent sea 866f5b 504d49 visor',
+    a88F418x1:'d2cbbc twin none b5afa5 63615e archTop,grille',
+    a88F1303x1:'ded4bf mixed silver d2cebc 717378 firstBay,red,visor',
+    a88F4594x0:'e2dacb bay silver 514f48 626267 oct,red,redRoof,darkrim',
+    a88F2403x0:'caba9c bal roll 46423a 635f52 horiz,whiteRoll',
+    a88F2402x0:'bd9992 mixed lattice 655f59 5a6167 flip,arch,ac,sky',
+    a88F2420x0:'e0dfcf mixed steps 9d9f8c 586251 flip,hood,fan,black',
+    a88F2406x0:'b8a585 triple fence 423a37 605451 glassBlue',
+    a88F2405x0:'c6b796 twin fence 473831 594e4b brownGate',
+    a88F2408x0:'cbbda4 triple slats 443a31 615450 leftBlack',
+    a88F2407x0:'bfad92 triple slats 51433c 544c4b frame',
+    a88F4384x2:'b4ad9e cage back b9b2a4 696661 rust',
+    a88F1703x0:'cdbfae blocks bronze a4907f 778189 ledge',
+    a88F4575x0:'d3c3a7 open silver 4a403b 71685c green,leftAC,stairRight',
+    a88F4629x0:'e0d8c0 bay glass e5dfd2 9d9b8c green,whiteBand',
+    a88F2457x0:'e3dfd5 mixed roll 827362 4c4e4d flip,stairRight,whiteStair,leftPane',
+    a88F2475x0:'b2886c twin garden 9e9d87 6e6958 double,pairHat',
+    a88F2471x0:'c19a82 mixed garden 835e47 575858 flip,ac,hot,hat',
+    a88F2452x0:'c9c1ad cage glass b7a989 545960 fan,laundry,stair',
+    a88F2464x0:'deded9 mixed silver 797d73 515552 arch,red,stair,hat',
+    a88F3027x0:'d9caba cage lattice d9cfb5 5d574b fan,plants,visor,red,ac',
+    a88F3013x0:'c09b6a slim none 83654c 453e36 frontFlower',
+    a88F3018x0:'d9d2c0 mixed lattice b08a68 565953 flip,fan,hat,red,visor,wallAC',
+    a88F2335x0:'c9ccca vent roll 746f67 5d6164 ac4,visor',
+    a88F3017x0:'d9d2bf mixed silver b19574 57524c stair,hat,red,visor',
+    a88F2333x0:'a55c46 redHouse fret 8a8678 454541 -',
+    a88F4590x0:'cfd1cf mixed roll e4dfd4 61818a firstBay,cream,potted',
+  })[trim];
+  if(!spec)return;
+  const [base,up,low,rim,tint,extras]=spec.split(' '),options=extras.split(','),has=k=>options.includes(k);
+  const rgb=h=>[0,2,4].map(j=>parseInt(h.slice(j,j+2),16)),wall=rgb(base),edge=rgb(rim),pane=rgb(tint);
+  const soot=[45,43,40],gum=[83,123,70],shade=wall.map(v=>Math.round(v*.77));
+  skin(wall,low==='wood'?[86,88,90]:shade);
+  function lite(R,x,b,y,h,V,H,d=.075,frame=edge,col=pane){
+    R.face(x,d,b,y,y+h,frame);
+    R.face(x,d+.012,b-.09,y+.059,y+h-.053,col);
+    R.face(x+b*.21,d+.017,b*.255,y+.072,y+h-.078,col.map(v=>Math.min(v+22,255)));
+    for(let j=1;j<V;j++)R.face(x+(j/V-.5)*b,d+.03,.035,y,y+h,frame);
+    for(let j=1;j<H;j++)R.face(x,d+.039,b,y+h*j/H-.018,y+h*j/H+.018,frame);
+  }
+  function flowers(R,x,b,y,d){
+    R.box(x,d,b,.13,y,y+.12,[143,94,73]);
+    for(let j=0;j<5;j++){
+      R.face(x+(j-2)*b*.189,d+.086,b*.18,y+.116,y+.29+.075*(j%2),j%2?gum:[97,143,84]);
+      if(j%2)R.face(x+(j-2)*b*.189,d+.093,.09,y+.211,y+.295,[210,72,90]);
+    }
+  }
+  floors((y,i)=>{
+    const z=y+dy*.24,h=dy*.61,stair=has('stair'),x=stair?L*(has('arch')?.62:.38):m,b=L*(stair?.65:.86);
+    if(stair){
+      const t=has("arch")?L*.133:L*.867;
+      F.face(t,.045,L*.235,y,y+dy,has('ochre')?[154,123,94]:has('arch')?steel:white);
+      lite(F,t,L*.134,z,dy*.342,1,1,.062,dark);
+    }
+    if(has('stairRight')){F.face(L*.197,.341,L*.36,y,y+dy,has('whiteStair')?white:[90,77,72]);lite(F,L*.197,L*.17,z,h*.62,1,1,.357,white);}
+    if(has('pairHat'))for(const j of [-1,1])F.box(x+j*.245*b,.255,b*.409,.368,z+h+.085,z+h+.173,white);
+    if(has('leftAC'))cooler(F,L*.854,.68,y+.077);
+    if(has('whiteRight')){F.face(L*.117,.344,L*.234,y,y+dy,white);lite(F,L*.117,L*.128,z,h*.55,1,1,.359,steel);}
+    if(has('ledge'))F.face(m,.31,L*.988,y+.07,y+.18,[92,91,86]);
+    if(has('terra'))F.face(L*.67,.044,L*.39,y,y+dy,[162,115,87]);
+    if(has('tileBand')&&i===0)F.box(L*.248,.21,L*.33,.31,y+.198,y+.46,[134,91,78]);
+    if(up==='blocks')lite(F,L*.255,L*.135,y+.23,dy*.818,4,8,.082);else
+    if(up==='redHouse'){
+      F.face(m,.045,L,y,y+dy*.116,pale);
+      for(const k of [.025,.352,.678,.975]) F.face(L*k,.053,L*.046,y,y+dy,pale);
+      for(const k of [.18,.508,.829]){
+        const q=L*.142;
+        F.box(L*k,.148,q+.13,.224,z+h,z+h+.125,pale);
+        if(k>.7)F.box(L*k,.096,q+.081,.134,z-.088,z+h,steel);
+        lite(F,L*k,q,z,h,k>.7?2:5,k>.7?1:6,k>.7?.176:.086);
+      }
+      for(const k of [.639,.747])cooler(F,L*k,L*.099,y+dy*.592);
+    }else if(up==='vent'){
+      if(i%2===0)lite(F,L*(i?.304:.781),L*.147,z,h*.399,3,1,.089);
+    }else if(has('openFirst')&&!i){
+      lite(F,x,b,z,h,4,1,.082,soot);
+      F.box(x,.161,b,.241,y+.01,y+dy*.367,wall);
+      cooler(F,L*.46,.77,y+dy*.43);
+    }else
+    if(up==='split'){
+      F.face(m,.048,L*.29,y,y+dy,has('terraCore')?[157,74,53]:[106,83,67]);
+      lite(F,m,L*.205,z,h*.55,2,1,.079,dark);
+      for(const j of [-1,1]){
+        const X=m+j*.326*L;
+        lite(F,X,L*.32,z,h,6,4,.106);
+        F.box(X,.198,L*.341,.285,z+h+.009,z+h+.112,j>0&&has('terraCore')?mint:steel);
+        if(!i&&has('brownCore'))cooler(F,X,.777,y+.06);
+      }
+    }else
+    if(up==='slot'){
+      lite(F,L*.57,L*.435,z,dy*.339,2,1,.078);
+      for(let j=1;j<=5;j++)F.face(L*(.05+.035*j),.073,.044,y,y+dy,dark);
+      F.box(L*.57,.168,L*.449,.275,y+.02,z+.032,wall);
+    }else if(up==='prism'){
+      lite(F,L*.205,L*.131,z,h*.625,1,1);
+      for(let j=0;j<2;j++)for(let k=-4;k<=4;k++){
+        const q=L*.03,x=L*(.493+j*.284)+k*q,t=.49-.099*Math.abs(k);
+        F.face(x,.089,q*.999,y,y+dy,[89,100,115]);
+        F.face(x,.096,q*.999,y+dy*t,y+dy*(1-t),k<0?[57,70,93]:[128,144,163]);
+        F.face(x,.109,q*.996,y,y+dy*t,k<0?[105,117,135]:[53,65,85]);
+      }
+    }else
+    if(up==='avenue'){for(let j=-2;j<=2;j++){const X=m+L*j*.177;F.face(X,.043,L*.097,y,y+dy,j%2?[160,125,115]:wall);lite(F,X,L*.078,z,h,4,4,.126);if(!i&&j%2)cooler(F,X,.747,y+.064);}}
+    else if(up==='blind'){F.face(m,.05,L,y+.21,y+.35,white);if(!i)cooler(F,L*.823,.72,y+.44);}
+    else if(up==='tower'){F.face(m,.041,L*.43,y,y+dy,[173,114,97]);lite(F,m,L*.402,z,h*.69,3,3,.082);}
+    else if(up==='triple'){
+      for(let j=-1;j<=1;j++){
+        const a=L*(.5+j*.311);
+        F.box(a,.132,L*.262,.19,y+.01,y+dy-.019,j===1?white:wall);
+        lite(F,a,L*.204,z,h*.86,3,1,.236);
+      }
+    }else if(up==='salon'){
+      for(const j of [-1,1]){
+        const a=L*(j===1?.802:.276),q=L*(j===1?.315:.504);
+        lite(F,a,q,z,h,9,j===1?2:5,.114,j===1?white:edge);
+        F.box(a,.183,q,.286,z+h+.01,z+h+.125,j===1?mint:[128,163,189]);
+      }
+    }else if(up==='stall'){
+      lite(F,L*.61,L*.681,z,h,i?5:10,i?1:6,.092);
+      lite(F,L*.136,L*.158,z,h*.72,5,3,.119);
+      if(i){
+        F.box(L*.61,.14,L*.689,.201,z-.18,z-.063,steel);
+        for(let j=-4;j<5;j++)F.face(L*(.61+.074*j),.276,.035,z-.062,z+.68,edge);
+        F.face(L*.61,.293,L*.682,z+.68,z+.744,edge);
+        if(i===1)flowers(F,L*.76,L*.23,z-.054,.27);
+      }
+    }else if(up==='slim'||up==='twin'){
+      for(const j of [-1,1]){
+        const a=x+j*.245*b,q=b*(up==='slim'?.229:.344);
+        F.box(a,.133,q,.195,z-.147,z+h+.08,wall);
+        lite(F,a,q*.91,z,h,up==='slim'?2:3,1,.24);
+        if(i===n-1&&has('archTop'))for(let k=-3;k<=3;k++){
+          const H=z+h+.078-.028*k*k;
+          F.face(a+k*q*.136,.298,q*.135,H-.074,H,shade);
+        }
+      }
+    }else if(up==='plain')F.face(m,.06,L-.04,y+.026,y+.114,shade);
+    else if(up==='blue'||up==='band'||up==='bal'){
+      lite(F,x,b,y+dy*.13,dy*.796,up==='band'?6:3,2,.06);
+      F.box(x,.137,b+.042,.203,y+.018,y+dy*.144,wall);
+      if(up!=='band'){
+        F.face(x,.251,b,y+dy*.144,y+dy*.402,has('tileBand')?[160,87,65]:up==='blue'?pane:soot);
+        F.face(x,.261,b,y+dy*.402,y+dy*.43,edge);
+        for(let j=1;j<=(up==='blue'?3:8);j++)F.face(x+b*(j/(up==='blue'?4:9)-.5),.267,.036,y+dy*.14,y+dy*.421,edge);
+      }
+    }else{
+      const mixed=up==='mixed',bay=(has('firstBay')&&!i)||has('planter')||up==='bay'||(mixed&&i===1),cage=!bay&&up!=='open';
+      const dir=has('flip')?-1:1,a=mixed?x+dir*b*.174:x,q=mixed?b*.59:b;
+      if(mixed)lite(F,x-dir*b*.348,b*.245,z+.14,has('hat')?h*.36:h*.663,2,2,.083,steel);
+      F.box(a,.102,q,.131,z-.064,z+h+.037,bay?edge:shade);
+      lite(F,a,q-.036,z,h,cage?Math.min(10,Math.ceil(q/.45)+1):4,cage?5:2,.179,has('darkrim')?edge:bay?silver:edge);
+      if(has('hat')||has('hood'))F.box(a,.168,q+.061,.272,z+h+.042,z+h+.182,has('hat')?edge:mint);
+      if(!i&&has('fan'))for(let j=-2;j<=2;j++){
+        const X=a+j*q*.19;
+        for(let k=0;k<8;k++){
+          const A=k*Math.PI/4;
+          F.face(X+q*.054*Math.cos(A),.253,.062,z+h*(.63+.147*Math.sin(A)),z+h*(.7+.147*Math.sin(A)),silver);
+        }
+      }
+      if(has('planter')){F.box(a,.184,q,.261,z-.283,z-.066,wall);if(i%2===0)flowers(F,a,q*.72,z-.064,.302);}
+      if(has('plants')&&i===0)flowers(F,a,q*.77,z+.082,.326);
+      if(has('rail'))for(let j=-4;j<=4;j++)F.face(a+q*j/10,.266,.068,z-.47,z-.077,white);
+    }
+    if(i===0&&has('ac4')){
+      F.face(m,.052,L*.879,y+.67,y+dy*.68,white);
+      for(let j=-1.5;j<2;j++)cooler(F,m+L*j*.205,Math.min(.82,L*.193),y+.072);
+    }
+    if(i===0&&has('vine')){
+      for(let j=-6;j<=6;j++){
+        const length=.65+1.04*Math.cos(.44*j)**2+.058*j;
+        F.face(x+b*.075*j,.332,b*.074,z+h-length,z+h,j%2?gum:[58,89,53]);
+      }
+    }
+    if(has('purple')&&i===1)for(let j=0;j<6;j++)F.face(x,.243,b,z+j*h/6,z+j*h/6+.04,[72,55,77]);
+    if(has('horiz'))for(let j=1;j<=3;j++)F.face(x,.285,b,y+dy*(.15+.066*j),y+dy*(.15+.066*j)+.045,edge);
+    if(i===n-1&&(has('roof')||has('roofGreen')))F.box(m,.226,L*.978,.36,y+dy*.877,y+dy*.99,has('roof')?[151,70,55]:jade);
+    if(has('round')){F.face(L*.135,.28,L*.262,y,y+dy,wall);for(let j=-5;j<=5;j++){const t=Math.min(.5,L*.092),a=t*Math.sqrt(1-j*j/31),u=L*.135+j*t*.18;F.face(u,.29,t*.179,z+h/2-a,z+h/2+a,steel);F.face(u,.30,t*.179,z+h/2-a*.82,z+h/2+a*.82,pane);}if(!i)for(const q of [0,1])cooler(F,L*.135,.65,y+.05+.55*q);}
+    if(has('louvers'))for(let j=0;j<8;j++)F.face(m,.247,L*.75,z+h*j/8,z+h*j/8+.091,[154,126,85]);
+    if(has('whiteBand'))F.face(m,.241,L,.02+y,y+.28,white);
+    if(has('metal'))for(let j=0;j<9;j++)F.face(L*(j+.5)/9,.113,.043,y+.12,y+dy-.02,pale);
+    if(has('blackTop')&&i===n-1)F.box(m,.225,L*.975,.374,y+dy*.914,y+dy*.997,ink);
+    if(has('curve'))for(let j=-4;j<=4;j++){const V=.465-.008*j*j;F.box(m+j*b*.105,V-.05,b*.104,.092,y+.083,y+.31*dy,white);F.face(m+j*b*.105,V+.006,.039,y+.31*dy,y+.46*dy,silver);F.face(m+j*b*.105,V+.012,b*.104,y+.46*dy,y+.46*dy+.046,silver);}
+    if(has('sky')&&i===n-1)F.face(m,.026,L,y,y+dy,[121,145,165]);
+    if(has('coral'))F.face(L*.9,.269,L*.174,y,y+dy,[198,120,98]);
+    if(has('frame'))for(const s of [-1,1])F.box(m+s*.465*L,.132,L*.058,.185,y,y+dy,edge);
+    if(i===0||i===2){
+      if(has('ac'))cooler(F,L*.212,Math.min(.79,L*.29),y+.071);
+      if(has('double'))for(const j of [-1,1])cooler(F,x+j*.46,.805,y+.071);
+    }
+  });
+  const H=gh*.76;
+  if(has('wallAC')){cooler(G,w*.62,.77,H*.699);cooler(G,w*.378,.693,H*.592);}
+  if(has('frontFlower')){G.face(c,.061,w,.03,H*.86,steel);G.face(c,.108,w,H*.83,H*.903,soot);lite(G,w*.75,w*.359,H*.452,H*.334,9,1,.12,dark,ink);for(const j of [-1,0,1])flowers(G,w*(.5+j*.292),w*.25,H*.902,.15);}
+  if(has('leftPane'))lite(G,w*.743,w*.363,.028,H*.956,2,1,.145,white,soot);
+  if(low==='fret'){
+    G.face(c,.042,w,.014,gh,wall);
+    lite(G,w*.486,w*.14,H*.473,H*.724,4,5,.082);
+    G.face(w*.175,.094,w*.141,.05,H*1.184,[101,62,45]);
+    G.face(w*.574,.234,w*.851,.019,H*.51,wall);
+    for(let j=1;j<8;j++)G.face(w*.574,.25,w*.851,H*.062*j,H*.062*j+.018,shade);
+    G.face(w*.574,.237,w*.851,H*.51,H*.66,ink);
+    for(let j=0;j<18;j++)G.face(w*(.174+.046*j),.251,w*.018,H*.51,H*.66,wall);
+    for(const k of [.49,.66])G.box(w*.574,.219,w*.851,.115,H*k,H*k+.083,steel);
+    lite(G,w*.074,w*.14,.029,H,6,2,.182,steel,soot);
+    G.face(w*.141,.245,.057,H*.349,H*.727,red);
+  }
+  if(has('potted')){
+    for(const j of [-1,1])cooler(F,m+.396*j,.733,gh+.04);
+    flowers(F,L*.51,L*.375,gh+.591,.296);
+  }
+  if(low==='garden'){
+    G.face(c,.061,w,.035,H,has('hot')?[153,193,178]:[170,165,153]);
+    lite(G,c,w*.31,.024,H*.699,2,1,.105,steel,has('hot')?[30,121,59]:silver);
+    lite(G,c,w*.951,H*.681,H*.314,23,1,.083,has('hot')?edge:ink,soot);
+    if(has('hot'))for(const s of [-1,1])G.face(c+s*w*.078,.19,.143,H*.447,H*.513,red);
+    for(const s of [-1,1]){
+      flowers(G,c+s*w*.283,w*.165,.037,.348);
+      if(has('hot')&&s<0)for(let j=-3;j<=3;j++){
+        const x=w*(.163+j*.035),a=.22+.25*(3-Math.abs(j));
+        G.face(x,.26,w*.034,.41,1.92+a,gum);
+        G.face(x,.28,w*.033,1.415+a*.5,2.023+a,[190,44+j*3,83]);
+      }
+    }
+  }
+  if(has('laundry')){
+    canopy(c,w*.911,gh*.782,[34,83,114],steel);
+    lite(G,w*.861,w*.212,.027,H,2,2,.139,steel,dark);
+    G.face(w*.418,.205,w*.526,H*.751,H*.774,steel);
+    for(let j=-2;j<=2;j++)G.face(w*(.42+j*.092),.24,.085*w,H*(.32+j*.029),H*.755,j%2?white:[179,128,130]);
+  }
+  if(low==='bronze'){
+    G.face(c,.062,w,.027,gh-.012,[130,95,74]);
+    G.face(w*.616,.076,w*.47,.035,H,[169,139,106]);
+    for(let j=1;j<13;j++)G.face(w*.616,.091,w*.47,H*j/13,H*j/13+.023,[109,81,67]);
+    lite(G,w*.244,w*.141,.5,H-.5,3,8,.085,edge,pane);
+  }else if(low==='back'){
+    lite(G,c,w*.952,H*.719,H*.316,13,1,.095,steel,soot);
+    lite(G,w*.666,w*.33,.029,H*.694,6,2,.095,silver,dark);
+    lite(G,w*.201,w*.271,H*.273,H*.292,5,2,.095,steel,dark);
+  }
+  if(low==='sea'){
+    lite(G,w*.844,w*.158,.044,H*.942,1,2,.09,edge,[78,89,97]);
+    lite(G,w*.601,w*.257,.72,H*.653,7,2,.088,[47,90,118],[125,145,149]);
+    G.face(w*.224,.077,w*.407,.022,H,[46,117,152]);
+    for(let j=1;j<16;j++)G.face(w*.224,.103,w*.407,j*H/16,j*H/16+.035,[31,82,106]);
+    G.face(w*.224,.14,.055,.027,H,[92,144,168]);
+  }
+  if(has('grille'))for(const s of [-1,1])lite(G,c+s*w*.224,w*.251,H*.294,H*.573,4,6,.083,steel,dark);
+  if(has('net')&&n)F.face(L*.165,.297,L*.24,gh+dy*.24,gh+dy*.834,[63,133,163]);
+  if(has('sash'))G.face(w*.319,.139,w*.493,H*.316,H*.443,dark);
+  if(low==='redBrick'){
+    G.face(c,.051,w,.021,H,[150,92,80]);
+    for(let j=1;j<=14;j++)G.face(c,.067,w,H*j/15,H*j/15+.014,[189,136,111]);
+    for(const j of [-1,1])lite(G,c+j*w*.336,w*.241,H*.51,H*.36,5,3,.088,dark,soot);
+    lite(G,c,w*.312,.025,H*.829,6,3,.09,silver,dark);
+    G.face(w*.44,.139,.13,H*.41,H*.611,red);
+  }else if(low==='leftGlass'){
+    G.face(c,.061,w,.023,H,[109,106,102]);
+    lite(G,w*.312,w*.519,H*.339,H*.54,7,3,.074,ink,soot);
+    lite(G,w*.764,w*.239,.029,H*.9,3,5,.091,silver,ink);
+    flowers(G,w*.319,w*.342,H*.279,.16);
+  }
+  if(up==='market'){
+    const count=10;
+    floors((y,i)=>{
+      const h=dy*.57,q=L/count;
+      for(let j=0;j<count;j++){
+        const x=q*(j+.5),b=q*(j%3===1?.72:.86),color=i===0&&j>2?silver:edge;
+        F.face(x,.093,b,y+.59,y+.59+h,pane);
+        for(let k=-3;k<=3;k++)F.face(x+k*b*.16,.119,.04,y+.59,y+.59+h,color);
+        for(let k=0;k<=3;k++)F.face(x,.128,b,y+.59+k*h/3,y+.64+k*h/3,color);
+        F.face(x,.171,b+.07,y+.66+h,y+.76+h,i===0?mint:silver);
+        if(!i&&j%3===1)cooler(F,x,.73,y+.035);
+      }
+    });
+    for(let j=0;j<count;j++){
+      const q=w/count,x=q*(j+.5);
+      G.face(x,.065,q*.94,.033,H,j===7?[92,73,53]:[43,63,76]);
+      if(j===7)lite(G,x,q*.73,.05,H*.916,4,1,.09,soot,[152,114,76]);
+      else for(let k=1;k<8;k++)G.face(x,.082,q*.935,k*H/8,k*H/8+.04,dark);
+      G.box(x+q*.459,.176,.31,.256,.027,gh*.788,j<2?[164,152,129]:[115,77,57]);
+      canopy(x,q*.982,gh*.79,j===8?[73,122,178]:j===7?steel:j===5?[79,159,77]:jade,dark);
+    }
+    return;
+  }
+  if(has('marketStripe')){
+    canopy(w*.723,w*.439,gh*.672,white,dark);
+    for(let j=-2;j<=2;j++)G.face(w*(.723+j*.088),.608,w*.04,gh*.672,gh*.672+.16,[48,77,150]);
+  }
+  if(has('hedge')){
+    G.box(c,.267,w*.83,.321,.04,.264,brick);
+    G.box(c,.272,w*.815,.317,.267,.711,gum);
+  }
+  if(has('spots'))for(let j=-2;j<=2;j++)G.face(c+w*j*.118,.326,.103,gh*.789-.085,gh*.789,ink);
+  if(low==='deli'){G.face(c,.05,w*.955,.03,H,[205,190,166]);for(let j=0;j<2;j++){G.face(w*(.4+j*.27),.081,w*.113,H*.58,H*.78,j?jade:[196,159,80]);G.box(w*(.4+j*.27),.32,w*.195,.46,.7,.795,[153,108,74]);}canopy(c,w*.962,gh*.812,[184,117,73],steel);}
+  if(low==='aisle'){for(let j=0;j<2;j++){const X=w*(.265+j*.47);G.face(X,.067,w*.437,.045,H,j?shade:soot);canopy(X,w*.466,gh*.791,j?jade:pale,dark);if(!j)for(let i=1;i<11;i++)G.face(X,.084,w*.436,i*H/11,i*H/11+.025,dark);else G.box(X,.207,w*.301,.281,.025,.91,brick);}}
+  if(low==='vineGate'){
+    G.face(c,.04,w,.03,H,[93,54,47]);
+    for(let j=1;j<14;j++)G.face(c,.049,w,H*j/14,H*j/14+.017,[189,161,143]);
+    lite(G,w*.705,w*.489,.046,H*.91,6,1,.08,steel,soot);
+    lite(G,w*.224,w*.259,.038,H*.88,1,1,.084,silver,ink);
+    G.face(w*.404,.151,w*.088,.18,H,[37,34,34]);
+    for(let i=1;i<=5;i++)G.face(w*.404,.164,w*.046,H*i/6,H*i/6+.112,[201,164,99]);
+  }else if(low==='brickDoor'){
+    G.face(c,.031,w,.028,H,brick);
+    for(let i=1;i<12;i++)G.face(c,.049,w,i*H/12,i*H/12+.022,[192,170,152]);
+    lite(G,w*.561,w*.648,.041,H*.892,3,1,.063,[176,162,135],[75,69,61]);
+    G.face(w*.561,.114,w*.643,.051,H*.416,[182,169,147]);
+    G.face(w*.094,.121,.305,H*.69,H*.69+.171,mint);
+  }else if(low==='pillars'){
+    G.face(c,.055,w*.96,.03,H,[103,81,66]);
+    for(let j=0;j<13;j++)G.face(c+w*(j-6)*.069,.085,.041,.05,H,ink);
+    for(const j of [-1,0,1])G.box(c+j*w*.423,.188,w*.12,.298,.025,gh-.02,wall);
+  }else if(low==='lattice'||low==='small'){
+    const small=low==='small';
+    lite(G,w*.632,w*.55,gh*.235,gh*.402,7,4,.07,small?dark:silver,ink);
+    lite(G,w*.202,w*.23,.025,small?H*.65:H,2,2,.081,dark,soot);
+    if(small)cooler(G,.76*w,Math.min(.86,w*.31),gh*.235-.569);
+  }else if(low==='blue'){
+    G.face(c,.068,.955*w,.31,H,[135,177,207]);
+    for(let j=-7;j<=7;j++)G.face(c+w*j*.063,.104,.043,.31,H,[42,80,140]);
+    for(let j=1;j<4;j++)G.face(c,.12,w*.96,H*j/4,H*j/4+.052,[46,80,143]);
+    G.face(c,.134,w*.96,H-.07,H,red);
+  }else if(low==='wood'||low==='dark'||low==='silver'||low==='roll'){
+    G.face(c,.057,w*.852,.022,H,has('cream')?[189,177,155]:has('teal')?[46,106,107]:has('whiteRoll')?white:low==='silver'||low==='roll'?steel:soot);
+    if(low==='roll')for(let j=1;j<12;j++)G.face(c,.092,w*.847,H*j/12,H*j/12+.025,dark);
+    else for(let j=-5;j<=5;j++)G.face(c+w*j*.069,.087,low==='wood'?.096:.04,.029,H,low==='wood'?[123,71,46]:low==='silver'?silver:ink);
+  }else if(low==='glass')lite(G,c,w*.91,.025,H,5,2,.076,edge,pane);
+  if(low==='whitegate'||low==='crimson'){ const col=low==='whitegate'?white:[128,47,42];lite(G,c,w*.86,.028,H,12,3,.091,col,low==='whitegate'?jade:[98,40,39]);}
+  if(has('lavender')||has('redSign'))G.face(c,.123,w*.864,gh*.711,gh*.932,has('lavender')?[209,189,205]:[160,55,48]);
+  if(low==='gold'){lite(G,c,w*.54,.033,H,5,4,.1,[172,146,88],ink);for(let j=-5;j<=5;j++){const z=H-.27+.48*Math.sqrt(1-j*j/25);G.face(c+j*w*.049,.174,w*.048,z,z+.088,[196,170,108]);}}
+  if(has('four'))for(const j of [-1.5,-.5,.5,1.5])G.face(c+j*w*.123,.155,w*.046,.58,gh*.918,[189,105,78]);
+  if(has('greenBars'))for(let j=-7;j<=7;j++)G.face(c+j*w*.061,.205,.049,.05,H,jade);
+  if(has('brickLow'))G.face(c,.033,w,.037,H,[142,65,47]);
+  if(has('rust'))canopy(c,w*.948,gh*.812,[122,100,73],dark);
+  if(low==='garage'){G.face(c,.05,w*.99,.018,H,ink);for(const s of [-1,1])G.box(c+s*w*.441,.16,w*.077,.235,.025,H,white);G.face(c,.187,w*.98,H,H+.07,red);}
+  if(has('clad'))for(let j=0;j<12;j++)G.face(w*.198,.162,w*.343,.04+j*H/12,(j+.94)*H/12,[109,78,62]);
+  if(has('stripe')){canopy(c,w*.94,gh*.79,white,ink);for(let j=-3;j<=3;j++)G.face(c+j*w*.138,.602,w*.067,gh*.79,gh*.79+.11,ink);}
+  if(low==='buff'){G.face(c,.08,w*.66,.016,H,[64,44,45]);lite(G,c,w*.49,.017,H*.867,5,2,.096,[177,151,116],[205,179,137]);}
+  if(has('roundSign')){G.face(c,.125,w*.869,gh*.674,gh*.886,white);G.face(c,.145,w*.864,gh*.68,gh*.707,red);}
+  if(low==='mesh')lite(G,c,w*.926,.048,H,15,10,.078,steel,soot);
+  if(has('leftEntry')){G.face(w*.808,.117,w*.366,.012,H,brick);lite(G,w*.803,w*.27,.024,H*.95,2,1,.144,dark,steel);}
+  if(low==='counter'){lite(G,w*.375,w*.634,.05,H,3,1,.08,dark,soot);G.box(w*.42,.218,w*.451,.336,.026,1.06,[55,104,104]);for(let i=1;i<6;i++)G.face(w*.42,.397,w*.444,i*.171,i*.171+.011,steel);G.box(w*.42,.24,w*.46,.37,1.06,1.128,white);}
+  if(has('ironEntry')){G.face(w*.803,.153,w*.385,.019,H+.08,dark);lite(G,w*.8,w*.289,.027,H*.92,4,3,.184,[91,72,46],ink);}
+  if(has('rightWhite'))lite(G,w*.168,w*.234,.028,H*.94,2,2,.156,steel,white);
+  if(has('ribs'))for(const j of [-1,1])for(let k=1;k<9;k++)G.face(c+j*w*(.17+.016*k),.124,.034,.036,H,ink);
+  if(has('rightSteel'))lite(G,w*.16,w*.242,.034,H*.944,2,6,.151,steel,dark);
+  if(up==='split'){lite(G,c,w*.322,.024,H,2,1,.213,dark,steel);G.face(c-w*.076,.268,.118,H*.52,H*.788,red);if(has('terraCore'))lite(G,w*.792,w*.172,.035,H*.962,2,3,.221,dark,soot);}
+  if(has('leftRed'))lite(G,w*.817,w*.234,.038,H*.91,5,1,.136,[168,61,53],[114,29,26]);
+  if(has('fu'))G.face(c,.105,.29,H+.02,H+.31,red);
+  if(has('stone'))for(let j=0;j<9;j++)G.face(c,.05,w-.02,.034+j*gh*.076,.029+(j+1)*gh*.076,j%3===1?brick:steel);
+  if(low==='slats'){
+    G.face(c,.056,w*.946,.04,H,soot);
+    for(let j=0;j<9;j++)G.face(c,.078,w*.942,.051+j*H/9,H*(j+.85)/9,[112,96,81]);
+    for(let j=-2;j<=2;j++)G.face(c+j*w*.19,.096,.063,.032,H,steel);
+  }
+  if(has('redRoof'))canopy(c,w*.952,gh*.803,[152,69,62],brick);
+  if(has('yellow'))G.face(c,.176,w*.78,.154,gh*.216,[231,188,58]);
+  if(has('firstAC'))for(const s of [-1,1])cooler(G,c+.47*s,.82,.06);
+  if(has('red'))for(const s of [-1,1])G.face(c+s*w*.292,.145,.124,gh*.33,gh*.553,red);
+  if(has('black')||has('green')||has('visor'))canopy(c,w*.942,gh*.789,has('green')?jade:has('black')?ink:steel,dark);
+  if(has('arch'))for(let j=-4;j<=4;j++){
+    const t=gh*.779+.28-.016*j*j;
+    G.box(c+w*j*.097,.3,w*.096,.52,t,t+.077,mint);
+    G.face(c+w*j*.097,.571,w*.096,t,t+.036,jade);
+  }
+  if(has('plants')&&!has('upperOnly'))flowers(G,w*.71,w*.39,.027,.351);
+}
+
+// b88 上層 F、一樓 G。鏡頭左側對應較大的 u。只在末尾分派經文字配對的牆面。
+function nhLaneB88(F,G,gh,top,bf,trim) {
+  if (!trim.startsWith('b88') || Math.min(F.L,G.L)<2.5 || gh<2.5 || top<gh) return;
+  const L=F.L,w=G.L,n=bf-1,dy=n>0?(top-gh)/n:0;
+  const rgb=x=>[x>>16,(x>>8)&255,x&255];
+  const ivory=0xe8e7dc, silver=0xa5afae, coal=0x393f40, glass=0x45606a, jade=0x3c7867;
+  // x 是由鏡頭左緣算起的比例，b 是牆寬比例。高度、外推量用公尺。
+  function panel(R,x,b,lo,hi,v,color) {
+    const width=R.L*b;
+    R.face((1-x)*R.L,v,width,lo,hi,rgb(color));
+  }
+  function wall(color,base=color) {
+    if(n>0) panel(F,.5,1,gh,top,.026,color);
+    if(base!==null) panel(G,.5,1,.01,gh,.027,base);
+  }
+  function levels(draw,first=2,last=bf) {
+    for(let j=first;j<=Math.min(last,bf);j++) draw(gh+(j-2)*dy,j);
+  }
+  function win(y,x,b,frame=ivory,pane=glass,kind='',low=.25,high=.83) {
+    const u=(1-x)*L,a=b*L,lo=y+dy*low,hi=y+dy*high;
+    const bay=kind==='bay', cage=kind==='cage';
+    const d=bay ? .177 : .049;
+    if(bay) F.box(u,.101,a,.152,lo,hi,rgb(frame));
+    else F.face(u,d,a,lo,hi,rgb(frame));
+    F.face(u,d+.012,a-.15,lo+.08,hi-.08,rgb(pane));
+    if(cage) {
+      const count=Math.min(6,Math.ceil(a/.56));
+      for(let j=1;j<count;j++) F.face(u+a*(j/count-.5),.116,.035,lo+.035,hi-.035,rgb(frame));
+      F.face(u,.128,a,lo+.32*(hi-lo),lo+.32*(hi-lo)+.048,rgb(frame));
+    } else if(a>1.18) F.face(u,d+.024,.054,lo+.065,hi-.065,rgb(frame));
+  }
+  function ac(y,x) {
+    const u=(1-x)*L;
+    F.face(u,.224,.72,y,y+.46,rgb(ivory));
+    F.face(u,.236,.49,y+.065,y+.395,rgb(0x788481));
+    F.face(u,.247,.49,y+.205,y+.24,rgb(silver));
+  }
+  function gate(x,b,col,kind='roll',height=gh*.72) {
+    const u=(1-x)*w,a=w*b;
+    G.face(u,.046,a,.015,height+.08,rgb(coal));
+    G.face(u,.058,a-.15,.023,height,rgb(col));
+    if(kind==='roll'){
+      for(let i=1;i<=5;i++) G.face(u,.071,a-.17,height*i/6,height*i/6+.03,rgb(silver));
+    } else if(kind==='door') {
+      G.face(u,.073,a-.29,height*.31,height-.14,rgb(glass));
+      G.face(u,.086,.058,.04,height,rgb(ivory));
+    }
+  }
+  function shade(x,b,col,y=gh-.22) {
+    G.box((1-x)*w,.164,b*w,.294,y-.11,y,rgb(col));
+    panel(G,x,b,y-.125,y-.083,.324,ivory);
+  }
+  function pots(R,y,x) {
+    for(const k of [-1,0,1]) {
+      const u=x+.092*k;
+      panel(R,u,.077,y,y+.21,.25,0x95533b);
+      panel(R,u,.089,y+.21,y+.42+.05*k,.262,k===1?0x607d33:0x316a40);
+    }
+  }
+  function street(col,type,opt) {
+    const colors={w:ivory,s:silver,k:coal,g:jade,b:0x556a83,r:0xa85343,t:0xb5a07e,y:0xc4a667,u:0x743742};
+    const frame=colors[type[1]],style=type[0],side=opt.match(/S(.)/),belt=opt.match(/H(.)/);
+    // 梯帶和腰帶的色碼只屬於 S、H，避免褐色 t 被當成彩色捲門。
+    opt=opt.replace(/[SH][wskgbrtyu]/g,'');
+    const x=side ? .58 : .5,b=side ? .67 : .77;
+    if(opt==='yard'){
+      // b435 樹冠後的上層沒有證據，只做白磚院牆、灰框深門與門楣。
+      panel(G,.5,.998,.03,gh*.61,.055,ivory);
+      for(let j=1;j<10;j++)panel(G,.5,.998,gh*.06*j,gh*.06*j+.018,.069,silver);
+      panel(G,.37,.35,.02,gh*.747,.081,0x97918b);
+      panel(G,.37,.26,.02,gh*.681,.095,0x655f5b);
+      panel(G,.37,.43,gh*.734,gh*.77,.109,0xb7aea5);
+      panel(G,.43,.027,.95,1.17,.118,silver);
+      return;
+    }
+    if(opt==="6"){
+      panel(G,.5,.996,.04,gh*.68,.037,col);gate(.36,.46,0x28282b,"solid",gh*.73);
+      panel(G,.81,.23,1.25,1.57,.078,ivory);panel(G,.81,.206,1.30,1.52,.091,coal);return;
+    }
+    if(opt==="5"){
+      panel(G,.5,.998,.02,gh*.76,.052,col);
+      for(let j=1;j<8;j++){
+        panel(G,.5,.99,gh*.09*j,gh*.09*j+.018,.071,0x939491);
+        for(let i=0;i<3;i++)panel(G,.13+.3*i+.12*(j%2),.005,gh*.09*j+.018,gh*.09*(j+1),.072,0x94938f);
+      }
+      panel(G,.26,.081,.97,1.28,.081,coal);
+      for(let j=0;j<14;j++)panel(G,.037+.071*j,.011,gh*.76,gh*.95,.097,coal);
+      shade(.42,.82,0x375343,gh-.04);return;
+    }
+    if(opt==='1'||opt==='2'){
+      const crates=opt==='2';
+      panel(G,.5,.99,.03,gh-.11,.068,0x393534);
+      shade(.5,.985,crates?0xa5433e:jade);
+      for(const x of [.04,.52,.96]){
+        panel(G,x,.033,.02,gh-.13,.143,0x888177);
+        panel(F,x,.009,gh,gh+dy*.9,.112,coal);
+      }
+      for(let i=0;i<3;i++)panel(F,.5,.957,gh+dy*.39*i,gh+dy*.39*i+.06,.128,coal);
+      if(crates){
+        panel(F,.28,.442,gh+.08,gh+dy*.82,.156,0xd3acad);
+        panel(F,.72,.433,gh+.08,gh+dy*.82,.156,0xc88248);
+        for(let i=0;i<6;i++)for(let j=0;j<1+i%3;j++){
+          const x=.16+i*.135,y=.07+j*.298;
+          panel(G,x,.13,y,y+.266,.226,[0x438155,0xe1a83b,0x325990][(i+j)%3]);
+          panel(G,x,.11,y+.1,y+.148,.242,coal);
+        }
+      }
+      return;
+    }
+    if(opt.includes('8')){
+      gate(.661,.196,silver,'door');
+      gate(.856,.177,0x37403f);
+      for(const x of [.127,.293,.459]){
+        panel(G,x,.158,.06,2.33,.124,0xe9b72c);
+        panel(G,x,.142,.69,2.15,.14,glass);
+        for(let j=0;j<3;j++)panel(G,x-.045+j*.045,.042,.72,.95+j*.044,.162,[0xef9384,ivory,0x909ecb][j]);
+        panel(G,x,.069,.2,.42,.153,coal);
+      }
+    }
+    if(opt.includes('3')||opt.includes('4')){
+      const ice=opt.includes('4');
+      panel(G,.5,.986,.02,gh-.35,.064,ice?0x655d43:coal);
+      if(ice){
+        panel(G,.5,.92,gh-.95,gh-.38,.161,0xfff5c7);
+        for(let i=0;i<6;i++)panel(G,.194+i*.124,.075,gh-1.04,gh-.57,.179,i%2?0xbb4b30:0x39698d);
+      }
+      for(const x of [.26,.74]){
+        panel(G,x,.386,.13,.92,.148,ice?0xc49a68:x>.5?0x99718b:0x688839);
+        panel(G,x,.405,.92,1.01,.172,ivory);
+        if(ice){
+          for(const u of [x-.1,x+.1]){
+            panel(G,u,.025,.04,.55,.213,coal);
+            panel(G,u,.105,.5,.6,.227,0xb83e27);
+          }
+        }else for(let i=0;i<4;i++)panel(G,x-.14+i*.091,.082,1.02,1.25+(i%2)*.1,.174,[ivory,0xad4d3e,jade,0xbc9551][i]);
+      }
+    }
+    wall(col,opt.includes('q')?null:col);
+    if(side) panel(F,.092,.156,gh,top,.034,colors[side[1]]);
+    levels((y,j)=>{
+      if(belt) panel(F,.5,.995,y+.04,y+.3,.042,colors[belt[1]]);
+      if(style==='A'){
+        for (const t of [.17,.83])win(y,t,.19,frame,glass,'cage');
+        for (const t of [.425,.575])win(y,t,.094,frame,glass,'',.33,.63);
+        return;
+      }
+      if(style==='I'){
+        win(y,.48,.48,frame,glass,j===2?'cage':'',.3,.8);
+        for(const t of [.48,.86]){
+          if(t>.5)win(y,t,.128,silver,glass,'',.36,.74);
+          const a=t>.5?.15:.51;
+          panel(F,t,a,y+.12*dy,y+.29*dy,.155,0xbd9195);
+          panel(F,t,a,y+.81*dy,y+.845*dy,.172,j%3===0?0x599195:0x759b85);
+        }
+        win(y,.105,.084,silver,coal,'',.39,.59);
+        return;
+      }
+      // 171巷9弄的外凸弧面用三段不同深度，保留中央白欄。
+      if(style==='F'||style==='G'){
+        const open=style==='F'?j%3!==2:j%3===1;
+        const c=opt.includes('r')?.39:.55;
+        if(opt.includes('r'))panel(F,.924,.147,y,y+dy,.037,0x894744);
+        win(y,c,.637,frame,open?coal:glass,'',.1,.91);
+        for(let i=-1;i<=1;i++){
+          const x=c+i*.19,v=i?.108:.156;
+          panel(F,x,.19,y+.026*dy,y+.187*dy,v,col);
+          if(open){
+            for(const t of [-.06,0,.06])panel(F,x+t,.008,y+.187*dy,y+.445*dy,v+.01,ivory);
+            panel(F,x,.19,y+.445*dy,y+.46*dy,v+.016,ivory);
+          }else{
+            panel(F,x,.189,y+.187*dy,y+.86*dy,v+.012,frame);
+            panel(F,x,.171,y+.214*dy,y+.839*dy,v+.023,i?glass:0x61818a);
+          }
+        }
+        if(opt.includes('y'))panel(F,c,.69,y+.913*dy,y+.94*dy,.217,0x719e83);
+        return;
+      }
+      if(style==='H'){
+        for(const x of [.11,.88])win(y,x,.127,frame,glass,'',.25,.76);
+        win(y,.49,.43,frame,0x5687a1,j===2?'bay':'');
+        return;
+      }
+      if(style==='Q'){
+        win(y,.85,.119,frame,glass,'',.15,.9);
+        panel(F,.85,.16,y+.15*dy,y+.15*dy+.06,.084,silver);
+        return;
+      }
+      if(style==='Z'){
+        for(const t of [.28,.55,.82])panel(F,t,.003,y,y+dy,.043,0x8d827a);
+        panel(F,.5,.999,y+.05,y+.076,.054,0x837970);
+        return;
+      }
+      if(style==='Y'){
+        win(y,x,b,j===2?frame:silver,glass,j===2?'bay':'cage');
+        if(j>2)panel(F,x,b+.04,y+.835*dy,y+.87*dy,.182,0x79ae86);
+        return;
+      }
+      if(style==='O'){
+        if(j===bf)win(y,.5,.86,ivory,glass,'',.35,.87);
+        else {
+          for(const t of [.21,.8])win(y,t,.166,frame,glass,'cage',.3,.71);
+          win(y,.52,.087,frame,coal,'',.38,.57);
+          for(let i=1;i<15;i++)panel(F,i/15,.007,y,y+dy,.039,0x818683);
+          panel(F,.21,.2,y+.716*dy,y+.747*dy,.14,jade);
+        }
+        return;
+      }
+      if(style==='K'){
+        for(const t of [.288,.712]){
+          win(y,t,.29,frame,glass,'cage',.32,.72);
+          for(const h of [.48,.59])panel(F,t,.29,y+h*dy,y+h*dy+.037,.139,frame);
+        }
+        return;
+      }
+      if(style==='W'){
+        for(const t of [.285,.715]){
+          win(y,t,.362,frame,coal,'',.14,.75);
+          panel(F,t,.363,y+.42*dy,y+.44*dy,.105,frame);
+        }
+        panel(F,.5,.97,y+.03,y+.24*dy,.135,col);
+        for(let i=-3;i<=3;i++){
+          const v=.89-.021*i*i;
+          panel(F,.5+.135*i,.134,y+v*dy,y+dy,.145,col);
+        }
+        return;
+      }
+      if(style==='E'){
+        win(y,.8,.173,frame,coal,'',.41,.63);
+        return;
+      }
+      if(style==='V'){
+        for(const t of [.18,.48])win(y,t,.166,frame,coal,'cage',.35,.78);
+        win(y,.72,.11,frame,coal,'cage',.58,.8);
+        return;
+      }
+      if(style==='U'){
+        win(y,.17,.1,silver,glass,'cage',.45,.64);
+        win(y,.56,.19,frame,glass,'cage',.32,.69);
+        win(y,.82,.24,frame,j%2?jade:glass,j%2?'bay':'cage',.3,.7);
+        return;
+      }
+      if(style==='N')return;
+      if(opt.includes('f'))for(let i=0;i<7;i++)panel(F,.092,.15,y+.15+i*.36,y+.23+i*.36,.098,0x554844);
+      if(style==='J')for(const t of [.18,.5,.82])win(y,t,.155,frame,glass,'',.35,.64);
+      else if(style==='M')win(y,x,.29,frame,glass,'',.37,.72);
+      else if(style==='T'||style==='D'){
+        for(const t of [-1,1])win(y,x+t*b*.26,b*.44,frame,glass,style==='T'?'bay':'');
+      } else if(style==='L'){
+        win(y,x,b,frame,coal,'',.12,.86);
+        panel(F,x,b+.04,y+.13,y+.76,.142,col);
+        panel(F,x,b+.06,y+.79,y+.88,.158,frame);
+      } else if(style==='X'){
+        win(y,x,b*.96,frame,glass,'',.24,.78);
+        win(y,x,b*.75,frame,glass,'bay',.21,.81);
+        panel(F,x,b*.8,y+.2*dy,y+.24*dy,.229,frame);
+      } else {
+        win(y,x,b,frame,opt.includes('z')?jade:glass,style==='B'?'bay':'CR'.includes(style)?'cage':'');
+        if(style==='R')for(let t=1;t<=3;t++)panel(F,x,b,y+dy*(.32+t*.11),y+dy*(.32+t*.11)+.04,.143,frame);
+      }
+      if(opt.includes('m')&&j===2) for(let i=-3;i<=3;i++)for(let t=-2;t<=2;t++){
+        const r=3-Math.abs(t);
+        panel(F,x+i*.082,.009*r,y+1.35+t*.09,y+1.44+t*.09,.219,frame);
+      }
+    });
+    if(opt.includes('a')) ac(gh+.22,.73);
+    if(opt.includes('u')&&opt.includes('a')) ac(gh+.22,.42);
+    if(opt.includes('j')) pots(F,gh+.23,.29);
+    if(opt.includes('p')) pots(G,.09,.29);
+    if(opt.includes('X')) {
+      levels((y,j)=>{if(j===2)win(y,.78,.18,ivory,glass,'cage');});
+      panel(F,.5,.997,gh+.11,gh+.24,.104,0x826152);
+    }
+    if(opt.includes('M')){
+      gate(.31,.24,silver);
+      panel(G,.5,.99,gh-.94,gh-.1,.151,ivory);
+      [0xda802b,0x19765e,0xb32a2c].forEach((c,i)=>panel(G,.5,.99,gh-.28-i*.26,gh-.15-i*.26,.167,c));
+    }
+    if(opt.includes('Z')){
+      for(let i=0;i<5;i++)gate(.12+.19*i,.18,0x9c5635);
+      for(let i=0;i<10;i++)panel(G,.065+i*.095,.043,gh-.64,gh-.42,.33,ivory);
+    }
+    if(opt.includes('T')){
+      for(const x of [.28,.72])gate(x,.423,0x285260);
+      if(!opt.includes('V'))for(let j=0;j<5;j++)panel(G,.3+j*.1,.075,1.64+.08*(j%2),2.09,.117,[0x983937,ivory,jade,0xb47326,0x61588a][j]);
+    }
+    if(opt.includes('V')){
+      if(!opt.includes('T')) {
+        panel(G,.5,.97,.02,gh-.4,.04,coal);
+        for(let i=0;i<4;i++)panel(G,.16+i*.22,.065,gh-.99,gh-.63,.136,0xd56842);
+      }
+      for(const t of opt.includes('T')?[.22]:[.24,.71]){
+        panel(G,t,.265,.1,1.7,.161,silver);
+        panel(G,t,.25,.69,1.44,.177,glass);
+        panel(G,t,.26,1.45,1.68,.19,0xd7b157);
+        panel(G,t,.24,.97,1,.204,ivory);
+      }
+    }
+    if(opt.includes('Q')){
+      gate(.21,.32,silver);
+      panel(G,.655,.54,.035,gh*.76,.083,0x79533c);
+      for(let i=1;i<9;i++)panel(G,.655,.54,gh*.08*i,gh*.08*i+.029,.093,0x422f27);
+    }
+    if(opt.includes('F')){
+      gate(.29,.46,0x91887a);
+      gate(.73,.39,0x756151,'door');
+    }
+    if(opt.includes('D')){gate(.268,.446,0x69594e);gate(.738,.446,0x69594e);}
+    if(opt.includes('J')){
+      gate(.5,.83,coal,'solid');
+      for(let i=0;i<11;i++)panel(G,.115+i*.077,.009,.035,gh*.69,.112,silver);
+    }
+    if(opt.includes('P')){
+      panel(G,.5,.99,.02,gh*.78,.066,0xe4dbbf);
+      for(let i=1;i<=3;i++)panel(G,i/4,.008,.02,gh*.78,.082,0x8a8270);
+    }
+    const mode=opt.match(/[odeliqvctxOE]/)?.[0];
+    if(mode==='o'||mode==='d')gate(.5,.78,frame,mode==='d'?'door':'roll');
+    if(mode==='e'){
+      gate(.68,.38,0x73614a,'door');
+      panel(G,.263,.34,.85,2.18,.055,glass);
+      for(const t of [.473,.887])panel(G,t,.024,.68,2.42,.109,0xb03121);
+    }
+    if(mode==='l') {
+      panel(G,.5,.976,.02,1.37,.084,opt.includes('r')?0xa96553:ivory);
+      panel(G,.5,.99,1.37,1.46,.097,silver);
+    }
+    if(mode==='i')for(let i=0;i<4;i++){
+      const t=.2+i*.2;
+      panel(G,t,.19,.03,2.49,.065,0x262b28);
+      for(let j=0;j<3;j++)panel(G,t,.142,.58+j*.53,.62+j*.53,.077,0x816e53);
+      panel(G,t,.01,.44,2.28,.09,0x9a8867);
+    }
+    if(opt.includes('k')&&type==='Kw')ac(gh+.86,.5);
+    if(opt.includes('w')){
+      for(let j=-5;j<=5;j++){
+        const t=.5+.068*j,y=gh*(.812-j*j*.0052);
+        panel(G,t,.066,y-.1,y,.143,0xc79e58);
+      }
+    }
+    if(opt.includes('u')&&(type==='Dw'||type==='Kw')&&opt.includes('9')){
+      for(const t of [.26,.74]){
+        panel(G,t,.214,.68,2.05,.126,ivory);
+        panel(G,t,.19,.77,1.96,.139,glass);
+        for(let i=-2;i<=2;i++)panel(G,t+.033*i,.005,.78,1.95,.155,silver);
+        shade(t,.243,ivory,2.19);
+      }
+    }
+    if(opt.includes('g')){
+      const paint=opt.includes('k')?coal:0xbe9c96;
+      panel(G,.5,.995,.04,gh*.8,.053,0x564943);
+      for(let j=1;j<14;j++)panel(G,j/14,.026,.03,gh*.49,.085,paint);
+      panel(G,.5,.996,gh*.49,gh*.52,.093,paint);
+      shade(.5,.98,paint,gh*.88);
+    }
+    if(opt.includes('z')&&style==='N'){
+      panel(F,.5,.975,top-.18,top,.06,0x457456);
+      panel(F,.5,.65,top-dy*.8,top-dy*.22,.056,ivory);
+      panel(F,.5,.53,top-dy*.77,top-dy*.28,.08,glass);
+    }
+    if(opt.includes('n')){
+      for(let i=1;i<23;i++)panel(G,i/23,.009,.02,gh*.63,.061,0x887d72);
+      panel(G,.5,.998,gh*.63,gh*.63+.061,.079,ivory);
+    }
+    if(opt.includes('b')){
+      panel(G,.5,.998,.01,gh*.66,.083,0x9b9992);
+      for(let i=1;i<9;i++)panel(G,.5,.997,i*gh*.073,i*gh*.073+.025,.094,0x626566);
+      panel(G,.5,.998,gh*.66,gh*.68,.126,coal);
+      panel(G,.7,.33,.02,gh*.64,.117,0x42312a);
+      panel(G,.7,.009,.02,gh*.64,.136,coal);
+    }
+    if(opt.includes('9')&&type!=='Dw'&&type!=='Kw'){
+      for(const t of [.18,.48]){
+        panel(G,t,.16,1.63,2.24,.07,coal);
+        for(let i=0;i<3;i++)panel(G,t,.16,1.71+i*.19,1.75+i*.19,.11,silver);
+      }
+    }
+    if(opt.includes('7')){
+      gate(.39,.19,coal,'solid');
+      for(const x of [.25,.53]){
+        panel(G,x,.042,2.06,2.38,.084,coal);
+        panel(G,x,.032,2.12,2.32,.097,ivory);
+      }
+      for(const x of [.13,.76]){
+        panel(G,x,.19,.91,2.28,.051,ivory);
+        panel(G,x,.17,1,2.18,.062,glass);
+        panel(G,x,.17,1.9,1.95,.076,ivory);
+      }
+    }
+    if(mode==='O')gate(.5,.88,0xd06b29);
+    if(mode==='E'){gate(.248,.39,0x255a6a);gate(.697,.38,0x796351,'door');panel(G,.483,.028,.85,2,.096,0xaa3932);}
+    if(mode==='t'){
+      gate(.5,.94,0x294565);
+      panel(G,.5,.89,.26,1.22,.08,0xb83d37);
+      panel(G,.5,.89,1.23,1.5,.08,0xab7e3d);
+    }
+    if(mode==='x'){
+      gate(.758,.37,0xa92328,'solid');
+      for(const t of [.736,.78])panel(G,t,.014,.24,2.1,.086,0xd4a64a);
+      panel(G,.29,.52,.85,2.27,.078,glass);
+      for(let j=1;j<=5;j++)panel(G,.29,.52,.8+.23*j,.84+.23*j,.083,ivory);
+    }
+    if(mode==='c') {
+      panel(G,.5,.94,.02,2.39,.049,coal);
+      panel(G,.5,.99,.02,.09,.195,0xb6654e);
+      for(const t of [.19,.47,.75]){
+        panel(G,t,.227,.095,2.14,.144,t<.4&&type==="Cb"?0xd38e9a:0xe9ad2d);
+        panel(G,t,.195,.61,1.96,.155,0x36545b);
+        panel(G,t,.18,1.26,1.31,.166,ivory);
+        for(const j of [-1,0,1])panel(G,t+.056*j,.049,.66,.89+.08*j,.188,j===0?0xdc7161:0xf3deb4);
+        panel(G,t,.11,.19,.36,.177,coal);
+      }
+    }
+    if(mode==='v'){
+      panel(G,.5,1,.03,gh-.33,.048,coal);
+      shade(.5,.99,0x706a65);
+      for(let j=0;j<8;j++)panel(G,.3+j%2*.006,.15,.04+j*.24,.25+j*.24,.138,ivory);
+    }
+    if(opt.includes('h'))for(const t of [.2,.5,.8])panel(G,t,.09,gh-1.19,gh-1.11,.196,0xfff6c8);
+    const awn=opt.match(/[RGBWYKU]/);
+    if(awn) shade(.5,.958,({G:0x46756b,B:0x92604a,R:0xaa3932,W:ivory,Y:0xe3b336,K:coal,U:0x426b96})[awn[0]],mode==='q'?gh-1.14:gh-.5);
+  }
+  switch(trim) {
+    case 'b88F560x1': return street(0xd3c6a8,'Ct','Sumaulp');
+    case 'b88F557x12': return street(0x9f9c96,'Dk','HsJ');
+    case 'b88F562x1': return street(0xd0c6ad,'As','aQW');
+    case 'b88F1557x0': return street(0xd8c1bf,'Iw','aujpFG');
+    case 'b88F4530x0': return street(0xd6bcb9,'Bw','aoW');
+    case 'b88F1559x0': return street(0xd8c4be,'Cs','ajoK');
+    case 'b88F1601x0': return street(0xa76954,'Pw','Rl');
+    case 'b88F1603x0': return street(0xaa6c56,'Dw','Re');
+    case 'b88F1561x0': return street(0xd6bfba,'Is','aujpdW');
+    case 'b88F1605x0': return street(0xb47153,'Nw','X');
+    case 'b88F1563x0': return street(0xcec6b2,'As','o');
+    case 'b88F1607x0': return street(0xb1b1aa,'Xs','Sgal');
+    case 'b88F1566x0': return street(0xd6c4b5,'Ck','adW');
+    case 'b88F1564x0': return street(0xcfbea7,'Rw','jmoK');
+    case 'b88F1568x0': return street(0xc4ac92,'Rs','amDK');
+    case 'b88F1570x0': return street(0xb7a58e,'Bs','Staud');
+    case 'b88F1571x0': return street(0xb4a5a1,'Pw','auP');
+    case 'b88F1610x0': return street(0xd9d2b6,'Rs','aujq');
+    case 'b88F1611x0': return street(0xd1c9bd,'Rw','Sujq');
+    case 'b88F1645x3': return street(0xb6aba7,'Pw','auM');
+    case 'b88F2875x2': return street(0xded9ca,'Lw','Htaqu');
+    case 'b88F1577x0': return street(0xd5d0c2,'Cs','mau8W');
+    case 'b88F1578x0': return street(0xd9d1bd,'Rw','ajpT');
+    case 'b88F1579x0': return street(0xcbc4b7,'Pw','ajD');
+    case 'b88F1616x0': return street(0xd9d5c9,'Cw','aujmF');
+    case 'b88F1618x0': return street(0xd7cfc0,'Cw','ajq');
+    case 'b88F1580x0': return street(0xc6bead,'Ls','amq');
+    case 'b88F3328x1': return street(0xd0c8b7,'Cw','SudK');
+    case 'b88F1581x0': return street(0xcec7b6,'Rw','ajq');
+    case 'b88F1622x0': return street(0xdcd9c9,'Cs','ajV');
+    case 'b88F1583x0': return street(0xcdc5b1,'Cb','HtcW');
+    case 'b88F3493x1': return street(0xbcb3a5,'Ds','HwUZ');
+    case 'b88F1589x0': return street(0xdcd8ca,'Cw','mq');
+    case 'b88F1624x0': return street(0xd9d7ca,'Rs','ajq');
+    case 'b88F1626x0': return street(0xdcd8c8,'Rw','SuaujTV');
+    case 'b88F1615x0': return street(0xc9bfae,'Rw','Sujx');
+    case 'b88F1621x0': return street(0xdeddd4,'Lg','azq');
+    case 'b88F4519x0': return street(0xcac6bd,'Cb','aq');
+    case 'b88F3175x3': return street(0xb9b5a7,'At','auq');
+    case 'b88F1627x0': return street(0xdcdaca,'Cw','Suauq');
+    case 'b88F1597x0': return street(0xa39e91,'Ns','1');
+    case 'b88F1598x0': return street(0xa99183,'Ns','2');
+    case 'b88F1630x0': return street(0xdbc8b3,'Lw','au3G');
+    case 'b88F1862x1': return street(0xdcdcd3,'Rs','VG');
+    case 'b88F1632x0': return street(0xd5c6a4,'Rk','aVhG');
+    case 'b88F1633x0': return street(0xcfc2a8,'Mk','MV');
+    case 'b88F1635x0': return street(0xab7260,'As','StjV');
+    case 'b88F1638x0': return street(0xa46655,'At','Stah4');
+    case 'b88F3481x0': return street(0xd6c6ac,'Tw','Hraq');
+    case 'b88F687x1': return street(0xa55749,'Tk','aq');
+    case 'b88F686x1': return street(0xab625e,'Cs','auq');
+    case 'b88F1599x0': return street(0xbcbeb8,'Ns','5');
+    case 'b88F2817x0': return street(0xd3c4ad,'Ns','q');
+    case 'b88F2720x3': return street(0xbcc0c1,'Ns','Hkl');
+    case 'b88F3799x3': return street(0xd0d0c7,'Dw','azdW');
+    case 'b88F2676x0': return street(0xd6d2c7,'Pk','adG');
+    case 'b88F3795x2': return street(0xb88274,'Bw','azl');
+    case 'b88F3794x2': return street(0xb58574,'Dw','aul');
+    case 'b88F3792x3': return street(0x989792,'Nk','6');
+    case 'b88F3762x2': return street(0x46454a,'Xk','Hsd');
+    case 'b88F3764x2': return street(0xbebfba,'Tw','HkoW');
+    case 'b88F3786x2': return street(0xc49f8c,'Dw','aul');
+    case 'b88F3784x2': return street(0xd9b980,'Pk','Htl');
+    case 'b88F3859x2': return street(0xb8b3a6,'Dk','Hkl');
+    case 'b88F1806x2': return street(0xaca79d,'Rs','l');
+    case 'b88F1805x2': return street(0xd4cdbc,'Bw','Htazu');
+    case 'b88F1933x0': return street(0xd8c8b1,'Cs','aW7');
+    case 'b88F1934x0': return street(0xd3c4ae,'Cw','auW');
+    case 'b88F3745x2': return street(0xd9d7cf,'Tw','HkK');
+    case 'b88F2710x2': return street(0xaaa99e,'Cs','ajG');
+    case 'b88F4692x0': return street(0xc9bc9f,'Rk','Ht');
+    case 'b88F4118x3': return street(0x928577,'Vs','9');
+    case 'b88F2733x0': return street(0xdbdad0,'Bw','zK');
+    case 'b88F4555x0': return street(0x919298,'Uy','apl');
+    case 'b88F1781x2': return street(0xc7c9b9,'Rs','Go');
+    case 'b88F1782x2': return street(0xd8d0b3,'Cw','mGd');
+    case 'b88F2688x0': return street(0xc9bfa7,'Yt','e');
+    case 'b88F2689x0': return street(0xc4b8a2,'Bw','Ht');
+    case 'b88F2700x0': return street(0xc4c0ad,'Cw','jWx');
+    case 'b88F2701x0': return street(0xc9b99c,'Rs','jd');
+    case 'b88F1905x0': return street(0xd6cec0,'Bk','o');
+    case 'b88F2663x0': return street(0xcbc7bd,'Bw','Hs');
+    case 'b88F2698x3': return street(0xbdb9ae,'Ns','a');
+    case 'b88F3726x0': return street(0xdadad1,'Dt','Hwl');
+    case 'b88F3724x0': return street(0x697580,'Dw','Hrl');
+    case 'b88F3754x0': return street(0xc7c9c5,'Cw','Hso');
+    case 'b88F3752x0': return street(0x967965,'Pk','Htl');
+    case 'b88F3756x0': return street(0xdcdace,'Ms','Go');
+    case 'b88F3757x0': return street(0xd6d4c9,'Dk','Sro');
+    case 'b88F4406x0': return street(0xae7360,'Dt','zrl');
+    case 'b88F3870x0': return street(0xa56c5c,'Bt','Hro');
+    case 'b88F3871x0': return street(0x938880,'Lk','l');
+    case 'b88F4132x3': return street(0xc9c3b0,'Rs','aW');
+    case 'b88F3648x0': return street(0xc1b3a9,'Vk','aKd');
+    case 'b88F2743x0': return street(0xc0bfbb,'Ns','Hsau9');
+    case 'b88F3735x2': return street(0xb67460,'Dt','Ht');
+    case 'b88F4689x0': return street(0xbf9e92,'Bt','Hko');
+    case 'b88F3739x2': return street(0xd4d5d3,'Hw','Hsb');
+    case 'b88F2898x1': return street(0x615b60,'Qk','HslW');
+    case 'b88F2880x0': return street(0x99938c,'Ct','Hs');
+    case 'b88F4547x0': return street(0x9b928b,'Rs','Su');
+    case 'b88F524x0': return street(0xb5a6a0,'Mw','Rl');
+    case 'b88F528x0': return street(0xc6c5bd,'Pk','Hsl');
+    case 'b88F3964x0': return street(0xa89c94,'Zs','n');
+    case 'b88F3765x0': return street(0xaea99c,'Cy','Hkmd');
+    case 'b88F3763x0': return street(0xd4d2c9,'Ms','SrGo');
+    case 'b88F3890x0': return street(0xb1aba0,'Ts','Kd');
+    case 'b88F847x0': return street(0xd1bda0,'Lk','StJK');
+    case 'b88F1643x1': return street(0x79453e,'Tw','a');
+    case 'b88F3779x0': return street(0xaeafa8,'Pk','l');
+    case 'b88F4027x2': return street(0xd3d0bc,'Lg','Hsl');
+    case 'b88F3817x0': return street(0xddd9ca,'Dk','aurl');
+    case 'b88F3816x0': return street(0xc9a595,'Mt','l');
+    case 'b88F3879x0': return street(0xc7b8a6,'Lk','Hso');
+    case 'b88F3733x0': return street(0xbcbfbb,'Pw','Gl');
+    case 'b88F3731x0': return street(0xd8d3bb,'Bk','Hbl');
+    case 'b88F3747x0': return street(0xb6a696,'Pk','Hke');
+    case 'b88F3770x2': return street(0xe1dfd4,'Ps','zoW');
+    case 'b88F3725x2': return street(0xa75746,'Cw','ml');
+    case 'b88F2764x0': return street(0xb87970,'Fw','ra');
+    case 'b88F2765x0': return street(0xb68079,'Gs','ag');
+    case 'b88F2766x0': return street(0xba8075,'Fw','jg');
+    case 'b88F2767x0': return street(0xb27064,'Gw','a');
+    case 'b88F2768x0': return street(0x95564f,'Ct','jgk');
+    case 'b88F2770x0': return street(0xb77970,'Gw','g');
+    case 'b88F2779x0': return street(0x8f493f,'Cw','a');
+    case 'b88F2780x0': return street(0x934e45,'Fs','agk');
+    case 'b88F2782x0': return street(0x92524e,'Gw','Hs');
+    case 'b88F2757x0': return street(0xac6056,'Rs','arl');
+    case 'b88F2759x0': return street(0xa65d51,'Rs','StWd');
+    case 'b88F2751x0': return street(0x9b574b,'Cw','a');
+    case 'b88F2752x0': return street(0x9a5b51,'Rs','auGp');
+    case 'b88F2788x0': return street(0xaa6c60,'Gs','auypd');
+    case 'b88F2789x0': return street(0xc5c4be,'Fw','aulW');
+    case 'b88F2791x0': return street(0xa1645c,'Gw','y');
+    case 'b88F2793x0': return street(0xb4766d,'Gw','ya');
+    case 'b88F2795x0': return street(0xd5d5d0,'Fw','yGJ');
+    case 'b88F2823x0': return street(0xd4d3cd,'Es','-');
+    case 'b88F4724x0': return street(0xa55b46,'Ew','o');
+    case 'b88F2686x0': return street(0xc4c2b7,'Yw','ap');
+    case 'b88F2912x0': return street(0x918f89,'Pk','SkfHsl');
+    case 'b88F4551x0': return street(0xccc9c3,'Wk','auJw');
+    case 'b88F4531x0': return street(0xcac5bd,'Wk','aurl');
+    case 'b88F2810x0': return street(0xa25748,'Dw','au9');
+    case 'b88F2787x2': return street(0xa76760,'Gw','ao');
+    case 'b88F2772x0': return street(0xb78274,'Fw','jlB');
+    case 'b88F2786x0': return street(0xa36860,'Gs','ae');
+    case 'b88F2753x0': return street(0xd2bd9e,'Cw','aK');
+    case 'b88F1805x0': return street(0xc7bfae,'Cs','mep');
+    case 'b88F3338x0': return street(0xc7c3b8,'Kw','ajRe');
+    case 'b88F4400x0': return street(0xdddad3,'Pk','StHt');
+    case 'b88F2778x0': return street(0x934637,'Kw','uk9');
+    case 'b88F2799x0': return street(0x989797,'Yw','aW');
+    case 'b88F2715x0': return street(0x686466,'Ds','Hto');
+    case 'b88F3510x0': return street(0xd6d2bd,'Ms','ad');
+    case 'b88F2718x0': return street(0xb8b7b0,'Rs','aG');
+    case 'b88F2655x0': return street(0xcec8ae,'Bs','Swad');
+    case 'b88F2654x0': return street(0xd1c6ac,'Ct','Gd');
+    case 'b88F3501x0': return street(0xbbb6a1,'Cs','HgaujD');
+    case 'b88F3329x3': return street(0x94999a,'Os','9');
+    case 'b88F4398x0': return street(0xd3d5ce,'Ps','zl');
+    case 'b88F3993x0': return street(0xac9f89,'Dk','Hta');
+    case 'b88F4423x0': return street(0x55545b,'Pk','Hw');
+    case 'b88F2824x0': return street(0xdbd7cd,'Ns','z');
+    case 'b88F4684x0': return street(0xaaa698,'Ck','W');
+    case 'b88F2756x0': return street(0x9e5c51,'Mw','-');
+    case 'b88F3781x0': return street(0xcbc6ba,'Ns','yard');
+    case 'b88F2717x0': return street(0xb2b2b0,'Ns','Hs');
+    default:return;
+  }
+}
+
+// 由 nhLaneFront 分派 c88，整面自行畫，略過 nhObservedWall。
+// F 是樓上的外緣，G 是底層的實際牆線。面向牆時 u=0 在畫面右側。
+function nhLaneC88(F,G,gh,top,bf,trim) {
+  if (!trim?.startsWith('c88') || gh<2.5 || top<gh || Math.min(F.L,G.L)<2) return;
+  const L=F.L,W=G.L,M=L/2,C=W/2,n=Math.max(0,bf-1),dy=n?(top-gh)/n:0;
+  const ink=[42,48,49],glass=[66,89,94],steel=[155,166,167],silver=[196,203,201];
+  const pale=[224,220,205],white=[238,236,226],slate=[97,108,110];
+  function skin(col,base=col) {
+    G.face(C,.018,W-.02,.01,gh,base);
+    if(n && dy>0) F.face(M,.019,L-.02,gh,top,col);
+  }
+  function floors(draw) {
+    if (dy>0) for(let i=0;i<n;i++) draw(gh+i*dy,i,dy);
+  }
+  // 比例位置由各戶指定，窗籠及冷氣的近看構件只放在有記錄的窗格。
+  function pane(R,x,w,a,b,d,rim=white,tint=glass,cols=2) {
+    R.face(x,d,w,a,b,rim);
+    R.face(x,d+.012,w-.12,a+.07,b-.07,tint);
+    for(let j=1;j<cols;j++) R.face(x+w*(j/cols-.5),d+.024,.044,a+.06,b-.06,rim);
+  }
+  function grille(R,x,w,a,b,d,col=steel,count=6) {
+    for(let j=0;j<count;j++) R.face(x+(w-.05)*(j/(count-1)-.5),d,.036,a,b,col);
+    for(const y of [a,(a+b)/2,b-.045]) R.face(x,d+.011,w,y,y+.045,col);
+  }
+  function ac(x,a,w=.74) {
+    F.box(x,.143,w,.221,a,a+.47,pale);
+    F.face(x+.09*w,.265,w*.68,a+.06,a+.41,slate);
+    for(let j=0;j<3;j++) F.face(x+.09*w,.276,w*.66,a+.12+j*.09,a+.141+j*.09,steel);
+  }
+  function shutter(x,w,col=steel,a=.04,b=gh-.45,d=.054) {
+    G.face(x,d,w,a,b,col);
+    for(let j=1;j<=8;j++) {
+      const y=a+(b-a)*j/9;
+      G.face(x,d+.012,w-.025,y,y+.022,slate);
+    }
+  }
+  function awning(x,w,col,y=gh-.28) {
+    G.box(x,.188,w,.328,y-.12,y,col);
+    G.face(x,.365,w,y-.12,y-.084,ink);
+  }
+  const red=[155,69,52],green=[44,116,84],blue=[57,105,151],brown=[104,76,59],gold=[205,164,86];
+  function strip(R,x,w,y,col,d=.076,h=.09) { R.face(x,d,w,y,y+h,col); }
+  function post(R,x,w,a,b,col,d=.081){R.face(x,d,w,a,b,col)}
+  function bars(x=C,w=W*.82,col=silver,y=gh-.37) {
+    pane(G,x,w,.06,y,.042,col,ink);
+    grille(G,x,w-.07,.1,y-.04,.092,col,Math.min(14,Math.ceil(w*2.6)));
+  }
+  function pot(x,y=.03,w=.43,d=.148) {
+    G.face(x,d,w*.74,y,y+.28,red);
+    G.face(x,d+.011,w,y+.28,y+.54,green);
+    G.face(x-w*.09,d+.024,w*.54,y+.39,y+.68,[100,142,72]);
+  }
+  function ribs(R,x,w,a,b,col,d=.048,num=12) {
+    for(let i=0;i<num;i++) R.face(x+((i+.5)/num-.5)*w,d,.032,a,b,col);
+  }
+  function row(i,y,h,x=M,w=L*.7,rim=white,tint=glass,cage=null) {
+    pane(F,x,w,y+.22*h,y+.78*h,.053,rim,tint,i<4?3:2);
+    if(cage && i<4) {
+      grille(F,x,w,y+.2*h,y+.8*h,.157,cage,i<2?8:5);
+      strip(F,x,w+.04,y+.19*h,cage,.173,.065);
+    }
+  }
+  function arc(R,x,w,y,rise,col,d=.17) {
+    for(let j=-4;j<=4;j++) {
+      const y1=y+rise*Math.sqrt(1-(j/4.5)**2);
+      R.face(x+j*w/9,d,w/9,y1-.09,y1+.025,col);
+    }
+  }
+  function mesh(col=steel,w=L*.81,tint=glass) {
+    floors((y,i,h)=>row(i,y,h,M,w,col,tint,col));
+  }
+  function pairs(col=white,tint=glass) {
+    floors((y,i,h)=>{
+      for(const x of [.29*L,.71*L])pane(F,x,L*.29,y+h*.31,y+h*.76,.059,col,tint,i<4?2:1);
+    });
+  }
+  function slot(x,w,rim=steel,tint=ink,y=.08,cols=2) {
+    pane(G,W*x,w*W,y,gh-.45,.048,rim,tint,cols);
+  }
+  function upper(rim=white,tint=glass,cage=null,w=.79,x=.5) {
+    floors((y,i,h)=>row(i,y,h,L*x,L*w,rim,tint,cage));
+  }
+  function hood(col=steel) { awning(C,W-.09,col); }
+  function hedge(x=.5,w=.92,h=1.18) {
+    post(G,x*W,w*W,.05,.42,slate,.127);
+    post(G,x*W,w*W,.42,h,[53,96,57],.13);
+    for(let i=0;i<6;i++)post(G,(x-w/2+w*(i+.5)/6)*W,w*W*.14,h-.22,h+.08*(i%3),[78,122,65],.15);
+  }
+  function plants(...xs){for(const x of xs)pot(x*W)}
+  function coil(x=.5,w=.89,col=steel){shutter(x*W,w*W,col)}
+  function air(x=.5,i=0){if(n>i)ac(x*L,gh+i*dy+.12)}
+  function sash(x,w,cl=steel){bars(x*W,w*W,cl)}
+  function rack(x,w,i=0,col=green) {
+    if(i>=n)return;
+    const y=gh+(i+.21)*dy;
+    strip(F,x*L,w*L,y,brown,.183,.104);
+    for(let j=0;j<5;j++)post(F,(x+w*(j-2)*.18)*L,w*L*.115,y+.095,y+.301+.099*(j%2),col,.195);
+  }
+  function lowerAC(x,y) {
+    G.box(W*x,.162,.843,.259,y,y+.639,pale);
+    post(G,W*x+.08,.498,y+.084,y+.557,slate,.306);
+    for(let j=0;j<4;j++)strip(G,W*x+.08,.465,y+.138+j*.102,steel,.323,.018);
+  }
+  function canvas(col,edge=red) {
+    hood(col);post(G,C,W-.113,gh-.554,gh-.307,col,.368);
+    for(let j=0;j<9;j++)strip(G,C+(W-.114)*(j-4)/9,(W-.114)/9,gh-.574+.053*(j%2),edge,.379,.052);
+  }
+  function pipe(x,col=slate){post(G,W*x,.065,.02,gh,col,.089)}
+  function under(x,w,col=steel,tint=ink){pane(G,x*W,w*W,1.47,gh-.45,.044,col,tint,3);grille(G,x*W,w*W,1.48,gh-.46,.098,col,10)}
+  function arches(w=.86,x=.5,i=0,col=silver,count=5){if(i>=n)return;for(let j=0;j<count;j++)arc(F,(x+w*((j+.5)/count-.5))*L,L*w/count*.85,gh+dy*(i+.72),.244,col,.184)}
+  function shades(col=green){floors((y,i,h)=>strip(F,M,L-.055,y+h*.828,col,.157,.113))}
+  function fruit(x=.5,w=.746){post(G,W*x,W*w,.06,.694,slate,.146);strip(G,W*x,W*w,.702,silver,.164,.101);for(let j=0;j<9;j++){const u=W*(x+(j-4)*w/9);post(G,u,W*w*.102,.812,.964+j%3*.05,[gold,green,[202,92,34],red][j%4],.171)}}
+  function dry(x,w,y=1.91) {strip(G,x*W,w*W,y,steel,.209,.041);for(let i=0;i<7;i++)post(G,W*(x+(i-3)*w/7),W*w*.122,y-.746+.107*(i%3),y-.037,[blue,red,pale,ink,white,slate,gold][i],.216)}
+  switch(trim) {
+    case 'c88GreenEdge': { // 巷口灰白牆左上銀籠冷氣與黑橫纜、綠色紅滾邊棚及綠巷牌
+      skin([195,197,195]);
+      grille(F,L*.839,L*.259,gh+.15,gh+dy*.85,.149,silver,5);air(.836);strip(F,M,L-.05,gh+.75,ink,.098,.051);strip(F,M,L-.05,gh+.871,ink,.098,.028);canvas([68,147,78],[168,88,97]);post(G,W*.813,.843,.86,1.31,green,.075);pipe(.946);
+      break;
+    }
+    case 'c88PotRails': { // 白磚長鐵窗花盆架、右紅磚窄窗，灰石矮牆上直欄左側外機
+      skin([224,219,207]);
+      upper(silver,ink,silver,.794,.576);rack(.58,.708);rack(.604,.657,1);post(F,L*.078,L*.123,gh,top,[110,74,65],.033);upper(white,slate,null,.105,.078);under(.53,.852,slate);post(G,C,W-.06,.02,1.46,[171,164,153],.046);ribs(G,C,W-.12,.04,1.45,slate,.057,7);lowerAC(.866,1.31);hood(slate);
+      break;
+    }
+    case 'c88MarketSide': { // 灰水泥山牆兩列小鐵窗簷、白補漆黑塗痕及右緣雙外機
+      skin([163,158,147]);
+      floors((y,i,h)=>{for(let x of [.176,.425]){pane(F,x*L,1.11,y+h*.31,y+h*.623,.061,slate,ink);grille(F,x*L,1.15,y+h*.294,y+h*.648,.175,steel,5);strip(F,x*L,1.292,y+h*.65,slate,.21,.078)}strip(F,M,L-.035,y+.07,slate,.053,.036)});post(G,.242*W,.462*W,.05,2.316,silver,.047);strip(G,C,W-.06,.06,slate,.075,.352);strip(G,.25*W,W*.411,2.272,pale,.075,.057);ribs(G,W*.298,1.23,.636,1.759,ink,.086,6);arc(G,.24*W,.92,1.16,.55,ink);lowerAC(.067,.712);lowerAC(.067,1.563);
+      break;
+    }
+    case 'c88VentCoil': { // 右側乳白磚淺綠折籠白直欄，底層灰捲門黑通風孔與米色矮牆
+      skin([224,221,204]);
+      floors((y,i,h)=>row(i,y,h,.367*L,L*.65,i?steel:pale,slate,i?silver:[190,206,180]));coil(.684,.591,[136,132,120]);
+      for(let i=0;i<3;i++)for(let j=0;j<5;j++)strip(G,(.469+.094*j)*W,.22,gh-.64-i*.146,ink,.083,.05);under(.186,.329,slate);pipe(.374,silver);hood(steel);
+      break;
+    }
+    case 'c88SilverMail': { // 磚柱多格信箱與紅聯銀門、上褐磚窄窗和灰色凸籠、纜線旁紅直招
+      skin([201,185,168]);
+      upper(silver,slate,silver,.51,.287);upper(steel,ink,null,.172,.753);post(F,.747*L,.23*L,gh,top,brown,.028);post(F,.673*L,.449,gh+.339,gh+dy,red,.204);hood(steel);slot(.57,.51,silver,steel);post(G,.539*W,.204,.943,1.83,red,.107);for(let j=0;j<4;j++)post(G,.876*W,.51,.54+j*.431,.921+j*.431,slate,.128);strip(F,M,L-.04,gh+.239,ink,.071,.046);
+      break;
+    }
+    case 'c88ClothStall': { // 米磚窗籠右掛白布、上銀籠冷氣，灰棚下開口餐攤鋼台紅箱黃貼
+      skin([209,200,175]);
+      mesh(silver,.93*L);post(F,.28*L,.437*L,gh+.21*dy,gh+.76*dy,white,.195);air(.17,1);slot(.5,.938,slate,ink);hood(silver);post(G,W*.657,W*.446,.04,1.07,steel,.138);post(G,W*.676,W*.327,1.08,1.63,gold,.147);post(G,W*.285,.764,.427,.962,red,.158);
+      break;
+    }
+    case 'c88CornerMed': { // 紅磚白框窗上方米白橫招藍色直板、下青底白字藥局橘飾條與外機
+      skin([177,113,89]);
+      pairs(white,glass);strip(F,M,L-.104,gh+dy*.639,pale,.113,dy*.184);strip(F,M,L-.104,gh+dy*.841,blue,.117,dy*.15);strip(G,C,W-.129,gh-1.179,[221,113,73],.38,.124);lowerAC(.06,1.17);
+      break;
+    }
+    case 'c88RollBar': { // 白磚長凸窗花台、左下冷氣與潤餅刈包白底橫招下薄荷綠布棚
+      skin([196,196,186]);
+      upper(white,glass,null,.84);rack(.514,.75,1);air(.846);strip(F,M,L-.063,gh+.156,ink,.127,.048);awning(C,W-.135,[103,167,142],gh-1.091);strip(G,C,W-.15,gh-1.371,[131,175,153],.374,.156);
+      break;
+    }
+    case 'c88PanelWest': { // 灰銀無窗塔身左段豎格板、水平管線及灰磚圍牆鋼欄
+      skin([171,174,173]);
+      ribs(F,M,L,gh,top,slate,.048,6);floors((y,i,h)=>{strip(F,M,L-.04,y+.013,slate,.058,.036);strip(F,M,L-.04,y+h*.51,slate,.058,.038)});post(G,C,W-.03,.03,1.075,slate,.071);for(let j=0;j<3;j++)strip(G,C,W-.035,1.11+j*.215,steel,.097,.048);post(G,.261*W,.33,.06,1.86,slate,.115);strip(G,C,W-.04,gh-.368,steel,.067,.053);
+      break;
+    }
+    case 'c88PanelEast': { // 灰銀無窗塔身右段窄直板與下方設備、綠網及圍欄
+      skin([166,170,169]);
+      ribs(F,M,L,gh,top,slate,.055,5);floors((y,i,h)=>strip(F,M,L-.05,y+.021,slate,.058,.042));post(G,C,W-.032,.05,1.08,slate,.081);post(G,.593*W,.668*W,1.08,2.07,[70,89,81],.074);ribs(G,.593*W,.658*W,1.09,2.07,ink,.088,9);for(let j=0;j<3;j++)strip(G,C,W-.052,1.11+j*.215,steel,.097,.048);post(G,.178*W,.314,.04,1.87,slate,.11);strip(G,C,W-.039,gh-.368,steel,.071,.053);
+      break;
+    }
+    case 'c88WhiteClinic': { // 白磚二樓白框折窗上層褐拱鐵窗、37號診所白底黑字招牌下左半閉右閉銀門
+      skin([203,201,191]);
+      floors((y,i,h)=>row(i,y,h,M,.856*L,i?brown:white,glass,i?brown:null));if(n>1)for(let j=0;j<4;j++)arc(F,L*(.18+.211*j),.193*L,gh+dy*1.67,.37,brown,.189);hood(steel);slot(.746,.46,brown,ink);shutter(.746*W,.46*W,steel,.621,gh-1.08,.33);shutter(.252*W,.457*W,steel,.05,gh-1.08,.33);
+      break;
+    }
+    case 'c88ParkingBrick': { // 停車場旁橘磚灰雙腰線、粗灰框小方窗、底層橫窗和磚牆鋼欄
+      skin([181,117,84]);
+      floors((y,i,h)=>{strip(F,M,L-.04,y+.09,steel,.053,.26);strip(F,M,L-.04,y+.18,slate,.077,.058);pane(F,M,.432*L,y+.245*h,y+.81*h,.106,steel,glass)});pane(G,C,.544*W,1.85,gh-.333,.065,steel,glass);post(G,C,W-.05,.02,1.06,slate,.085);for(let j=0;j<3;j++)strip(G,C,W-.05,1.13+j*.19,silver,.13,.054);post(G,.153*W,.35,.05,1.751,slate,.169);
+      break;
+    }
+    case 'c88JewelTofu': { // 白磚方籠窗與冷氣、紅招金帶鑽金店和右側巷角不鏽鋼豆腐攤
+      skin([212,207,193]);
+      upper(steel,ink,brown,.21,.335);upper(steel,ink,slate,.223,.685);air(.378,1);strip(G,C,W-.14,gh-1.169,gold,.38,.115);post(G,W*.126,W*.211,.15,.91,steel,.344);post(G,W*.126,W*.211,1.74,2.07,white,.342);strip(G,W*.126,W*.179,1.853,red,.35,.051);
+      break;
+    }
+    case 'c88MarketRoof': { // 市場單層灰波浪鐵棚、紅燈籠鋼檯與黃牌刀削麵
+      skin([150,146,138]);
+      post(G,C,W-.07,.03,gh-.21,ink,.027);awning(C,W-.037,silver,gh-.054);ribs(G,C,W-.112,gh-.19,gh-.02,slate,.372,28);post(G,.859*W,.47,1.77,2.287,red,.345);strip(G,.859*W,.328,1.739,gold,.352,.062);post(G,.69*W,.151*W,.06,.895,steel,.352);post(G,.69*W,.157*W,.875,.942,silver,.359);
+      break;
+    }
+    case 'c88CrossShed': { // 市場入口左上藍色大型看板、灰綠浪棚和水泥柱間深色走道右掛燈籠
+      skin([144,134,120]);
+      if(n){post(F,.679*L,.609*L,gh,gh+dy*.89,[94,132,166],.051);strip(F,.679*L,.606*L,gh+.312*dy,[132,159,184],.065,.224)}post(G,C,W-.05,.02,gh-.12,ink,.033);for(let x of [.093,.373,.592,.846])post(G,x*W,.376,.02,gh-.21,steel,.108);hood([93,107,92]);ribs(G,C,W-.115,gh-.406,gh-.28,slate,.37,23);post(G,W*.218,.314,1.93,2.44,red,.172);
+      break;
+    }
+    case 'c88SunClass': { // 白灰格磚青腰折窗冷氣、右窄窗柱與綠底文理補習班紅榜綠窗
+      skin([198,200,198]);
+      upper(white,glass,null,.53,.66);upper(steel,ink,steel,.232,.193);floors((y,i,h)=>strip(F,.666*L,.51*L,y+h*.106,[73,109,126],.09,h*.117));air(.59);post(G,C,W*.85,.11,1.012,[59,132,46],.325);for(let j=0;j<3;j++){post(G,W*(.564+j*.136),W*.12,1.096,2.008,red,.327);for(let k=0;k<5;k++)strip(G,W*(.564+j*.136),W*.083,1.202+.147*k,pale,.341,.066)}
+      break;
+    }
+    case 'c88DawnCafe': { // 白底朝陽早午餐雙銀捲門中柱門牌22號與紅波簷、灰藍牆二樓整排鐵網上花架
+      skin([166,167,162]);
+      floors((y,i,h)=>row(i,y,h,M,L*.917,steel,glass,i?null:slate));rack(.71,.46,1);coil(.26,.458,silver);coil(.743,.458,silver);post(G,C,.172,.05,gh-1.127,pale,.129);post(G,C,.156,1.386,1.475,green,.149);awning(C,W-.07,red,gh-1.068);ribs(G,C,W-.128,gh-1.19,gh-1.07,brown,.37,22);
+      break;
+    }
+    case 'c88RoseDrug': { // 雙酒紅捲門右側銀門紅簷、綠弧籠灰凸窗及藥房暗紅直招
+      skin([198,187,167]);
+      floors((y,i,h)=>row(i,y,h,M,L*.948,steel,glass,i===1?null:i?slate:green));for(let j=0;j<6;j++)arc(F,L*(.109+j*.156),L*.136,gh+dy*.737,.28,green,.193);post(F,.058*L,.478,gh+dy*.656,gh+dy*1.455,[144,79,76],.248);coil(.771,.354,[99,41,53]);coil(.391,.354,[99,41,53]);slot(.109,.172,steel,slate);post(G,.081*W,.118,1.185,1.709,red,.146);hood(red);strip(F,M,L-.05,gh+.16,ink,.123,.044);
+      break;
+    }
+    case 'c88RedMarket': { // 米白磚三開格窗綠平簷與銀鐵籠、超商紅底白字招左鋼攤
+      skin([214,208,188]);
+      floors((y,i,h)=>{row(i,y,h,M,.879*L,white,glass,i?null:silver);strip(F,M,L-.044,y+h*.84,[78,132,117],.138,.119)});rack(.538,.649,1);air(.899);post(G,.717*W,.46*W,.09,.883,steel,.338);post(G,.717*W,.46*W,1.62,1.958,pale,.335);strip(G,.717*W,.413*W,1.728,red,.351,.056);
+      break;
+    }
+    case 'c88JungleLeft': { // 巷角老灰牆銀色長窗籠橫纜、白招延伸木桌盆栽開口
+      skin([198,192,172]);
+      mesh(silver,L*.714);strip(F,M,L-.052,gh+.154,ink,.186,.049);slot(.414,.59,brown);post(G,.859*W,.179*W,.08,gh-.136,slate);strip(G,.452*W,W*.314,.738,brown,.132,.094);plants(.186,.643);strip(G,.403*W,.732*W,gh-1.023,white,.229,.891);
+      break;
+    }
+    case 'c88JungleLeaf': { // 白磚三分格窗銀籠雙外機綠棚、南洋餐館白招木格門與綠植
+      skin([210,206,193]);
+      floors((y,i,h)=>row(i,y,h,M,L*.839,white,glass,i?null:silver));shades([89,147,123]);air(.257,1);air(.763,1);slot(.5,.912,brown,ink,.09,6);strip(G,C,W*.911,1.35,brown,.114,.095);plants(.123,.863);
+      break;
+    }
+    case 'c88LimeHouse': { // 青綠棚銀拱鐵窗花台、亮綠布棚下紅貼玻璃門與成排盆栽
+      skin([200,198,174]);
+      mesh(silver,L*.886);arches(.872,.5,0,green);rack(.383,.496,1);strip(F,M,L*.923,gh+.83*dy,green,.208,.118);slot(.5,.929,steel,ink,.05,4);canvas([96,178,71],pale);plants(.107,.2,.689,.794,.916);post(G,W*.362,.121,1.029,1.851,red,.153);
+      break;
+    }
+    case 'c88HexWall': { // 灰六角磚牆白框橫窗右深門金飾、綠簷鐵籠盆栽與上銀拱
+      skin([198,191,173]);
+      mesh(steel,L*.89);arches(.884,.5,1);rack(.775,.293);strip(F,M,L*.929,gh+.84*dy,green,.19,.13);post(G,C,W-.04,.078,gh-.213,[159,154,148],.039);for(let i=0;i<3;i++)for(let j=0;j<8;j++)post(G,(.349+.077*j+.03*(i%2))*W,.071*W,.137+.338*i,.447+.338*i,(i+j)%2?pale:steel,.068);under(.625,.664,white);slot(.16,.204,ink,brown);arc(G,W*.16,.463,1.116,.262,gold,.139);hood(silver);
+      break;
+    }
+    case 'c88RedStair': { // 中央暗磚樓梯窄窗兩邊綠拱銀籠、紅門雙信箱及右側圓招左銀捲門
+      skin([196,191,173]);
+      for(let x of [.241,.759]){upper(silver,glass,silver,.351,x);arches(.341,x,1,white);strip(F,x*L,L*.355,gh+dy*1.846,green,.188,.11)}post(F,M,L*.102,gh,top,brown,.033);upper(steel,ink,null,.079,.5);slot(.5,.14,red);slot(.254,.277,brown);coil(.717,.241);slot(.909,.139,steel);for(let x of [.416,.581])for(let j=0;j<3;j++)post(G,W*x,.241,.681+.327*j,.943+.327*j,slate,.148);hood(slate);for(let j=-4;j<=4;j++){let h=.476*Math.sqrt(1-(j/4.53)**2);post(F,.324*L+j*.106,.106,gh+.662-h,gh+.662+h,red,.292)}rack(.776,.26);
+      break;
+    }
+    case 'c88CrateWall': { // 灰側壁水平接線、左小方鐵窗與低冷氣鏽紅小雨簷，右外機
+      skin([171,177,182]);
+      floors((y,i,h)=>{strip(F,M,L-.043,y+.18,slate,.059,.038);pane(F,.759*L,.847,y+.24*h,y+.56*h,.074,steel,ink);grille(F,.759*L,.847,y+.24*h,y+.56*h,.106,slate,4)});strip(G,C,W-.081,.53,steel,.071,.066);pane(G,.762*W,.853,1.451,2.382,.069,slate,ink);grille(G,.762*W,.847,1.451,2.382,.112,steel,5);lowerAC(.211,1.568);lowerAC(.529,1.386);awning(.529*W,1.17,brown,2.206);hood([161,177,161]);
+      break;
+    }
+    case 'c88RedDouble': { // 暗紅磚樓梯窗兩側花籠、下深紅雙扇門紅聯信箱與落水管
+      skin([210,207,194]);
+      post(F,M,L*.168,gh,top,brown,.031);upper(white,ink,null,.127);for(let x of [.208,.794]){upper(steel,glass,steel,.358,x);rack(x,.309,1)}slot(.561,.406,[93,42,40],[121,40,43]);for(let x of [.536,.619])post(G,x*W,.132,1.292,2.071,red,.126);under(.183,.302,slate);pipe(.324,silver);hood(silver);
+      break;
+    }
+    case 'c88BallCart': { // 菱網窗白磚綠浪簷及銀捲門、右肉圓臭豆腐鋼攤灰排風管
+      skin([200,193,179]);
+      upper(silver,glass,silver);coil(.568,.79,slate);canvas([62,142,105]);post(G,.299*W,.461*W,.03,.913,steel,.187);strip(G,.298*W,.47*W,.925,silver,.223,.072);post(G,.481*W,.18,.971,1.552,slate,.221);strip(G,.558*W,.86,1.489,slate,.234,.161);
+      break;
+    }
+    case 'c88GapWall': { // 窄巷灰側壁深淺雨痕、黑線小白管和低處沿牆明管
+      skin([153,148,137]);
+      floors((y,i,h)=>{strip(F,M,L-.05,y+.123,slate,.055,.049);strip(F,M,L-.05,y+.495,slate,.059,.022);post(F,.272*L,.111,y+.62,y+h-.13,[137,132,118],.065)});strip(G,C,W-.12,.574,steel,.097,.065);post(G,.55*W,.065,gh-.63,gh-.051,pale,.098);post(G,.864*W,.124,.03,gh,[136,130,117],.077);
+      break;
+    }
+    case 'c88VentFlowers': { // 兩層鐵窗密盆花雙外機下亮銀通風捲門與側邊紅聯銀門
+      skin([212,207,192]);
+      mesh(silver,L*.832);rack(.471,.71);rack(.33,.386,1);air(.64,1);air(.789,1);coil(.604,.733);for(let i=0;i<3;i++)for(let j=0;j<6;j++)strip(G,W*(.289+j*.114),.159,gh-.66-i*.157,ink,.109,.048);slot(.124,.171,slate,steel);post(G,.124*W,.163,1.06,1.863,red,.123);hood(silver);
+      break;
+    }
+    case 'c88DryingRail': { // 深磚直窗帶與菱形鐵網紅紙、雙銀門信箱綠浪棚掛紅紫衣
+      skin([211,207,195]);
+      upper(silver,slate,silver,.592,.329);post(F,.721*L,.14*L,gh,top,[91,72,73],.037);upper(silver,ink,null,.115,.721);upper(steel,glass,steel,.143,.901);post(F,.309*L,.26,gh+dy*.441,gh+dy*.587,red,.175);slot(.591,.529,silver,steel);coil(.153,.251,slate);canvas(green);for(let j=0;j<3;j++)post(G,W*(.186+.059*j),.216,gh-1.442+j*.132,gh-.591,[brown,[104,63,96],red][j],.235);
+      break;
+    }
+    case 'c88FoldDown': { // 白磚折籠綠拱連窗外機及光亮銀大捲門右上冷氣
+      skin([214,213,205]);
+      mesh(white,L*.852);arches(.83,.5,0,white);air(.653);coil(.471,.792);slot(.919,.125,slate,steel);lowerAC(.141,gh-1.121);hood(slate);
+      break;
+    }
+    case 'c88FiveVent': { // 米小磚金色花籠白框長凸窗、左小銀門橫窗與亮銀通風捲門
+      skin([215,207,187]);
+      floors((y,i,h)=>row(i,y,h,M,L*.81,i?white:pale,i?steel:glass,i===1?null:brown));air(.335,1);rack(.658,.241);coil(.393,.689,silver);slot(.853,.204,silver,steel);for(let j=0;j<4;j++)strip(G,.851*W,.19*W,gh-1.11+j*.143,ink,.094,.036);for(let j=0;j<6;j++)for(let i=0;i<3;i++)strip(G,(.131+.101*j)*W,.178,gh-.64-i*.169,ink,.124,.059);hood(slate);
+      break;
+    }
+    case 'c88ArchSide': { // 米灰拱花鐵窗上小凸鐵籠、紅色浪板簷下灰矮牆長橫欄與盆樹
+      skin([192,183,167]);
+      floors((y,i,h)=>{if(i){for(const x of [.234,.543,.83])row(i,y,h,x*L,L*.179,brown,glass,brown)}else{row(i,y,h,.603*L,L*.554,pale,glass,pale);row(i,y,h,.129*L,L*.167,steel,glass,steel)}});arches(.546,.601,0,pale,4);pane(G,C,W-.132,1.154,gh-.424,.066,steel,ink,5);for(let j=0;j<6;j++)strip(G,C,W-.132,1.217+j*.281,steel,.139,.038);hood(red);plants(.781,.892);
+      break;
+    }
+    case 'c88BedSign': { // 灰白磚長凸窗鐵籠花盆、寢具店粉白直橫招薄荷綠遮陽棚
+      skin([191,189,178]);
+      floors((y,i,h)=>row(i,y,h,M,.861*L,silver,glass,i?steel:null));rack(.562,.539,1);post(F,L*.909,.462,gh+.151,gh+dy*.871,[210,185,187],.256);awning(C,W-.071,[99,172,151],gh-1.07);
+      break;
+    }
+    case 'c88NoodleYellow': { // 長凸窗外花台與綠籠窗、紅字黃招炒米粉布條右盆栽
+      skin([209,205,196]);
+      upper(white,glass);rack(.539,.672,1);grille(F,.263*L,.344*L,gh+.259,gh+dy*.609,.186,green,6);strip(G,.597*W,W*.639,gh-1.414,red,.335,.304);plants(.116,.21);
+      break;
+    }
+    case 'c88ClinicArch': { // 兩診所間白磚深拱入口黑框玻璃、上層外凸陽台白欄垂布與紅花
+      skin([218,216,206]);
+      floors((y,i,h)=>{row(i,y,h,M,L*.854,steel,ink);strip(F,M,L*.904,y+.124*h,white,.166,h*.292);strip(F,M,L*.904,y+.239*h,steel,.182,.036)});rack(.187,.203,1);post(F,.721*L,.186*L,gh+dy*1.337,gh+dy*1.648,pale,.206);slot(.611,.453,ink,glass);arc(G,.611*W,.498*W,gh-.66,.527,pale,.212);post(G,.127*W,.209*W,.073,gh-.699,steel,.145);
+      break;
+    }
+    case 'c88TowerEnd': { // 停車場橘磚左端、灰雙腰線粗框方窗，下橫窗矮石欄與紅牌
+      skin([180,120,85]);
+      floors((y,i,h)=>{strip(F,M,L-.04,y+.073,silver,.059,.306);strip(F,M,L-.04,y+.194,slate,.078,.053);pane(F,.392*L,L*.394,y+h*.254,y+h*.816,.096,steel,glass);strip(F,.392*L,L*.39,y+h*.641,steel,.145,.066)});pane(G,.392*W,.498*W,1.88,gh-.47,.068,steel,glass);post(G,C,W-.081,.03,.901,slate,.083);for(let i=0;i<3;i++)strip(G,C,W-.116,.979+.208*i,steel,.142,.053);post(G,.795*W,.294,.02,1.696,slate,.173);post(G,.816*W,.291*W,.586,1.364,red,.197);pipe(.702);
+      break;
+    }
+    case 'c88TeaGap': { // 單層紅色白字飲料店木直條包框、開口取茶檯與橘布條
+      skin([147,92,58]);
+      ribs(G,C,W-.131,.084,gh-.496,brown,.075,32);slot(.466,.664,ink,ink,.126,1);post(G,.557*W,.461*W,.05,.992,[132,83,54],.174);ribs(G,.557*W,.45*W,.1,.957,brown,.198,12);strip(G,.557*W,.493*W,.979,ink,.223,.081);strip(G,.519*W,.561*W,gh-1.406,[190,105,72],.271,.325);
+      break;
+    }
+    case 'c88MarketEnd': { // 單層市場白牌紅字波板簷、暗色開口不鏽鋼攤與側邊綠帆布
+      skin([135,127,111]);
+      post(G,C,W-.06,.03,gh-.13,ink,.054);hood(slate);post(G,.475*W,.842*W,gh-.981,gh-.391,pale,.139);for(let j=0;j<8;j++)post(G,(.114+.096*j)*W,.058*W,gh-.866,gh-.523,red,.152);post(G,W*.733,W*.38,.048,1.032,steel,.202);post(G,W*.733,W*.398,.997,1.081,silver,.223);post(G,.062*W,.108*W,.243,gh-.48,green,.167);
+      break;
+    }
+    case 'c88GrainGate': { // 藍腰折窗灰磚、紅褐石框大門和信箱，左側藍棚雜糧行紅直招
+      skin([187,193,193]);
+      upper(steel,glass,null,.723);floors((y,i,h)=>strip(F,M,L*.733,y+h*.115,[46,78,101],.079,h*.116));post(G,C,W-.043,.02,gh,[120,85,71],.039);slot(.484,.446,steel,ink);for(let j=0;j<6;j++)post(G,W*.716,.407,.601+j*.229,.798+j*.229,steel,.112);awning(W*.805,W*.339,blue);post(F,L*.824,.51,gh+.134,gh+dy*.971,red,.236);for(let i=0;i<5;i++)strip(F,L*.824,.222,gh+.418+.377*i,white,.252,.192);
+      break;
+    }
+    case 'c88DeptEnd': { // 百貨綠弧簷末端網架、銀門磚帶拱窗與旁側金色長籠冷氣
+      skin([215,209,199]);
+      post(F,.491*L,.171*L,gh,top,[107,79,69],.033);upper(silver,ink,steel,.157,.49);upper(pale,glass,pale,.334,.213);upper(ink,glass,null,.329,.789);air(.157);slot(.411,.436,slate,brown);slot(.791,.276,green,ink);grille(G,W*.791,W*.251,.181,1.938,.154,white,6);awning(W*.778,W*.432,[99,141,125]);strip(G,W*.795,W*.396,gh-.911,[39,68,146],.189,.51);strip(G,W*.795,W*.396,gh-1.147,red,.186,.232);
+      break;
+    }
+    case 'c88CurtainBay': { // 白灰格磚藍腰折窗、二樓通長網罩，下深棕玻璃窗簾門和灰弧簷
+      skin([185,188,193]);
+      floors((y,i,h)=>{row(i,y,h,M,L*.91,steel,i?slate:glass,i?null:brown);if(i)strip(F,M,L*.87,y+h*.109,[61,89,112],.079,.297)});slot(.5,.914,brown,[49,44,45],.056,6);ribs(G,C,W*.851,.596,gh-.482,[64,56,56],.108,19);hood(slate);arc(G,C,W*.904,gh-.432,.336,steel,.37);post(G,.147*W,.197,1.726,1.948,red,.123);
+      break;
+    }
+    case 'c88RedHealth': { // 白磚長鐵窗綠簷藍白條布，健康屋白框玻璃紅招牌與左側紅門
+      skin([193,185,167]);
+      mesh(silver,L*.896);strip(F,M,L*.92,gh+dy*.836,green,.181,.083);post(F,.283*L,.318*L,gh+dy*.21,gh+dy*.8,[133,158,173],.211);for(let j=0;j<6;j++)strip(F,.283*L,.318*L,gh+dy*(.256+j*.091),pale,.225,.039);slot(.41,.714,white);slot(.879,.152,red,[94,36,37]);plants(.67);post(F,.078*L,.557,gh+.06,gh+dy*.851,red,.212);
+      break;
+    }
+    case 'c88FruitWest': { // 三層長鐵窗銀籠與左藍布、花台冷氣，下亮綠大布棚紙箱生鮮攤
+      skin([193,191,175]);
+      mesh(silver,L*.888);rack(.302,.32,1);post(F,.81*L,.195*L,gh+dy*1.213,gh+dy*1.784,[119,145,164],.188);air(.377,1);slot(.5,.976,slate);canvas([100,174,124],green);fruit();post(G,.804*W,.209*W,.081,1.171,[184,137,83],.216);
+      break;
+    }
+    case 'c88FruitEast': { // 左綠棚果攤末端與長籠、右黃磚梯間暗紅窄帶與信箱紅鐵門雙外機
+      skin([193,178,145]);
+      upper(steel,ink,steel,.518,.714);post(F,.294*L,.112*L,gh,top,brown,.038);upper(slate,ink,null,.092,.294);air(.338);air(.203);slot(.295,.352,red,[103,41,42]);slot(.738,.425,ink);awning(.73*W,.478*W,[89,155,129]);fruit(.737,.409);for(let i=0;i<3;i++)post(G,W*.435,.288,1.108+i*.257,1.287+i*.257,steel,.107);
+      break;
+    }
+    case 'c88FruitThai': { // 左雲泰餐館紫招橘柱綠窗簷、右水果鋪橘色招牌與白簷果檯，灰磚連排長窗
+      skin([179,174,161]);
+      upper(steel,glass,null,.528,.298);upper(white,ink,silver,.362,.79);floors((y,i,h)=>strip(F,.79*L,L*.388,y+h*.838,[91,154,134],.193,.121));air(.404,2);slot(.337,.605,ink,ink,.052,4);fruit(.233,.319);fruit(.52,.181);slot(.822,.276,brown,glass);post(G,.675*W,.32,.054,gh-1.041,[171,112,66],.208);strip(G,.42*W,.469*W,gh-1.019,[213,161,101],.257,.935);awning(W*.349,W*.62,pale,gh-1.101);
+      break;
+    }
+    case 'c88CopperSteps': { // 白磚梯間橘框小窗與銀籠、底層雙銀門紅貼紙信箱和右側白衣
+      skin([216,212,199]);
+      floors((y,i,h)=>{pane(F,.576*L,.192*L,y+.177*h,y+.713*h,.088,[166,97,68],ink,1);row(i,y,h,.238*L,.387*L,silver,glass,silver);row(i,y,h,.83*L,.243*L,silver,glass,silver)});slot(.609,.407,steel,slate);slot(.218,.327,brown);hood(steel);for(let j=0;j<3;j++)post(G,(.48+.102*j)*W,.181,1.071,1.893,red,.158);post(G,W*.241,.533,1.209,2.117,white,.192);
+      break;
+    }
+    case 'c88WireStair': { // 暗褐磚直帶黑框方窗與綠小棚，白磚短牆和銀門上纜線、右鐵籠花台
+      skin([198,188,171]);
+      post(F,M,L*.237,gh,top,[103,83,77],.037);upper(slate,glass,null,.173);upper(steel,glass,steel,.311,.193);upper(silver,glass,silver,.313,.814);rack(.175,.238);strip(F,M,.224*L,gh+dy*.813,green,.152,.101);strip(F,M,L-.139,gh+.216,ink,.073,.056);post(G,C,W-.07,.02,gh-.309,pale,.03);slot(.593,.289,steel,steel);under(.225,.37,white);hood(steel);plants(.811);
+      break;
+    }
+    case 'c88VentSix': { // 通風孔銀捲門與灰白格磚鐵欄銀門、上綠色拱鐵窗雙外機
+      skin([197,186,165]);
+      mesh(silver,L*.923);arches(.88,.5,0,green);strip(F,M,L*.938,gh+dy*.83,green,.191,.113);air(.366);air(.566);coil(.766,.385);for(let j=0;j<4;j++)for(let i=0;i<4;i++)strip(G,W*(.621+.091*j),.221,gh-.62-i*.152,ink,.171,.061);under(.299,.452,slate);slot(.213,.226,silver,steel);post(G,.254*W,.143,1.142,1.624,red,.112);hood(steel);
+      break;
+    }
+    case 'c88BrickSix': { // 小窗暗紅磚帶與外機黑線、紅門兩側信箱與旁側網籠
+      skin([205,196,174]);
+      post(F,M,.236*L,gh,top,[100,70,64],.03);upper(silver,ink,steel,.184);upper(steel,glass,steel,.271,.174);upper(white,glass,silver,.286,.813);air(.435);strip(F,M,.911*L,gh+.12,ink,.08,.041);slot(.493,.362,red,[109,35,31]);for(let x of [.362,.637])post(G,x*W,.119,1.057,1.963,gold,.121);for(let j=0;j<3;j++)post(G,.283*W,.286,.825+.248*j,1.026+.248*j,steel,.105);hood(slate);
+      break;
+    }
+    case 'c88FourAC': { // 白磚轉角長鐵籠第二排拱欄，左四台外機雙層架中霧窗黑石腰右紅棚
+      skin([210,205,189]);
+      mesh(silver,L*.889);arches(.885,.502,1,white,6);rack(.778,.269);slot(.5,.942,ink,glass,.091,6);post(G,.5*W,.34*W,1.076,2.421,steel,.138);post(G,.5*W,.34*W,.05,1.012,ink,.125);for(let x of [.741,.841])for(let y of [.39,1.339])lowerAC(x,y);for(let j=0;j<3;j++)strip(G,.791*W,.213*W,.269+j*.943,silver,.344,.063);post(G,.178*W,.312*W,gh-.991,gh-.098,[126,52,61],.213);
+      break;
+    }
+    case 'c88Seven': { // 白磚金色鐵花窗上綠拱籠雙外機、便利店色帶招左綠直牌
+      skin([220,214,200]);
+      mesh(pale,L*.83);arches(.799,.495,1,green);air(.29,1);air(.682,1);post(F,.813*L,.491,gh+.088,gh+dy*1.37,[28,108,76],.339);strip(G,C,W*.954,gh-1.139,green,.346,.092);
+      break;
+    }
+    case 'c88WoodBento': { // 白磚百葉鐵窗長凸窗、白底紅字便當招和右白直牌，褐銀捲門雙紅紙
+      skin([217,211,197]);
+      floors((y,i,h)=>row(i,y,h,M,.845*L,i?steel:pale,slate,i===1?null:silver));post(F,L*.087,.553,gh+.062,gh+dy*1.292,white,.224);for(let j=0;j<4;j++)post(F,L*.087,.262,gh+.27+j*.644,gh+.665+j*.644,j===1?brown:red,.233);shutter(.471*W,.788*W,[119,104,91],.05,gh-1.088);for(let x of [.293,.492])post(G,x*W,.171,1.068,1.693,red,.156);
+      break;
+    }
+    case 'c88Roast': { // 青綠腰白框凸窗與兩台外機，紅石柱黑裙玻璃窗灰簷、紅底白字桶仔雞
+      skin([189,195,193]);
+      upper(white,slate,null,.859);floors((y,i,h)=>strip(F,M,L*.839,y+h*.122,[124,163,161],.08,h*.134));air(.329);air(.57);post(G,C,W-.031,.031,gh,[116,71,55],.031);slot(.5,.856,ink,[55,52,50],.038,5);post(G,.568*W,.677*W,.057,1.162,[42,35,33],.091);awning(C,.984*W,slate,gh-1.11);
+      break;
+    }
+    case 'c88SchoolPier': { // 白格磚雙列窄鐵窗小綠簷、補習班綠窗下裙接紅褐柱與黑框窗
+      skin([194,194,188]);
+      upper(white,ink,silver,.301,.31);upper(white,glass,steel,.301,.69);for(let x of [.31,.69])strip(F,x*L,L*.317,gh+dy*.827,green,.184,.071);slot(.5,.94,ink,ink,.044,5);post(G,.691*W,.52*W,.16,1.112,[98,155,71],.093);post(G,.382*W,.102*W,.023,gh-.321,[127,76,63],.119);hood(slate);arc(G,C,.92*W,gh-.472,.389,steel,.377);
+      break;
+    }
+    case 'c88MailBay': { // 米框霧色凸窗、褐框與外機頂網籠，便當店旁銀門信箱深捲門盆栽
+      skin([207,201,187]);
+      floors((y,i,h)=>row(i,y,h,M,L*.894,i?brown:pale,i?slate:steel,i===2?silver:null));air(.274,1);air(.574,1);slot(.728,.349,steel,slate);for(let j=0;j<5;j++)post(G,.532*W,.251,.654+j*.293,.892+j*.293,silver,.119);coil(.273,.398,[81,73,68]);hood(steel);plants(.431,.119);
+      break;
+    }
+    case 'c88Meatball': { // 左弧角橘白廣告與肉圓褪紅招綠棚藍捲門中柱、右紅白簷餐檯藍凳，上長銀欄雙外機
+      skin([214,206,188]);
+      post(F,L*.858,.271*L,gh,top,white,.042);post(F,L*.858,.269*L,gh+dy*1.947,top-.127,[220,152,76],.085);for(let j=0;j<3;j++)strip(F,L*.854,.242*L,gh+dy*(2.132+.174*j),j===1?blue:red,.099,.116);pane(F,L*.383,.119*L,gh+.54*dy,gh+.669*dy,.051);row(0,gh,dy,L*.629,L*.141,steel,glass,steel);row(1,gh+dy,dy,L*.39,L*.576,steel,ink,steel);air(.191,1);air(.502,1);for(let x of [.218,.617])pane(F,x*L,.122*L,gh+dy*2.23,gh+dy*2.829,.059,pale,slate);shutter(W*.738,W*.499,[35,72,88],.054,gh-1.116);post(G,.734*W,.333,.049,gh-1.142,slate,.181);post(G,.734*W,.31,1.282,1.962,pale,.192);awning(W*.745,W*.499,[92,115,97],gh-1.104);slot(.24,.451,steel,ink);awning(W*.24,W*.468,pale);for(let j=0;j<8;j++)post(G,W*(.04+j*.057),W*.028,gh-.572,gh-.401,[170,101,90],.365);post(G,.214*W,.296*W,.073,.849,steel,.144);for(let x of [.126,.342,.413])post(G,x*W,.411,.022,.413,blue,.163);
+      break;
+    }
+    case 'c88SilverEntry': { // 左柱綠盆及銀雙扇、右深褐捲門紅貼與黑褐磚柱信箱，淡米凸窗鏽簷上褐框與銀網
+      skin([207,202,191]);
+      floors((y,i,h)=>row(i,y,h,M,L*.913,i===1?brown:pale,steel,i===2?steel:null));air(.693,1);strip(F,M,.938*L,gh+dy*.812,[132,87,59],.155,.062);post(G,C,W-.029,.045,gh,[72,60,57],.031);slot(.645,.307,silver,steel);coil(.253,.438,[83,70,60]);post(G,.117*W,.142,1.088,1.599,red,.126);for(let j=0;j<4;j++)post(G,.841*W,.263,.777+j*.268,.988+j*.268,steel,.157);post(G,.958*W,.051*W,.04,gh-.29,slate,.112);plants(.919);hood(steel);
+      break;
+    }
+    case 'c88SoupTray': { // 米框灰凸窗雙機與窄縫，褐鐵門前麵線攤金屬架橘盆、橙字直招
+      skin([199,190,176]);
+      floors((y,i,h)=>row(i,y,h,.618*L,L*.701,i?brown:pale,steel,i===2?steel:null));air(.422,1);air(.751,1);post(F,.13*L,.198*L,gh,top,slate,.056);post(F,.229*L,.172*L,gh+.139,gh+dy*1.48,pale,.216);for(let j=0;j<7;j++)strip(F,.229*L,.082*L,gh+.366+j*.489,[197,122,44],.229,.266);shutter(.623*W,.716*W,[78,64,52],.057,gh-1.116);slot(.147,.176,steel,slate);post(G,.274*W,.283*W,.084,.809,steel,.174);post(G,.274*W,.196*W,.815,1.186,[218,103,42],.197);for(let x of [.487,.699])post(G,x*W,.046,.051,1.643,brown,.184);for(let i=0;i<4;i++)strip(G,.593*W,.213*W,.251+i*.411,steel,.198,.066);
+      break;
+    }
+    case 'c88GreenCrate': { // 橘磚小窗銀籠綠簷與灰折窗冷氣，蔬果店薄荷棚下疊紅籃與攤檯
+      skin([188,179,166]);
+      post(F,L*.775,L*.441,gh,top,[165,107,77],.037);upper(steel,ink,silver,.234,.693);upper(steel,glass,null,.48,.27);air(.374,1);strip(F,.693*L,.258*L,gh+.83*dy,green,.186,.138);slot(.5,.957,ink);strip(G,C,W-.039,gh-.945,[199,226,203],.095,.894);awning(C,W-.047,[119,189,155],gh-1.012);fruit(.379,.657);for(let j=0;j<5;j++)post(G,W*.848,W*.174,.043+j*.337,.339+j*.337,j===2?green:red,.174);
+      break;
+    }
+    case 'c88VentRoll': { // 巷口11號銀色通風捲門右內嵌小門、綠簷下灰邊，上金籠與雙外機花盆
+      skin([197,190,172]);
+      floors((y,i,h)=>row(i,y,h,M,L*.906,slate,ink,i?slate:[193,167,115]));air(.148);air(.853);rack(.346,.358);shutter(.596*W,.678*W);shutter(.154*W,.176*W,steel,.049,gh-.65);for(let j=0;j<8;j++)strip(G,(.174+.099*j)*W,.138,gh-.552-j%2*.067,ink,.095,.042);hood([137,160,118]);strip(G,C,.94*W,gh-.391,steel,.389,.091);
+      break;
+    }
+    case 'c88MailFour': { // 巷邊7號紅褐磚金色鐵花、纜線鏽簷，銀門四信箱與左藍捲門
+      skin([193,185,168]);
+      post(F,.292*L,L*.48,gh,top,[126,84,68],.035);upper(pale,slate,null,.376,.762);upper(gold,ink,gold,.422,.296);for(let j=0;j<3;j++)strip(F,L*.347,.641*L,gh+.126+j*.241,ink,.185,.029);coil(.782,.381,[68,95,117]);slot(.31,.49,steel,slate);for(let j=0;j<4;j++)post(G,W*.431,.329,.667+.367*j,.821+.367*j,pale,.129);hood(brown);pipe(.063);
+      break;
+    }
+    case 'c88English': { // 米石大門框直壁燈、鮮綠招外語班玻璃門貼紅榜，平頂橫欄
+      skin([206,193,168]);
+      slot(.478,.841,slate,glass,.043,5);for(let i=0;i<3;i++)post(G,W*(.321+i*.121),.112*W,1.071,1.846,red,.134);for(let i=0;i<3;i++)post(G,W*(.321+i*.121),.089*W,1.132,1.797,white,.148);post(G,.053*W,.194,1.497,2.183,white,.177);strip(G,C,W-.069,gh-.061,slate,.161,.051);
+      break;
+    }
+    case 'c88RustedRoof': { // 灰白凸牆鏽斑簷、短白鐵窗和排氣孔，下橫欄窗堆白板與外露水管
+      skin([195,196,188]);
+      floors((y,i,h)=>row(i,y,h,M,L*(i?.868:.448),silver,slate,silver));strip(F,M,L*.943,gh+dy*.833,brown,.19,.129);for(let x of [.236,.395,.719])strip(F,x*L,.121*L,gh+dy*.834,pale,.2,.091);post(F,L*.837,.184,gh+.56*dy,gh+.62*dy,slate,.193);sash(.529,.801,slate);for(let j=0;j<4;j++)post(G,(.343+j*.103)*W,.087*W,.4,1.716+(j%3)*.232,white,.139);hood(silver);pipe(.109);strip(G,C,W-.061,gh-.272,pale,.378,.062);
+      break;
+    }
+    case 'c88RoundPink': { // 車道旁粉磚弧形陽台冷氣和白霧窗，下矮牆黑欄綠籬
+      skin([219,200,198]);
+      floors((y,i,h)=>{row(i,y,h,M,.728*L,pale,i?slate:silver);strip(F,M,L*.805,y+h*.131,[191,161,159],.159,h*.235);strip(F,M,L*.809,y+h*.373,ink,.174,.06);arc(F,M,L*.809,y+h*.743,.337,[174,153,147],.173)});air(.76,1);slot(.5,.789,steel,slate);hedge(.5,.958,1.913);grille(G,C,W*.947,.353,1.187,.186,ink,14);
+      break;
+    }
+    case 'c88Diecast': { // 米色石框壁燈、黑底模型車招與橫百葉，下黑框玻璃窗灰簾和成疊紙箱
+      skin([206,193,168]);
+      slot(.5,.818,ink,[51,55,56],.046,5);ribs(G,W*.733,W*.277,.124,1.87,steel,.094);for(let j=0;j<5;j++)strip(G,C,.818*W,1.93+.119*j,brown,.106,.068);for(let x of [.37,.47])for(let j=0;j<3;j++)post(G,x*W,.094*W,.067+.357*j,.406+.357*j,j===2?[187,153,101]:[211,182,136],.127);post(G,W*.052,.166,1.505,2.175,white,.172);strip(G,C,W-.069,gh-.061,slate,.161,.051);
+      break;
+    }
+    case 'c88BrownKitchen': { // 灰藍鋁窗銀籠，暗褐小館招與半開棕捲門、橫排餐點菜單
+      skin([189,185,180]);
+      floors((y,i,h)=>row(i,y,h,M,.864*L,slate,glass,i<2?steel:null));slot(.5,.903,brown,[52,42,39]);shutter(C,.882*W,[66,43,37],1.397,gh-1.061,.102);strip(G,C,.849*W,1.044,pale,.126,.345);for(let i=0;i<6;i++)post(G,(.151+i*.135)*W,.114*W,1.122,1.32,i%2?gold:red,.137);
+      break;
+    }
+    case 'c88SpiceRoll': { // 紅色滷味牌與深綠捲門、紅白布簷，白磚綠簷拱鐵窗外機及右側褐磚帶
+      skin([212,208,200]);
+      post(F,L*.097,.182*L,gh,top,[121,96,88],.032);upper(silver,glass,silver,.725,.583);arches(.726,.583,0,pale);strip(F,.583*L,.784*L,gh+dy*.825,[132,164,137],.201,.119);air(.584,1);air(.851,1);shutter(W*.573,.751*W,[35,56,60],.041,gh-1.08);awning(.53*W,.672*W,red,gh-1.063);strip(G,.53*W,.652*W,gh-1.306,pale,.379,.153);post(G,.137*W,.189,.072,gh-1.037,red,.128);
+      break;
+    }
+    case 'c88PinkStair': { // 粉紅梯間窄橫窗、拱形長鐵窗雙外機，綠簷下紅紙與銀捲門盆樹
+      skin([187,167,151]);
+      post(F,.817*L,.338*L,gh,top,[179,126,116],.032);floors((y,i,h)=>pane(F,.817*L,.284*L,y+.436*h,y+.671*h,.058,brown,ink));upper(silver,ink,silver,.587,.33);arches(.552,.33);air(.241);air(.466);slot(.807,.272,pale,slate);coil(.349,.539);hood([136,162,138]);plants(.183,.314,.472);post(G,.704*W,.133,1.073,1.668,red,.151);
+      break;
+    }
+    case 'c88CornerWire': { // 綠簷長鐵籠及外牆水平管線，底層黑窗晾衣、紅紙窄門盆栽
+      skin([188,180,164]);
+      mesh(steel,L*.891);strip(F,M,L*.92,gh+dy*.822,[124,155,116],.199,.079);strip(F,M,L-.073,gh+.201,silver,.074,.087);under(.651,.614,ink);sash(.236,.199,brown);post(G,.235*W,.167,1.495,1.941,red,.155);dry(.625,.412,1.386);plants(.115,.339);hood(steel);
+      break;
+    }
+    case 'c88BlueClothes': { // 綠棚紅邊、暗紅門前晾藍紅衣褲，銀長籠與褐鐵窗窄外機
+      skin([177,173,163]);
+      upper(steel,ink,silver,.652,.637);upper(brown,slate,brown,.219,.159);air(.477,1);strip(F,.633*L,.674*L,gh+.829*dy,green,.193,.089);post(F,.567*L,.224,gh+.42*dy,gh+.53*dy,red,.211);sash(.478,.807,slate);post(G,.818*W,.112*W,.097,2.157,[102,43,37],.118);dry(.528,.691,2.043);canvas([166,199,169],red);plants(.116);
+      break;
+    }
+    case 'c88CornerPillar': { // 米磚半高牆與褐腰帶、橫窗及紅磚門柱，銀色長窗籠左外機、上層綠簷
+      skin([197,179,152]);
+      upper(silver,slate,pale,.876);air(.842);shades([160,182,139]);slot(.585,.754,brown,ink,1.363,5);strip(G,.584*W,.76*W,1.218,[108,51,42],.128,.14);sash(.099,.146,slate);post(G,.19*W,.116,.02,gh-.25,[127,58,48],.167);hood(steel);
+      break;
+    }
+    case 'c88EnglishGate': { // 外語班另一入口、米石柱與玻璃雙扇門、綠楣及側邊窄黑捲門
+      skin([206,193,168]);
+      slot(.356,.574,ink,glass,.043,4);post(G,.356*W,.581*W,gh-1.061,gh-.33,[52,120,52],.134);post(G,.515*W,.089*W,.207,1.763,red,.104);coil(.834,.227,ink);strip(G,C,W-.069,gh-.061,slate,.161,.051);post(G,.679*W,.169,1.429,2.173,white,.177);
+      break;
+    }
+    case 'c88WingPane': { // 白磚銀籠與褐磚梯間窄橫窗，下左銀門暗紅簷、右銜接隔壁麵店深磚半牆玻璃窗
+      skin([183,172,161]);
+      post(F,.263*L,.465*L,gh,top,[138,108,103],.032);upper(slate,ink,null,.404,.268);upper(silver,slate,silver,.439,.739);air(.685);sash(.742,.43,steel);awning(.742*W,.468*W,red);slot(.266,.417,brown,glass,1.171);post(G,.266*W,.43*W,.044,1.163,[92,56,47],.092);strip(G,.266*W,.43*W,gh-.886,[183,48,49],.123,.646);
+      break;
+    }
+    case 'c88NoodleBrick': { // 巷左1號紅底白字麵店，白拱花欄盆栽與暗格柵，深磚窗台和右側開口
+      skin([224,218,207]);
+      upper(white,slate,pale,.887);arches(.886,.5,0,white,6);rack(.57,.623);if(n>1)for(let j=0;j<8;j++)strip(F,M,.899*L,gh+dy*(1.24+j*.066),slate,.187,.056);slot(.5,.911,brown,ink);post(G,.737*W,.424*W,.052,1.152,[94,58,46],.112);for(let j=0;j<6;j++)strip(G,.737*W,.419*W,.157+j*.167,[145,113,96],.14,.022);post(G,.071*W,.106,.389,1.814,red,.146);awning(C,W-.074,silver,gh-1.071);plants(.125);
+      break;
+    }
+    case 'c88JadePane': { // 白灰磚長窗轉折外推綠玻璃、黑立管與銀簷，深框玻璃門前盆樹
+      skin([191,191,188]);
+      floors((y,i,h)=>{row(i,y,h,M,.877*L,silver,[64,106,98]);post(F,.247*L,.274*L,y+.205*h,y+.795*h,[91,140,129],.096);strip(F,.247*L,.277*L,y+.501*h,slate,.119,.057)});post(F,.064*L,.113,gh,top,ink,.152);slot(.5,.87,slate,glass,.059,5);hood(steel);hedge(.625,.612,1.154);plants(.124,.253,.833);
+      break;
+    }
+    case 'c88RoseEntry': { // 粉磚弧形陽台左端外機、右側深窗帶，綠籬間灰欄門前雙階與柱燈
+      skin([215,194,192]);
+      floors((y,i,h)=>{row(i,y,h,.585*L,.699*L,pale,slate);pane(F,.109*L,.137*L,y+.036*h,y+.976*h,.073,ink,glass,1);strip(F,.588*L,.739*L,y+h*.136,[187,155,151],.168,.243*h);arc(F,.588*L,.726*L,y+h*.762,.288,[178,149,142],.185)});air(.826);air(.826,1);air(.826,2);sash(.531,.348,slate);hedge(.179,.315,1.877);hedge(.831,.287,1.522);post(G,.337*W,.212,.041,1.411,pale,.184);post(G,.337*W,.171,1.415,1.638,white,.193);for(let j=0;j<2;j++)strip(G,.528*W,.365*W,.036+j*.114,steel,.197-j*.031,.101);
+      break;
+    }
+  }
+}
+
+// 737 巷市場在地籍輪廓上連成一條長邊。由北往南分成十三開間，對正固定店格。
+// u 從街景右側量起，樓上、退縮的一樓分別使用自己的長度。
+function nhLaneD88(F,G,gh,top,bf,trim) {
+  const ash=[152,156,151], steel=[184,191,189], white=[229,228,217], ink=[39,44,47];
+  const glass=[64,88,94], pale=[187,207,207], moss=[69,111,82], jade=[59,117,103];
+  const cream=[209,196,171], tile=[175,127,111], red=[176,48,43], wood=[124,80,54], gold=[231,173,59];
+  const n=bf-1,dy=n?(top-gh)/n:0,m=F.L/2,c=G.L/2;
+  const bay=(f,k,count)=>({L:f.L/count,
+    face:(x,...rest)=>f.face(x+f.L*k/count,...rest),
+    box:(x,...rest)=>f.box(x+f.L*k/count,...rest)});
+  function glassRow(f,x,w,y,t,v,num,tint=glass,frame=steel) {
+    f.face(x,v,w,y,t,frame);
+    const a=w/num;
+    for(let i=0;i<num;i++) {
+      const u=x+(i+.5-num/2)*a;
+      f.face(u,v+.012,a-.05,y+.051,t-.051,tint);
+      f.face(u,v+.021,a-.09,t-.18,t-.095,pale);
+    }
+  }
+  function cooler(f,x,y,v=.14) {
+    f.box(x,v,.78,.24,y,y+.52,white);
+    f.face(x+.07,v+.133,.46,y+.055,y+.46,[89,92,88]);
+    for(let j=0;j<4;j++) f.face(x+.07,v+.144,.46,y+.116+j*.08,y+.14+j*.08,ash);
+    f.face(x-.28,v+.134,.1,y+.34,y+.396,glass);
+  }
+  function cage(f,x,w,y,t,cover,metal,arched=false) {
+    glassRow(f,x,w-.11,y,t,.066,Math.ceil(w/1.16));
+    f.box(x,.218,w,.413,y-.082,y,metal);
+    f.box(x,.265,w+.04,.478,t,t+.072,cover);
+    for(const s of [-1,1]) f.box(x+s*(w/2-.023),.22,.046,.41,y,t,metal);
+    const k=Math.ceil(w/.237);
+    for(let j=1;j<k;j++) f.face(x+w*(j/k-.5),.428,.026,y,t,metal);
+    for(const h of [y+.24,t-.27]) f.face(x,.437,w,h,h+.037,metal);
+    if(arched) {
+      const step=w/Math.max(1,Math.round(w/.95));
+      for(let z=step*.5;z<w;z+=step) {
+        f.face(x-w/2+z,.448,step*.65,t-.13,t-.087,metal);
+        for(const s of [-1,1]) f.face(x-w/2+z+s*step*.36,.453,.046,t-.24,t-.13,metal);
+      }
+    }
+  }
+  function shutter(f,x,w,y,t,paint) {
+    f.face(x,.082,w,y,t,paint);
+    for(let h=y+.08;h<t-.04;h+=.122) f.face(x,.099,w,h,h+.012,ink);
+  }
+  function pots(f,x,y,v) {
+    for(let j=-1;j<=1;j++) {
+      const u=x+j*.31;
+      f.box(u,v,.228,.21,y,y+.22,j?tile:cream);
+      f.box(u,v,.26,.24,y+.22,y+.43+(j+1)*.086,j?moss:jade);
+    }
+  }
+  function counter(g,x,w,accent,food,canopy) {
+    // 櫃體下留出腳輪，兩根立柱支撐攤頂燈箱。
+    for(const s of [-1,1]) {
+      const u=x+s*(w/2-.079);
+      g.box(u,.53,.124,.105,.03,.17,ink);
+      if(canopy) g.box(u,.55,.043,.043,1.02,1.94,steel);
+    }
+    g.box(x,.44,w,.55,.16,.94,steel);
+    g.face(x,.733,w-.084,.235,.856,accent);
+    g.box(x,.454,w+.05,.628,.94,1.025,white);
+    if(canopy) {
+      g.box(x,.455,w+.11,.655,1.94,2.31,accent);
+      g.face(x,.796,w-.04,1.981,2.267,white);
+      for(let j=-2;j<=2;j++) g.face(x+j*w*.175,.81,w*.13,2.025,2.206,j===0?accent:tile);
+    }
+    const step=w/5;
+    for(let k=-2;k<=2;k++) {
+      const u=x+k*step;
+      g.box(u,.458,step-.04,.43,1.025,1.093,ash);
+      g.box(u,.458,step-.09,.33,1.093,1.22+(k%2)*.042,food[k+2]);
+    }
+  }
+  if(trim==='d88Market') {
+    F.face(m,.018,F.L,gh,top,cream);
+    G.face(c,.024,G.L,0,gh,[61,57,53]);
+    for(let j=0;j<13;j++) {
+      const f=bay(F,j,13),g=bay(G,j,13),u=f.L/2,w=g.L/2;
+      const color=[red,gold,red,[196,119,133],pale,white,wood,red,steel,red,gold,wood,gold][j];
+      const hood=[2,3,4,8,11,12].includes(j)?jade:ash;
+      const rail=[1,3,4,6,8,10,12].includes(j)?white:steel;
+      for(const s of [-1,1]) {
+        f.face(u+s*f.L*.207,.032,f.L*.323,gh,top,tile);
+        g.box(w+s*(w-.105),.102,.2,.176,0,gh,j===12?gold:[126,77,62]);
+      }
+      f.box(.083,.079,.134,.123,gh,top,ash);
+      for(let r=0;r<n;r++) {
+        const y=gh+r*dy, t=y+dy-.365;
+        const long=j===5 || j===12 || (j===11 && r>0) || (r===1 && [0,1,2,9].includes(j));
+        if(j===5 && !r) {
+          f.face(u,.04,f.L-.5,y,t,[137,161,172]);
+          glassRow(f,u,f.L-.72,y+.12,t-.11,.058,5,glass,cream);
+          f.box(u,.365,f.L-.22,.70,y,y+.13,ash);
+          f.box(u,.69,f.L-.24,.052,y+1.10,y+1.16,steel);
+          for(let k=-12;k<=12;k++) f.face(u+k*.224,.721,.031,y+.13,y+1.10,steel);
+          pots(f,u+1.85,y+.13,.52);
+          for(let k=0;k<4;k++) f.face(u-1.85+k*.32,.55,.28,y+.41,y+1.32,k%2?tile:pale);
+        } else if(long) {
+          cage(f,u,f.L-.44,y+.61,t,hood,rail,true);
+          if(!r || j===9) pots(f,u-.93,y+.62,.24);
+        } else {
+          for(const s of [-1,1]) {
+            const x=u+s*f.L*.207;
+            if(j===2 && !r) {
+              f.box(x,.219,1.82,.39,y+.59,t,ash);
+              glassRow(f,x,1.75,y+.612,t-.027,.434,3,[77,103,101]);
+            } else if((j===11 && !r)||(j===10 && r===1)){
+              glassRow(f,x,1.56,y+.91,t,.07,2);
+              f.box(x,.195,1.8,.35,t,t+.064,ash);
+            } else cage(f,x,1.78,y+.76,t,hood,rail,!r && [0,6,8].includes(j));
+          }
+          if(!r && [2,4,6,8].includes(j)) {
+            cooler(f,u,y+.24);
+            if(j!==4) cooler(f,u,y+.84);
+          } else if(r && (r+j)%3===0) cooler(f,u-1.23,y+.106);
+        }
+      }
+      // 跨戶外線與接縫、鐵皮短簷，攤車外緣仍在騎樓內側。
+      f.face(u,.192,f.L,gh+.133,gh+.17,ink);
+      f.face(u,.198,f.L,gh+.24,gh+.279,ink);
+      g.box(w,.415,g.L-.04,.796,gh-1.224,gh-1.104,j===12?gold:ash);
+      if(j===7) {
+        glassRow(g,w,g.L-.54,.046,gh-1.25,.062,4,cream,ink);
+        for(const s of [-1,1]) {
+          const x=w+s*.826;
+          g.box(x,.49,1.59,.637,.08,.88,red);
+          g.box(x,.505,1.64,.664,.88,.96,steel);
+          for(let k=0;k<6;k++){
+            const a=x+(k-2.5)*.25;
+            g.box(a,.5,.203,.31,.96,1.03,[pale,moss,white,tile,white,gold][k]);
+            for(let r=0;r<5;r++) g.face(a,.134,.175,1.11+r*.236,1.308+r*.236,[red,white,glass,gold,jade][(k+r)%5]);
+          }
+        }
+      } else if(j===4 || j===5) {
+        glassRow(g,w,g.L-.54,.042,gh-1.27,.053,5,j===4?[123,160,168]:glass);
+        if(j===5) for(let k=0;k<8;k++) g.box(w-1.83+k*.302,.334,.262,.42,.12,1.46+(k%3)*.166,[tile,white,moss,pale][k%4]);
+        else {
+          g.face(w-.93,.11,.65,.99,2.05,white);
+          g.face(w-.93,.124,.47,1.68,1.83,jade);
+          g.box(w+1.37,.32,1.46,.48,.04,1.19,white);
+        }
+      } else {
+        if([6,9,10,11].includes(j)) shutter(g,w,g.L-.54,j===9?.72:.028,gh-1.25,j===10?ash:[35,77,80]);
+        else glassRow(g,w,g.L-.54,.05,gh-1.26,.064,4,j===12?wood:glass);
+        const food=j===0?[moss,cream,jade,white,gold]:j===3?[tile,pale,white,tile,white]:[wood,gold,tile,cream,wood];
+        if(j===12) {
+          g.box(w,.398,3.12,.59,.055,1.18,ash);
+          for(let k=-1;k<=1;k++) g.box(w+k*.825,.39,.62,.45,1.18,1.47,steel);
+          for(let k=-3;k<=3;k++) g.face(w+k*.52,.174,.48,1.82,2.22,k%2?gold:white);
+        } else {
+          counter(g,w+(j%2?.96:-.96),2.18,color,food,true);
+          if(j<=2||j===6||j===10) counter(g,w+(j%2?-1.4:1.4),1.85,j===1?red:wood,food,false);
+          else pots(g,w+(j%2?-1.65:1.65),.09,.47);
+        }
+      }
+    }
+    return;
+  }
+  if(trim==='d88Church') {
+    F.face(m,.02,F.L,gh,top,white);
+    G.face(c,.02,G.L,0,gh,white);
+    for(let i=0;i<n;i++) {
+      const y=gh+i*dy;
+      F.box(m*1.255,.16,F.L*.67,.28,y+.42,y+dy-.42,ink);
+      glassRow(F,m*1.255,F.L*.65,y+.56,y+dy-.57,.337,6,[53,71,78],ink);
+    }
+    glassRow(F,m*.21,F.L*.193,gh+.05,top-.1,.062,3,glass,ink);
+    F.box(m*.637,.18,.144,.15,gh+.63,gh+3.61,red);
+    F.box(m*.637,.19,1.47,.15,gh+2.52,gh+2.69,red);
+    glassRow(G,c,G.L-.59,.07,gh-.34,.056,8,[98,43,49],ink);
+    glassRow(G,c*.38,G.L*.28,.07,gh-.41,.096,3,glass,ink);
+    G.box(c*1.238,.223,G.L*.62,.369,gh-.91,gh-.27,[193,109,118]);
+    return;
+  }
+  const cafe=trim==='d88Coffee',side=trim==='d88Side',rack=trim==='d88Rack';
+  const yard=trim==='d88Yard',stall=trim==='d88Stall',iron=trim==='d88Iron';
+  if(cafe||side||rack||yard||stall||iron) {
+    F.face(m,.015,F.L,gh,top,stall||iron?white:cafe?[209,187,172]:yard?[174,170,160]:cream);
+    G.face(c,.018,G.L,0,gh,stall?ash:ink);
+    if(stall) {
+      for(let i=1;i<=4;i++) F.face(i*F.L/5,.043,.043,gh,top,ash);
+      F.box(m,.092,F.L,.153,gh+.17,gh+.37,ash);
+      G.box(c,.471,G.L-.08,.9,gh-.72,gh-.56,jade);
+      G.face(c,.94,G.L-.08,gh-.9,gh-.71,[79,125,167]);
+      for(let j=-2;j<=2;j++) G.box(c+j*.656,.46,.635,.58,.067,.68+(j%2)*.14,j%2?cream:wood);
+      return;
+    }
+    for(let r=0;r<n;r++) {
+      const y=gh+dy*r;
+      if(cafe) {
+        F.box(m*.49,.204,F.L*.422,.37,y+.49,y+dy-.19,white);
+        glassRow(F,m*.49,F.L*.39,y+.77,y+dy-.33,.398,6);
+        cage(F,m*1.453,F.L*.44,y+.636,y+dy-.32,ash,steel,true);
+        if(!r) pots(F,m*1.62,y+.64,.24);
+      } else if(side) {
+        for(const s of [-1,1]) cage(F,m+s*m*.49,m*.731,y+.72,y+dy-.38,jade,steel,true);
+        cooler(F,m,y+.31);
+      } else {
+        cage(F,m,F.L-.61,y+.754,y+dy-.39,rack||yard?jade:ash,iron?steel:white,rack);
+        cooler(F,m-.63,y+.107);
+        if(yard) cooler(F,m+.29,y+.107);
+        if(!r && (yard||iron)) for(let j=0;j<4;j++) F.face(m-1.16+j*.506,.286,.367,y+1.26,y+1.97,j%2?white:pale);
+      }
+    }
+    if(cafe) {
+      glassRow(G,c*.493,G.L*.452,.08,gh-.23,.077,6);
+      G.box(c*1.5,.511,c-.123,.97,gh-1.35,gh-1.16,[33,78,55]);
+      for(let j=0;j<6;j++) G.box(c+.47+j*(c-.94)/5,.708,.033,.048,.04,.84,ink);
+      G.box(c*1.5,.71,c-.255,.054,.841,.895,ink);
+      pots(G,c*1.3,.06,.843);
+      G.box(c*1.822,.746,.84,.234,1.09,2.017,ink);
+      for(let j=-2;j<=2;j++) G.face(c*1.822,.88,.94-Math.abs(j)*.13,1.59+j*.155,1.74+j*.155,cream);
+    } else if(side) {
+      F.box(.171,.156,.083,.121,gh,top,ash);
+      G.box(c,.518,G.L-.11,.939,gh-.71,gh-.56,jade);
+      G.face(c,.996,G.L-.12,gh-.89,gh-.694,cream);
+      glassRow(G,c,G.L-.4,.13,gh-1.05,.06,6);
+      G.face(c*1.57,.124,.29,.95,1.41,red);
+      G.box(c*1.22,.285,1.34,.49,.066,.911,gold);
+      for(let j=0;j<2;j++) G.box(c*1.544+.476*j,.509,.31,.31,.053,.451,[202,95,43]);
+      cooler(G,c*.31,1.93,.237);
+    } else if(rack) {
+      G.box(c,.461,G.L-.12,.839,gh-.63,gh-.48,jade);
+      for(let k=0;k<3;k++) G.box(c,.19+.211*k,1.76,.205,.012,.37-k*.11,white);
+      glassRow(G,c,G.L-.4,.373,gh-.83,.046,4);
+      for(const s of [-1,1]) {
+        const x=c+s*1.61;
+        G.box(x,.44,1.31,.064,1.67,1.734,steel);
+        for(let j=-2;j<=2;j++) G.box(x+j*.24,.44,.211,.31,.51+j*.047,1.67,[jade,white,tile,cream,red][j+2]);
+      }
+    } else {
+      glassRow(G,c,G.L-.33,.07,gh-.45,.062,4);
+      for(let k=-7;k<=7;k++) G.face(c+(c-.24)*k/7,.127,.047,.09,gh-.5,steel);
+      G.box(c,.289,G.L-.14,.529,gh-.4,gh-.24,iron?tile:ash);
+    }
+    return;
+  }
+  if(trim==='d88East'||trim==='d88Fan'||trim==='d88Kind'||trim==='d88Noodles') {
+    const fan=trim==='d88Fan',school=trim==='d88Kind',east=trim==='d88East',noodle=trim==='d88Noodles';
+    F.face(m,.016,F.L,gh,top,[212,209,199]);
+    G.face(c,.014,G.L,0,gh,fan||school?[188,184,170]:ink);
+    for(let r=0;r<n;r++) {
+      const y=gh+r*dy;
+      F.face(m,.102,F.L,y+.33,y+.383,ink);
+      if(east) {
+        for(let j=0;j<3;j++) cage(F,m*(.56+j*.563),1.48,y+.58,y+dy-.612,r?ash:white,white,!r);
+        if(!r) cooler(F,m*1.42,y+.023);
+      } else if(school) {
+        glassRow(F,m*1.23,.674,y+1.08,y+dy-.82,.061,1,glass,ash);
+        cage(F,m*.885,1.688,y+.584,y+dy-.66,ash,steel);
+        F.box(m*.885,.291,1.94,.55,y+dy-.62,y+dy-.51,ash);
+        if(!r) cooler(F,m*.885,y+.012);
+      } else if(fan) {
+        cage(F,m*.671,1.28,y+.584,y+dy-.74,ash,steel,true);
+        glassRow(F,m*1.529,.62,y+1.05,y+dy-.65,.064,1);
+      } else {
+        pots(F,m*1.891,y+.228,.345);
+        for(let j=0;j<4;j++) {
+          const x=m*(.241+j*.405);
+          cage(F,x,j===1?.82:1.28,y+.744,y+dy-.79,r?jade:ash,steel);
+        }
+        cage(F,m*1.852,1.22,y+.864,y+dy-.32,jade,steel);
+      }
+    }
+    if(east) {
+      G.face(c,.051,G.L,.01,gh,[141,72,54]);
+      shutter(G,c*.589,G.L*.472,.038,gh-.67,[142,137,123]);
+      glassRow(G,c*1.478,G.L*.344,.055,gh-.68,.064,6);
+      G.box(c,.351,G.L-.08,.658,gh-.651,gh-.415,[132,121,100]);
+      G.box(c*.142,.482,G.L*.14,.881,gh-.793,gh-.664,jade);
+      G.face(c*.256,.15,.421,.16,gh-.68,red);
+    } else if(noodle) {
+      G.box(c,.45,G.L-.1,.872,gh-1.26,gh-1.09,[82,88,87]);
+      glassRow(G,c*.691,G.L*.35,.041,gh-1.33,.066,5,glass,cream);
+      G.box(c*.329,.167,.128,.234,.018,gh-1.27,ash);
+      G.box(c*.922,.384,1.28,.61,.81,1.011,steel);
+      G.face(c*.922,.706,.934,.873,.973,ash);
+      G.box(c*.922,.188,.049,.047,1.012,1.36,steel);
+    } else {
+      glassRow(G,c*(fan?.573:.88),1.32,.81,2.163,.064,3);
+      const x=fan?c*1.43:c*1.472;
+      G.box(x,.148,.086,.104,.042,gh,ash);
+      cooler(G,x,gh-.839,.261);
+      cooler(G,c*(fan?1.02:.88),gh-.767,.282);
+      if(school) G.face(c*.194,.184,1.75,gh-1.09,gh-.131,[191,157,163]);
+    }
+    return;
+  }
+  if(trim==='d88Burger'||trim==='d88Piano') {
+    const breakfast=trim==='d88Burger',k=breakfast?.552:1.464;
+    F.face(m,.019,F.L,gh,top,cream);
+    G.face(c,.026,G.L,0,gh,ink);
+    for(let r=0;r<n;r++) {
+      const y=gh+r*dy;
+      if(!r) {
+        const v=breakfast?.45:.143;
+        F.box(m*k,v/2,m*.893,v-.02,y+.635,y+dy-.491,breakfast?white:ash);
+        glassRow(F,m*k,m*.857,y+.772,y+dy-.61,v+.02,5,glass,breakfast?white:ash);
+      } else {
+        cage(F,m*k,m*.904,y+.595,y+dy-.477,jade,breakfast?steel:white,!breakfast);
+        if(!breakfast) pots(F,m*k+.62,y+.64,.258);
+      }
+      cage(F,m*(2-k),m*.766,y+.721,y+dy-.482,ash,steel);
+      cooler(F,m*(2-k),y+.119);
+    }
+    if(breakfast) {
+      shutter(G,c*1.485,c*.86,.025,gh-.67,[110,107,98]);
+      G.face(c*1.144,.116,.45,.21,gh-.862,red);
+    } else {
+      glassRow(G,c*1.479,c*.89,.04,gh-1.13,.055,5,glass,[102,65,66]);
+      shutter(G,c*1.135,c*.337,.022,gh-1.14,[40,72,70]);
+      G.face(c*1.821,.118,.812,.051,gh-1.122,[121,42,46]);
+      for(let i=0;i<8;i++) G.face(c*1.461+i*.254,.118,.21,1.32,1.67,white);
+      shutter(G,c*.465,c*.817,.041,gh-.661,[75,74,66]);
+    }
+    return;
+  }
+  if(trim==='d88Vent'||trim==='d88Rust') {
+    const vent=trim==='d88Vent';
+    F.face(m,.017,F.L,gh,top,vent?[204,200,191]:cream);
+    G.face(c,.018,G.L,0,gh,ink);
+    for(let i=0;i<n;i++) {
+      const y=gh+i*dy;
+      cage(F,m*1.514,m*.739,y+.608,y+dy-.423,vent?ash:jade,vent?ink:steel);
+      if(vent && !i) {
+        F.box(m*.852,.133,m*.404,.206,y+.565,y+dy-.393,white);
+        for(let j=0;j<13;j++) F.face(m*.852,.254,m*.373,y+.64+j*.155,y+.715+j*.155,ash);
+      } else glassRow(F,m*.852,m*.265,y+.918,y+dy-.804,.061,2);
+      glassRow(F,m*.394,m*.472,y+.702,y+dy-.409,.076,3,glass,ink);
+      cooler(F,m*.817,y+.017);
+    }
+    if(vent) {
+      shutter(G,c*.582,c*.987,.08,gh-.539,steel);
+      for(let j=0;j<5;j++) for(let i=0;i<12;i++) G.face(c*(.156+i*.075),.112,.116,gh-1.39+j*.151,gh-1.343+j*.151,ink);
+      glassRow(G,c*1.522,c*.882,1.37,gh-.613,.077,6);
+      G.face(c*1.522,.062,c*.882,.043,1.37,ash);
+      pots(G,c*1.46,.06,.445);
+    } else {
+      cage(G,c*1.372,c*1.124,.23,gh-.638,ash,steel,true);
+      shutter(G,c*.396,c*.706,.051,gh-.649,[128,104,81]);
+      G.box(c*.396,.259,c*.749,.477,gh-.644,gh-.402,[98,119,100]);
+    }
+    return;
+  }
+  if(trim.startsWith('d88Lot')) {
+    const north=trim==='d88LotNorth', gate=trim==='d88LotGate';
+    const d=G.depth, L=G.L, iron=[51,49,48], brick=[136,62,49], grey=[90,89,82];
+    const solid=(x,z,w,depth,h,tint)=>{
+      G.box(x,z,w,depth,.036,h,tint);
+      G.solid(x,z,w,depth,h);
+    };
+    if(trim==='d88LotShed') {
+      solid(c,c,L,L,2.01,ash);
+      G.box(c,c,L,L,2.01,2.94,[109,126,86]);
+      for(let j=1;j<24;j++) G.face(L*j/24,L+.016,.024,2.02,2.93,moss);
+      G.box(c,c+.1,L,L+.2,2.94,3.05,wood);
+      for(let j=0;j<5;j++) G.face(c+.49,L+.022,1.92,.75+j*.18,.91+j*.18,steel);
+      pots(G,.56,.04,L+.16);
+      return;
+    }
+    if(trim.startsWith('d88LotSite')) {
+      // 19 弄 4 至 14 號，前排鐵網、局部擋板，施工架往後退至同一條線。
+      const v=d-.16, pole=trim.endsWith('Pole'), tree=trim.endsWith('Tree');
+      G.solid(c,v,L,.082,1.63);
+      for(const y of [.2,.96,1.57]) G.box(c,v,L,.04,y,y+.037,wood);
+      for(let i=0;i<3;i++) G.box(.05+(L-.1)*i/2,v,.057,.057,.042,1.77,i===1?ash:iron);
+      for(let i=0;i<16;i++) {
+        const x=i*L/16;
+        for(const s of [0,1]) G.panel([[x+s*.29,v+.025,.12],[x+s*.29+.016,v+.025,.12],
+          [x+(1-s)*.29+.016,v+.025,1.59],[x+(1-s)*.29,v+.025,1.59]],grey);
+      }
+      if(tree||pole) {
+        const x=tree?c+.54:c-.62;
+        if(tree) solid(c,v-.17,L,.074,.59,[135,151,113]);
+        if(pole) {
+          solid(.73,d-1.14,.22,.22,3.58,grey);
+          for(let j=0;j<4;j++) G.face(.73,d-1.012,.22,.18+j*.38,.37+j*.38,cream);
+        }
+        solid(x,2,.23,.26,2.64,wood);
+        for(let j=-2;j<=2;j++) G.box(x+j*.61,2+j*.13,1.03,1.26,1.47+Math.abs(j)*.1,3.57-.15*j*j,j%2?moss:[52,89,47]);
+        return;
+      }
+      const screen=trim.endsWith('Screen')||trim.endsWith('East');
+      solid(c,d-1.63,L,.12,screen?2.09:1.12,screen?steel:ash);
+      if(screen) {
+        for(let j=1;j<29;j++) G.face(j*L/29,d-1.551,.023,.04,2.07,ash);
+        G.box(c,d-1.51,.077,.066,.038,2.14,grey);
+        G.box(c,d-1.51,.106,.089,2.14,2.23,red);
+      }
+      if(!n) return;
+      const lift=trim.endsWith('Lift'), z=d-5.93;
+      solid(c,z/2,L,z,gh,ink);
+      for(const s of [-1,1]) G.box(c+s*(c-.17),z+.15,.34,.3,.039,gh,ash);
+      if(lift) {
+        G.box(c,z+.42,2.34,.75,.038,2.94,red);
+        for(let j=1;j<13;j++) G.face(c,z+.812,1.68,.31+j*.17,.36+j*.17,brick);
+      }
+      F.box(c,z/2,L,z,gh,top,[48,66,85]);
+      for(let j=0;j<n;j++) {
+        const y=gh+j*dy;
+        F.face(c,z+.02,L,y,y+dy-.08,j<3?[48,111,181]:[56,83,114]);
+        F.box(c,z+.067,L,.07,y,y+.058,grey);
+        if(lift) {
+          F.face(c,z+.114,2.4,y,y+dy,ink);
+          F.box(c,z+.29,1.73,.3,y+.06,y+dy-.1,brick);
+          F.face(c,z+.45,1.51,y+.24,y+2.71,[69,44,39]);
+          F.face(c,z+.464,.072,y+.09,y+2.85,red);
+        } else if(j<3) for(let k=0;k<6;k++) for(let r=0;r<3;r++)
+          F.face((k+.5)*L/6,z+.042,.132,y+.43+r*1.03,y+.59+r*1.03,[26,71,116]);
+      }
+      for(let k=0;k<5;k++) F.box(.04+(L-.08)*k/4,z+.171,.049,.04,gh,top,ash);
+      for(const y of [gh+.19,gh+dy*2]) {
+        F.box(c,z+.78,L,1.48,y,y+.055,grey);
+        F.box(c,z+1.49,L,.059,y+.49,y+.54,steel);
+        for(let k=1;k<5;k++) F.box(k*L/5,z+1.49,.038,.038,y+.055,y+.49,ash);
+      }
+      return;
+    }
+    if(trim==='d88LotPass') {
+      for(const s of [-1,1]) {
+        const x=c+s*(c-.65);
+        solid(x,d/2,1.3,d,2.82,s===1?cream:steel);
+        G.box(x,d/2,1.3,d,2.82,3.18,grey);
+        for(let i=1;i<6;i++) G.face(x-.65+i*.215,d+.016,.025,.04,2.78,ash);
+      }
+      G.box(c,d-1.87,L-2.51,3.62,2.71,2.79,steel);
+      for(let i=0;i<5;i++) G.box(c,d-.14-i*.83,L-2.54,.067,2.64,2.71,iron);
+      return;
+    }
+    if(trim==='d88LotRamp') {
+      const z=d-1.78;
+      solid(.095,z,.19,.52,3.25,brick);
+      solid(L-.095,z,.19,.28,3.25,iron);
+      G.box(c,z,L,.41,2.83,3.25,gold);
+      G.face(c,z+.22,L-.08,2.89,3.18,ink);
+      // 黃色限高框上保留停車識別和兩個方向箭頭。
+      G.face(c,z+.239,.34,2.904,3.166,[37,90,161]);
+      G.face(c+.066,z+.255,.043,2.924,3.147,white);
+      G.face(c,z+.256,.143,3.106,3.147,white);
+      G.face(c-.066,z+.255,.043,3.023,3.122,white);
+      G.face(c,z+.256,.143,3.006,3.047,white);
+      for(const s of [-1,1]) {
+        const x=c+s*L*.25;
+        G.face(x,z+.249,.042,2.935,3.143,gold);
+        for(let i=0;i<4;i++) G.face(x,z+.258,.21-i*.05,3.022+s*i*.027,3.049+s*i*.027,gold);
+      }
+      solid(c,z-1.12,.32,4.43,.174,cream);
+      for(let j=0;j<2;j++) {
+        const v=z+.43-j*2.71;
+        solid(c,v,.291,.314,1.07,gold);
+        G.face(c,v+.172,.253,.69,.94,ink);
+        G.box(c,v,.106,.107,1.07,1.45,iron);
+        G.box(c,v,.203,.203,1.45,1.63,j?red:jade);
+      }
+      return;
+    }
+    if(trim==='d88LotYard') {
+      solid(c,d-.28,L,.27,.69,grey);
+      for(let j=0;j<5;j++) G.box(.07+j*(L-.14)/4,d-.28,.055,.055,.69,1.75,iron);
+      for(let j=0;j<6;j++) G.box(c,d-.222,L,.041,.77+.18*j,.815+.18*j,ink);
+      solid(.86,d-1.63,1.29,.8,1.37,moss);
+      G.box(.86,d-1.63,1.38,.85,1.37,1.51,jade);
+      for(const s of [-1,1]) solid(c+s*(c-.16),3.78,.082,.08,2.61,ash);
+      G.box(c,2,L,3.94,2.61,2.73,steel);
+      pots(G,L-.65,.052,d-.92);
+      return;
+    }
+    if(trim==='d88LotGuard') {
+      // 麗山街 105 巷。深磚門柱間留出人行入口，警衛亭前有突出的大棚。
+      const v=d-1.07;
+      solid(1.09,v-1,1.98,1.91,2.11,cream);
+      glassRow(G,1.09,1.75,.79,1.71,v,3);
+      G.box(1.09,v-.81,2.16,2.2,2.11,2.21,grey);
+      cooler(G,.72,.11,v+.14);
+      G.box(.72,v+.18,.87,.51,.72,.77,moss);
+      for(const u of [.12,2.18,3.59,L-.12]) solid(u,v+.64,.236,.251,1.78,grey);
+      for(let j=0;j<8;j++) G.box(4.05+(j-3.5)*.104,v+.61,.042,.044,.043,1.69,ink);
+      G.solid(4.05,v+.61,.9,.054,1.69);
+      for(const u of [.17,2.26]) G.box(u,v+.55,.071,.08,1.65,2.58,steel);
+      G.box(1.26,v-.76,2.49,3.04,2.58,2.68,iron);
+      return;
+    }
+    if(trim==='d88LotFold') {
+      // 104 和 110 號之間的鐵花門，中央三個圓盤各有八道放射鐵件。
+      const v=d-.48;
+      for(const s of [-1,1]) solid(c+s*(c-.12),v,.22,.32,2.33,tile);
+      G.solid(c,v,L-.35,.105,2.08);
+      for(const h of [.12,.38,1.82,2.03]) G.box(c,v,L-.374,.068,h,h+.052,ink);
+      for(let j=0;j<=6;j++) G.box(.23+j*(L-.46)/6,v,.048,.077,.14,2.11,ink);
+      const w=(L-.46)/3;
+      for(let j=-1;j<=1;j++) {
+        const x=c+j*w;
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4,dx=Math.sin(a)*w*.49,dy=Math.cos(a)*.71;
+          const scale=.023/Math.hypot(dx,dy), nx=dy*scale, ny=-dx*scale;
+          G.panel([[x-nx,v+.052,1.08-ny],[x+nx,v+.052,1.08+ny],
+            [x+dx+nx,v+.052,1.08+dy+ny],[x+dx-nx,v+.052,1.08+dy-ny]],ink);
+        }
+        for(let i=-3;i<=3;i++) G.face(x,v+.064,.445-.034*i*i,1.04+i*.065,1.105+i*.065,ink);
+      }
+      for(let i=0;i<7;i++) G.box(c,i+.82,L-.21,.98,.039,.052,cream);
+      solid(c,.251,L-.15,.35,2.09,ash);
+      return;
+    }
+    if(trim==='d88LotPalm') {
+      // 灰磚花台與綠頂管理亭。右側留出車道深度，巷底以鐵網收口。
+      const x=L-1.23;
+      solid(x,d-1.87,2.34,3.51,.82,grey);
+      for(let i=0;i<6;i++) G.face(x,d-.104,2.31,.12*i+.103,.12*i+.12,ash);
+      for(let i=0;i<3;i++) G.box(x+(i-1)*.704,d-.693,.684,.933,.82,1.26+.131*i,moss);
+      G.box(x,d-1.24,.119,.156,.82,3.14,wood);
+      for(const s of [-1,1]) for(const h of [2.25,2.75,3.19])
+        G.panel([[x,d-1.23,h-.26],[x+s*.91,d-1.19,h+.12],[x+s*.69,d-1.27,h+.31],[x,d-1.23,h-.09]],moss);
+      solid(x,d-4.43,1.956,1.75,1.03,cream);
+      G.box(x,d-4.43,1.905,1.66,1.03,2.53,glass);
+      glassRow(G,x,1.88,1.06,2.48,d-3.585,3);
+      G.box(x,d-4.43,2.266,2.051,2.53,2.72,jade);
+      G.solid(c,.267,L,.34,2);
+      for(let i=0;i<=18;i++) G.box(.04+i*(L-.08)/18,.28,.046,.079,.04,2.08,jade);
+      for(let i=0;i<6;i++) G.box(c,.281,L,.063,.29+i*.344,.32+i*.344,jade);
+      return;
+    }
+    function wall(a,b) {
+      solid((a+b)/2,d-.17,b-a,.31,.786,[69,67,60]);
+      G.box((a+b)/2,d-.17,b-a,.332,.786,.825,[119,115,99]);
+      G.face((a+b)/2,d-.007,b-a,.041,.13,[71,77,53]);
+    }
+    if(gate) {
+      wall(0,c-2.52); wall(c+2.52,L);
+      for(const s of [-1,1]) solid(c+s*2.52,d-.207,.12,.224,2.86,brick);
+      G.box(c,d-.209,5.19,.237,2.23,2.86,[87,70,62]);
+      G.box(c,d-.317,5.48,.619,2.86,2.94,iron);
+      for(let i=0;i<5;i++) G.face(c,d-.078,5.02,2.277+i*.107,2.302+i*.107,iron);
+      G.face(c+2.516,d-.08,.103,.93,1.54,white);
+    } else wall(0,L);
+    if(north) {
+      G.box(.9,d-.153,.078,.079,.826,2.91,steel);
+      G.box(.9,d-.114,.57,.119,2.18,2.939,white);
+      G.face(.9,d-.04,.37,2.468,2.875,[39,86,155]);
+      G.face(.934,d-.023,.048,2.498,2.83,white);
+      G.face(.873,d-.018,.132,2.792,2.831,white);
+      G.face(.873,d-.016,.132,2.672,2.717,white);
+      G.face(.82,d-.021,.044,2.687,2.798,white);
+    }
+    // 黃線與不同朝向的停放車輛。中段保留兩個空車格。
+    const spaces=Math.round(L/2.83);
+    for(let j=0;j<=spaces;j++) {
+      if(gate&&j===2) continue;
+      G.box(.042+j*(L-.084)/spaces,d-3.15,.075,5.17,.039,.054,[203,169,96]);
+    }
+    solid(c,.14,L,.265,1.15,grey);
+    if(!north&&!gate) return;
+    for(let i=0;i<spaces;i++) {
+      if(gate && i!==0 && i!==spaces-1) continue;
+      const x=(i+.5)*L/spaces, z=d-3.22, paint=[ash,[66,76,91],white,[119,120,124]][i%4];
+      G.solid(x,z,1.86,4.44,1.47);
+      G.box(x,z,1.86,4.42,.235,.91,paint);
+      for(const s of [-1,1]) {
+        for(const t of [-1,1]) G.box(x+s*.856,z+t*1.45,.235,.58,.048,.523,ink);
+        G.box(x+s*.66,z+2.228,.42,.061,.64,.816,i%2?white:red);
+        G.panel([[x-.88,z+s*1.82,.91],[x+.88,z+s*1.82,.91],[x+.79,z+s*1.074,1.39],[x-.79,z+s*1.074,1.39]],ink);
+        G.panel([[x+s*.88,z-1.82,.91],[x+s*.88,z+1.82,.91],[x+s*.79,z+1.074,1.39],[x+s*.79,z-1.074,1.39]],glass);
+      }
+      G.box(x,z,1.66,2.22,1.39,1.474,paint);
+      G.face(x,z+2.235,.452,.39,.57,white);
+    }
+    return;
+  }
+  if(trim==='d88Pink') {
+    F.face(m,.018,F.L,gh,top,[204,174,167]);
+    F.box(m*.833,.244,m*.755,.452,gh+.414,top-.643,[211,196,177]);
+    glassRow(F,m*.833,m*.727,gh+1.05,top-.771,.483,3,glass,white);
+    cage(F,m*1.605,m*.551,gh+.95,top-.722,ash,steel);
+    G.face(c,.023,G.L,0,gh,tile);
+    glassRow(G,c,G.L-.51,.184,gh-.33,.074,6);
+    G.box(c,.33,G.L-.03,.595,gh-.407,gh-.28,[119,144,116]);
+    G.box(c,.555,G.L,.174,.021,1.85,[172,106,85]);
+    for(let k=0;k<5;k++) G.face(G.L*(k+.5)/5,.662,G.L*.151,1.364,1.727,cream);
+    for(let k=1;k<12;k++) G.face(c,.673,G.L,k*.146,k*.146+.016,wood);
+    return;
+  }
+  if(trim==='d88Tin'||trim==='d88TinDoor') {
+    const door=trim==='d88TinDoor';
+    F.face(m,.02,F.L,gh,top,door?[178,159,140]:[156,142,131]);
+    for(let r=0;r<n;r++) {
+      const y=gh+dy*r;
+      if(door) {
+        for(const [pos,w] of [[.41,.68],[1.25,.31],[1.685,.26]]) cage(F,m*pos,m*w,y+.844,y+dy-.62,jade,steel);
+      } else {
+        if(r===1) cage(F,m*.581,m*1.04,y+.59,y+dy-.4,jade,steel);
+        else {
+          cage(F,m*.29,m*.41,y+.82,y+dy-.349,jade,steel);
+          cage(F,m*.958,m*.273,y+.995,y+dy-.46,ash,steel);
+        }
+        F.face(m*1.564,.045,m*.783,y,y+dy,ash);
+        F.box(m*1.53,.16,.106,.176,y,y+dy,steel);
+      }
+      if(!r) {
+        cooler(F,m*.394,y+.147);
+        cooler(F,m*(door?1.185:.963),y+.117);
+        F.face(m,.124,F.L,y+.079,y+.109,ink);
+      }
+    }
+    G.face(c,.047,G.L,0,gh,[151,112,76]);
+    for(let x=.071;x<G.L;x+=.123) G.face(x,.059,.026,.039,gh,wood);
+    G.box(c,.29,G.L,.531,gh-.522,gh-.41,door?[124,62,55]:moss);
+    if(door) {
+      G.face(c*.857,.076,.921,.026,2.43,wood);
+      G.face(c*.857,.09,.69,1.692,2.22,gold);
+      G.face(c*.857,.107,.47,1.765,2.138,ash);
+      G.face(c*.857,.09,.843,.031,.408,moss);
+    } else {
+      G.face(c*.767,.083,1.892,.084,1.558,white);
+      glassRow(G,c*.523,1.136,.921,2.34,.092,3,jade,moss);
+      for(const x of [.551,.623]) G.box(c*x,.156,.297,.137,2.653,2.948,ink);
+    }
+    return;
+  }
+  const flats=trim==='d88Flats', half=trim==='d88Half', strip=trim==='d88Strip', blue=trim==='d88Blue', vegan=trim==='d88Vegan';
+  if(flats||half||strip||blue||vegan) {
+    F.face(m,.017,F.L,gh,top,flats?white:strip?ash:cream);
+    G.face(c,.023,G.L,0,gh,flats||half?cream:ink);
+    for(let r=0;r<n;r++) {
+      const y=gh+r*dy,t=y+dy-.42;
+      if(flats) {
+        glassRow(F,m,m*.981,y+.61,t,.057,3,glass,white);
+        F.box(m,.221,m*1.028,.398,y+.414,y+.637,white);
+        for(const s of [-1,1]) {
+          const x=m*(1+s*.715);
+          glassRow(F,x,.749,y+1.24,t-.127,.088,1);
+          F.box(x,.149,.911,.272,t-.102,t-.035,ash);
+          if(!r) cooler(F,x,y+.513);
+        }
+      } else if(vegan) {
+        cage(F,m*1.502,m*.87,y+.768,t,r%2?jade:cream,r===1?steel:white,!r);
+        if(!r) pots(F,m*1.568,y+.77,.242);
+        if(r===2) {
+          F.box(m*.452,.189,m*.678,.322,y+.681,t,ash);
+          glassRow(F,m*.452,m*.653,y+.802,t-.124,.361,5,glass,white);
+        } else cage(F,m*.452,m*.665,y+.726,t,r===3?jade:ink,ash);
+        F.face(m*.992,.052,m*.149,y,y+dy,[115,101,89]);
+      } else {
+        const count=strip?4:1;
+        for(let j=0;j<count;j++) {
+          const f=bay(F,j,count),x=f.L*.5;
+          if(half&&r===1 || strip&&!r) {
+            f.box(x,.213,f.L-.11,.396,y+.644,t,steel);
+            glassRow(f,x,f.L-.204,y+.735,t-.072,.424,strip?5:3,glass,strip?ink:white);
+          } else cage(f,x,f.L-.241,y+.613,t,blue?[148,161,91]:ash,steel,half);
+          if(!r && (blue||strip)) cooler(f,x-.53,y+.062);
+        }
+      }
+    }
+    if(vegan) {
+      for(let i=0;i<2;i++) shutter(G,c*(1.23+i*.477),c*.452,.031,gh-1.096,[44,80,119]);
+      glassRow(G,c*.503,c*.935,.038,gh-1.119,.071,5);
+      for(let j=0;j<4;j++) {
+        G.box(c*.426,.288,c*.72,.476,.052+j*.477,.128+j*.477,ash);
+        for(let i=0;i<9;i++) G.box(c*(.12+i*.078),.284,.358,.37,.131+j*.477,.442+j*.477,[red,steel,white,glass][(i+j)%4]);
+      }
+    } else if(strip) {
+      glassRow(G,c,G.L-.25,.048,gh-.673,.079,16);
+      for(let j=1;j<5;j++) G.box(G.L*j/5,.29,.157,.394,.022,gh-.51,[81,113,138]);
+      G.box(c,.324,G.L-.08,.571,gh-.514,gh-.381,ash);
+    } else {
+      glassRow(G,c,G.L-.254,flats?1.26:.087,gh-.655,.094,4,glass,half?steel:cream);
+      G.box(c,.328,G.L-.041,.59,gh-.62,gh-.423,blue?[66,123,152]:half?jade:ash);
+      if(blue) F.face(m*.734,.477,1.03,gh+1.026,gh+1.947,[184,137,131]);
+      if(half) for(let j=0;j<15;j++) G.face(G.L*(j+.5)/15,.139,.038,.16,gh-.71,steel);
+    }
+    return;
+  }
+  if(trim.startsWith('d88Court')) {
+    const yellow=trim.endsWith('Gold'), bend=trim.endsWith('Bend');
+    const brown=[123,85,69], width=F.L*(bend?.52:.68), x=m*(bend?.7:1.21);
+    if(!bend) F.face(m*.19,.034,m*.37,gh,top,brown);
+    for(let j=0;j<n;j++) {
+      const y=gh+j*dy;
+      cage(F,x,width,y+.49,y+dy-.36,yellow?cream:jade,yellow&&!j?gold:ink,true);
+      if(!j) {
+        if(yellow) {
+          for(let k=0;k<4;k++) F.face(x-.75+.48*k,.462,.386,y+.72,y+1.76+(k%2)*.33,k===2?red:white);
+          pots(F,x+.97,y+.53,.384);
+        } else cooler(F,x+width*.235,y+.71,.61);
+      }
+      if(!bend) glassRow(F,m*.19,m*.28,y+.66,y+1.97,.074,2);
+    }
+    G.face(c,.031,G.L,.025,gh,yellow?brown:cream);
+    const door=c*(yellow?1:.385);
+    if(!bend) {
+      glassRow(G,door,1.6,.06,2.52,.09,2,yellow?glass:ash);
+      for(const s of [-1,1]) G.face(door+s*.86,.133,.087,.94,2.21,red);
+    }
+    const u=c*(bend?1:1.38),w=G.L*(bend?.94:.55);
+    if(!yellow) {
+      G.box(u,.328,w,.47,.023,.88,[156,78,57]);
+      G.box(u,.341,w,.5,.88,.97,cream);
+      for(let k=0;k<17;k++) G.face(u+(k-8)*w/17,.58,.032,.97,1.88,ink);
+      G.box(u,.561,w,.065,1.88,1.96,wood);
+    }
+    if(yellow||bend) pots(G,c*1.59,yellow?.036:.97,.332);
+    G.box(c,.295,G.L-.09,.556,gh-.6,gh-.48,yellow?white:jade);
+    return;
+  }
+  // 麗山街各開間。成排的橫鐵窗另加橫桿，遮陽棚對準各層機架。
+  const rust=[131,93,77], graphite=[85,83,81];
+  if(trim==='d88Cable') {
+    for(const x of [F.L-.15,F.L-.23]) {
+      F.box(x,.049,.05,.073,gh,top,ash);
+      G.box(x,.049,.05,.073,0,gh,ash);
+    }
+    for(const y of [gh+.03,gh+dy+.51,gh+dy+.66]) {
+      for(let i=0;i<12;i++) {
+        const a=F.L/12,t=y+.0019*i*(11-i)*(y===gh+.03?1:5);
+        F.face(a*(i+.5),.112,a,t,t+.039,y<gh+1?ash:ink);
+      }
+    }
+    cage(F,.73,1.36,gh+.96,gh+dy-.36,graphite,ink,true);
+    G.box(.72,.25,.126,.127,.04,1.83,wood);
+    for(let k=-1;k<2;k++) G.box(.72+k*.27,.22+.11*(1-k*k),.36,.34,1.28,2.45-k*k*.48,moss);
+    return;
+  }
+  if(trim==='d88Stone') {
+    for(let j=0;j<n;j++) {
+      const y=gh+j*dy;
+      F.box(m,.12,F.L-.19,.18,y+.18,y+dy-.15,ink);
+      for(let i=0;i<40;i++) F.face(.17+(F.L-.34)*i/39,.23,.045,y+.18,y+dy-.15,graphite);
+      F.box(m,.189,.19,.35,y,y+dy,cream);
+    }
+    const w=G.L*.55;
+    shutter(G,w*.5,w-.12,.04,gh-.98,graphite);
+    for(let i=0;i<10;i++) for(let k=0;k<5;k++)
+      G.face(w+(G.L-w)*(k+.5)/5,.151,(G.L-w)/5-.016,.027+i*.261,.274+i*.261,(k+2*i)%4?ash:rust);
+    G.box(w,.146,.2,.27,.05,gh,graphite);
+    G.box(w*.52,.18,w*1.04,.326,gh-.87,gh-.75,steel);
+    return;
+  }
+  if(trim==='d88Ribbon'||trim==='d88Salon'||trim==='d88Oak') {
+    const salon=trim==='d88Salon', oak=trim==='d88Oak';
+    for(let j=0;j<n;j++) {
+      const y=gh+j*dy;
+      if(salon) {
+        glassRow(F,m*1.45,m*.57,y+.67,y+2.16,.066,2,[125,129,119],cream);
+        F.box(m*.57,.18,m*.77,.341,y+.48,y+2.51,ink);
+        glassRow(F,m*.57,m*.75,y+.56,y+2.4,.37,3,glass,ink);
+        if(j===0) cooler(F,m*.87,y+.28,.51);
+      } else if(oak) {
+        cage(F,m*1.58,m*.61,y+.62,y+dy-.37,ash,steel);
+        glassRow(F,m*.67,m*.88,y+.19,y+dy-.5,.08,4);
+        F.box(m*.67,.248,m*1.17,.47,y,y+.19,ash);
+        F.box(m*.67,.48,m*1.17,.068,y+.2,y+.97,steel);
+        if(!j) { cooler(F,m*1.29,y+.3,.58); pots(F,m*.76,y+.95,.46); }
+      } else {
+        glassRow(F,m,F.L-.38,y+.86,y+2.21,.074,6,j%2?glass:ash,white);
+        F.box(m,.122,F.L-.22,.207,y+.78,y+.86,cream);
+      }
+    }
+    if(oak) {
+      G.box(c,.276,G.L,.38,.03,1.95,steel);
+      for(let i=0;i<4;i++) for(let j=0;j<9;j++)
+        G.face((i+.5)*G.L/4,.48,G.L/4-.1,.19+j*.193,.364+j*.193,[70,56,51]);
+    } else if(salon) {
+      G.box(c,.406,G.L-.07,.77,gh-1.15,gh-1.03,moss);
+      pots(G,c*1.73,.04,.39);
+    } else {
+      shutter(G,c,G.L-.58,.038,gh-.44,graphite);
+      for(const s of [-1,1]) G.box(c+s*(c-.124),.126,.236,.21,.03,gh,cream);
+    }
+    return;
+  }
+  if(trim==='d88Arc') {
+    for(let i=0;i<n;i++) {
+      const y=gh+i*dy;
+      for(const x of [.22,m*.77,m*1.42]) F.face(x,.04,.12,y,y+dy,rust);
+      glassRow(F,m*1.68,F.L*.26,y+.58,y+dy-.32,.079,3,pale,white);
+      glassRow(F,m*1.09,1.12,y+1.02,y+dy-.52,.08,1,glass,white);
+      for(let k=0;k<4;k++) F.face(m*1.09,.111,1.06,y+1.25+k*.31,y+1.285+k*.31,white);
+      for(const x of [m*.49,m*1.09]) F.box(x,.28,1.29,.52,y+dy-.42,y+dy-.37,moss);
+    }
+    glassRow(G,c*1.1,1.81,.04,2.39,.059,2,ash);
+    G.face(c*1.1,.085,.12,1.21,1.75,red);
+    for(let i=0;i<5;i++) {
+      const y=2.458+.064*i;
+      G.box(c*1.1,.706-i*.136,2.52,.15,y,y+.072,i%2?jade:moss);
+    }
+    cage(G,c*.42,1.08,.84,2.26,steel,graphite,true);
+    return;
+  }
+  const clothes=trim==='d88Clothes', blueGate=trim==='d88Grille', wash=trim==='d88Laundry';
+  const scooter=trim==='d88Scoot';
+  const x=clothes?m*.84:blueGate?m*1.28:m, w=clothes?m*1.51:blueGate?m*1.06:F.L-.38;
+  for(let i=0;i<n;i++) {
+    const y=gh+i*dy,low=y+.69,high=y+dy-.33;
+    if(clothes||blueGate) {
+      const u=clothes?m*1.8:m*.46;
+      F.face(u,.025,m*.35,y,y+dy,clothes?rust:cream);
+      glassRow(F,u,m*.31,y+1.01,y+1.93,.054,2);
+    }
+    cage(F,x,w,low,high,clothes&&!i?ash:wash?steel:jade,i%2?steel:cream,!wash);
+    if(i||wash) for(let j=1;j<8;j++) F.face(x,.455,w-.07,low+j*.229,low+j*.229+.022,steel);
+    if(wash) F.face(m,.089,1.01,y,y+.42,jade);
+    else if(!i||i===1) {
+      if(scooter||blueGate) pots(F,x+.4,low,.49);
+      if(!clothes||i) cooler(F,x-w*.31,y+.095,.376);
+      if(!scooter&&!blueGate&&(!clothes||i)) cooler(F,x+w*.29,y+.095,.376);
+    }
+  }
+  if(wash||scooter) {
+    G.box(c,.39,G.L-.05,.76,gh-.074,gh-.023,scooter?graphite:ash);
+    if(wash) G.face(c*1.61,.12,G.L*.218,.18,gh-1.14,[68,123,171]);
+    return;
+  }
+  if(blueGate) shutter(G,c,G.L-.22,.032,gh-.44,[66,110,137]);
+  else {
+    G.face(c,.062,G.L-.03,.02,gh,clothes?cream:wood);
+    glassRow(G,c*.98,1.35,.042,2.51,.084,2,clothes?ash:ink);
+    for(let k=0;k<2;k++) {
+      const u=c*1.34+.83*k;
+      G.box(u,.35,.66,.54,.04,1.03,k?ash:steel);
+      G.face(u,.634,.46,.267,.826,glass);
+      cooler(G,u,1.16,.36);
+    }
+    if(clothes) {
+      G.box(c*.58,.61,c*.93,.044,2.39,2.45,ink);
+      for(let j=0;j<6;j++) G.face(.36+j*.418,.648,.364,1.36+j%3*.18,2.39,[white,ink,pale,red,ink,glass][j]);
+    } else {
+      for(let j=0;j<3;j++) G.box(c*.28,.311,.81,.54,.049+j*.4,.42+j*.4,[steel,glass,jade][j]);
+    }
+  }
+  G.box(c,.362,G.L-.06,.697,gh-.39,gh-.284,blueGate?moss:ash);
 }
