@@ -3783,16 +3783,6 @@ function nhLaneC87(F,G,gh,top,bf,trim) {
       G.face(W*.6,.26,.41,2,2.39,slate);
       break;
     }
-    case 'c87GardenPair': { // 兩跨封陽台左灰網右白框、側列小窗、暗梯口銀門綠籬
-      skin([214,207,191]);
-      floors((y,i,h)=>{row(i,y,h,.69*L,.38*L,steel,glass,i<2?steel:null);row(i,y,h,.34*L,.29*L,white,glass,i===0?silver:null);pane(F,L*.1,.12*L,y+h*.36,y+h*.72,.048,slate);if(!i)ac(.31*L,y+.06)});
-      pane(G,.65*W,.26*W,.12,gh-.42,.049,slate,steel);
-      post(G,.435*W,.14*W,.01,gh-.47,ink);
-      bars(W*.2,W*.28);
-      post(G,.07*W,.13*W,.07,1.31,green,.141);
-      awning(C,W-.1,slate);
-      break;
-    }
     case 'c87AmberFrame': { // 粉橘外牆淺綠直帶黃框深窗、左側藍色遮棚
       skin([211,151,133]);
       post(F,L*.34,L*.65,gh,top,[225,203,97],.034);
@@ -9467,6 +9457,15 @@ function nhLaneC92Plans() {
       1:[arch(.571,.239,gray,{...small,hood:green})],
       upper:[win(.571,.195,silver,{n:1,lo:1.029,hi:2.08})]},
     // c81 從原站轉至102度，銀門是20號，右邊另為已核1771。
+    c92F1771x0:{wall:0xd6cfbf,lines:.183,
+      1:[panel(.5,.992,.02,2.665,0x86614e,.029),part('door',.348,.371,silver,{hi:2.43,n:2}),
+        ...[.132,.563].map(x=>panel(x,.04,.24,2.344,0xac342b,.172)),gate(.764,.314,dark),hood(.5,.934,gray)],
+      2:[diamond(.263,.394,silver),horiz(.722,.418,silver,{ac:1})],
+      3:[bay(.264,.397,gray),win(.723,.416,white,{n:3})],
+      4:[diamond(.265,.405,gray,{hood:green}),bay(.723,.422,green)],
+      5:[arch(.264,.406,white,{ac:2}),cage(.725,.414,dark,{dry:true})],
+      6:[horiz(.264,.409,silver,{hood:green}),diamond(.726,.404,gray)],
+      7:[win(.265,.406,silver,{n:3}),hood(.723,.438,teal,2.65)]},
     c92F1772x0:{inset:.052,wall:0xdcd1b9,lines:.186,
       1:[part('door',.354,.412,silver,{hi:2.469,n:2,lo:.071})],
       2:[diamond(.345,.545,gray),narrow(.792,.143)],
