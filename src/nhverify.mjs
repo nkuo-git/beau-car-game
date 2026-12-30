@@ -124,6 +124,12 @@ for (const [bi,b] of N.bld.entries()) {
   else partial++;
 }
 
+// 只核對江南街 71 巷本線，支弄仍分開計算。
+const lane71=streets.get('江南街71巷');
+assert(lane71?.checked>=55 && lane71.pending===0,'江南街 71 巷立面缺漏');
+const laneShops=rows.filter(r=>r[3]==='江南街71巷' && r[12]>0).map(r=>r[0]);
+for (const bi of [1440,1450,1451,1452]) assert(laneShops.includes(bi), '江南街 71 巷店面缺漏 '+bi);
+
 assert.equal(fragments,NH_PART_COUNT,'局部紀錄未對應到唯一的待核牆面');
 assert.equal(individual,NH_FACE_COUNT,'逐面紀錄未對應到唯一的遊戲牆面');
 assert(rows.length>0 && checked+pending===rows.length);
