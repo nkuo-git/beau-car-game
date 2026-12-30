@@ -315,7 +315,15 @@ function createLook(o) {
         .replace('#include <normal_fragment_maps>', pbr ? PBRN : '#include <normal_fragment_maps>')
         .replace('#include <roughnessmap_fragment>', (pbr ? WETR : LV === 1 ? WETL : '#include <roughnessmap_fragment>') + (LV === 1 ? '' : '\nroughnessFactor = clamp(roughnessFactor * (0.85 + 0.3 * bnoise(vBW * 5.0)), 0.04, 1.0);'))
         .replace('#include <opaque_fragment>', pbr ? WETO : '#include <opaque_fragment>');
-      if (pbr && streetDetail) streetDetail.patch(sh,this);
+      if (pbr && streetDetail) {
+        streetDetail.patch(sh,this);
+        // 極斜的三角形有時沒有足夠的相鄰像素算出方向，改用漫反射底色。
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>', `
+          if (any(isnan(outgoingLight)) || any(isinf(outgoingLight)))
+            outgoingLight=max(vec3(.0),diffuseColor.rgb)*.45;
+          #include <opaque_fragment>`);
+      }
+
     };
     m.customProgramCacheKey = function () { const rd = roadOf(this); return (key0 ? key0.call(this) : obc0 ? obc0.toString() : '') + '|lk' + LV + (pbrOk(this) ? (MAX ? 'px' : 'p') : '') + (rd != null ? 'r' + rd : '') + (streetDetail?.variant(this) || ''); };
     m.needsUpdate = true; st.mats = MATS.size;
@@ -869,6 +877,13 @@ function createLook(o) {
       { const bm = PP.ao.blendMaterial; bm.uniforms.tMask = { value: null }; // 場景圖 alpha 0 的地方（草、樹葉）不蓋 AO
         bm.fragmentShader = bm.fragmentShader.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse, tMask;').replace('mix(vec3(1.), texel.rgb, intensity)', 'mix(vec3(1.), texel.rgb, intensity * texture2D(tMask, vUv).a)'); bm.needsUpdate = true; }
       PP.bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, w >> 1), Math.max(1, h >> 1)), POST.bloom, POST.bRad, POST.thr);
+      // 極細金屬邊緣有時只覆蓋一個取樣點。把無效亮度在降採樣前截掉，避免擴散到每層光暈。
+      if (streetDetail) {
+        const pass=PP.bloom.materialHighPassFilter;
+        pass.fragmentShader=pass.fragmentShader.replace('float v = luminance( texel.xyz );', `
+          if (any(isnan(texel)) || any(isinf(texel))) texel=vec4(0.);
+          float v=luminance(texel.xyz);`);
+      }
       PP.q = new FullScreenQuad(new THREE.RawShaderMaterial({ ...FINAL, uniforms: THREE.UniformsUtils.clone(FINAL.uniforms), depthTest: false, depthWrite: false }));
     } else { PP.a.dispose(); PP.b.dispose(); PP.a.depthTexture.dispose(); }
     PP.w = w; PP.h = h;

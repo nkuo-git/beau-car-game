@@ -176,8 +176,11 @@ export function jiangnanDetail(parent, rows, mats, font) {
     vertexShader:`
       varying vec3 P,N;
       varying vec2 pane;
+      varying float lamp;
       void main(){
         P=position; N=normal; pane=uv;
+        // 同一片玻璃的四個角共用一個亮燈狀態。
+        lamp=step(.63,fract(floor(float(gl_VertexID)/4.)*.618034))*step(4.,P.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
       }`,
     fragmentShader:`
@@ -187,6 +190,7 @@ export function jiangnanDetail(parent, rows, mats, font) {
       uniform float night,strength;
       varying vec3 P,N;
       varying vec2 pane;
+      varying float lamp;
       void main(){
         vec3 V=normalize(cameraPosition-P);
         float rim=pow(1.-clamp(dot(V,N),0.,1.),3.);
@@ -199,8 +203,10 @@ export function jiangnanDetail(parent, rows, mats, font) {
           *smoothstep(.0,.07,min(edge.x,edge.y));
         vec3 sky=mix(vec3(.034,.074,.098),vec3(.38,.56,.68),smoothstep(-.13,.75,-V.y))*(1.-.95*night);
         vec3 reflected=texture2D(reflection,uv).rgb;
+        if(any(isnan(reflected)) || any(isinf(reflected))) reflected=sky;
         vec3 c=mix(sky,min(reflected,vec3(4.))*vec3(.69,.84,.9),k);
         vec2 e=min(pane,1.-pane);
+        c+=lamp*night*vec3(.64,.36,.14)*smoothstep(.04,.5,pane.y);
         c*=.69+.31*smoothstep(.0,.055,min(e.x,e.y));
         gl_FragColor=vec4(c, (.26+.33*rim+.16*k)*(1.-smoothstep(70.,106.,dist)));
       }`
@@ -283,7 +289,8 @@ export function jiangnanDetail(parent, rows, mats, font) {
   const cladding=`
     vec3 n=bN();
     float side=1.-smoothstep(.1,.6,abs(n.y));
-    vec2 grid=vec2(dot(p,normalize(vec2(n.z,-n.x)+vec2(.00001))),vBW.y);
+    // 用固定街向定位溝縫，避免在遠處放大微小法線誤差。
+    vec2 grid=vec2(dot(p-vec2(605.,1400.),vec2(.83205,-.55470)),vBW.y);
     // 小口磚、勾縫與沿樓板流下的水痕。以螢幕導數做遠處抗鋸齒。
     vec2 tile=grid*vec2(4.8,10.);
     vec2 edge=abs(fract(tile+.5)-.5);
@@ -303,8 +310,7 @@ export function jiangnanDetail(parent, rows, mats, font) {
     float blue=step(albedo.r*1.23,albedo.b)*(1.-smoothstep(.18,.32,albedo.r))*side;
     gloss=mix(gloss,.22,blue);
     albedo*=1.-blue*.48;
-    float glow=step(.65,bhash(vec3(floor(grid.x/4.),floor((grid.y-.95)/3.2),5.)));
-    lit+=vec3(.64,.39,.19)*blue*glow*jnNight*smoothstep(4.,5.,vBW.y);`;
+`;
 
   function patch(sh,m) {
     const road=m===mats.road, paint=m===mats.paint, wall=m===mats.wall;

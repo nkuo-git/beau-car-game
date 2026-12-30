@@ -35811,8 +35811,11 @@ function jiangnanDetail(parent, rows, mats, font) {
     vertexShader:`
       varying vec3 P,N;
       varying vec2 pane;
+      varying float lamp;
       void main(){
         P=position; N=normal; pane=uv;
+        // 同一片玻璃的四個角共用一個亮燈狀態。
+        lamp=step(.63,fract(floor(float(gl_VertexID)/4.)*.618034))*step(4.,P.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
       }`,
     fragmentShader:`
@@ -35822,6 +35825,7 @@ function jiangnanDetail(parent, rows, mats, font) {
       uniform float night,strength;
       varying vec3 P,N;
       varying vec2 pane;
+      varying float lamp;
       void main(){
         vec3 V=normalize(cameraPosition-P);
         float rim=pow(1.-clamp(dot(V,N),0.,1.),3.);
@@ -35834,8 +35838,10 @@ function jiangnanDetail(parent, rows, mats, font) {
           *smoothstep(.0,.07,min(edge.x,edge.y));
         vec3 sky=mix(vec3(.034,.074,.098),vec3(.38,.56,.68),smoothstep(-.13,.75,-V.y))*(1.-.95*night);
         vec3 reflected=texture2D(reflection,uv).rgb;
+        if(any(isnan(reflected)) || any(isinf(reflected))) reflected=sky;
         vec3 c=mix(sky,min(reflected,vec3(4.))*vec3(.69,.84,.9),k);
         vec2 e=min(pane,1.-pane);
+        c+=lamp*night*vec3(.64,.36,.14)*smoothstep(.04,.5,pane.y);
         c*=.69+.31*smoothstep(.0,.055,min(e.x,e.y));
         gl_FragColor=vec4(c, (.26+.33*rim+.16*k)*(1.-smoothstep(70.,106.,dist)));
       }`
@@ -35918,7 +35924,8 @@ function jiangnanDetail(parent, rows, mats, font) {
   const cladding=`
     vec3 n=bN();
     float side=1.-smoothstep(.1,.6,abs(n.y));
-    vec2 grid=vec2(dot(p,normalize(vec2(n.z,-n.x)+vec2(.00001))),vBW.y);
+    // 用固定街向定位溝縫，避免在遠處放大微小法線誤差。
+    vec2 grid=vec2(dot(p-vec2(605.,1400.),vec2(.83205,-.55470)),vBW.y);
     // 小口磚、勾縫與沿樓板流下的水痕。以螢幕導數做遠處抗鋸齒。
     vec2 tile=grid*vec2(4.8,10.);
     vec2 edge=abs(fract(tile+.5)-.5);
@@ -35938,8 +35945,7 @@ function jiangnanDetail(parent, rows, mats, font) {
     float blue=step(albedo.r*1.23,albedo.b)*(1.-smoothstep(.18,.32,albedo.r))*side;
     gloss=mix(gloss,.22,blue);
     albedo*=1.-blue*.48;
-    float glow=step(.65,bhash(vec3(floor(grid.x/4.),floor((grid.y-.95)/3.2),5.)));
-    lit+=vec3(.64,.39,.19)*blue*glow*jnNight*smoothstep(4.,5.,vBW.y);`;
+`;
 
   function patch(sh,m) {
     const road=m===mats.road, paint=m===mats.paint, wall=m===mats.wall;
@@ -65467,7 +65473,15 @@ function createLook(o) {
         .replace('#include <normal_fragment_maps>', pbr ? PBRN : '#include <normal_fragment_maps>')
         .replace('#include <roughnessmap_fragment>', (pbr ? WETR : LV === 1 ? WETL : '#include <roughnessmap_fragment>') + (LV === 1 ? '' : '\nroughnessFactor = clamp(roughnessFactor * (0.85 + 0.3 * bnoise(vBW * 5.0)), 0.04, 1.0);'))
         .replace('#include <opaque_fragment>', pbr ? WETO : '#include <opaque_fragment>');
-      if (pbr && streetDetail) streetDetail.patch(sh,this);
+      if (pbr && streetDetail) {
+        streetDetail.patch(sh,this);
+        // 極斜的三角形有時沒有足夠的相鄰像素算出方向，改用漫反射底色。
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>', `
+          if (any(isnan(outgoingLight)) || any(isinf(outgoingLight)))
+            outgoingLight=max(vec3(.0),diffuseColor.rgb)*.45;
+          #include <opaque_fragment>`);
+      }
+
     };
     m.customProgramCacheKey = function () { const rd = roadOf(this); return (key0 ? key0.call(this) : obc0 ? obc0.toString() : '') + '|lk' + LV + (pbrOk(this) ? (MAX ? 'px' : 'p') : '') + (rd != null ? 'r' + rd : '') + (streetDetail?.variant(this) || ''); };
     m.needsUpdate = true; st.mats = MATS.size;
@@ -66021,6 +66035,13 @@ function createLook(o) {
       { const bm = PP.ao.blendMaterial; bm.uniforms.tMask = { value: null }; // 場景圖 alpha 0 的地方（草、樹葉）不蓋 AO
         bm.fragmentShader = bm.fragmentShader.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse, tMask;').replace('mix(vec3(1.), texel.rgb, intensity)', 'mix(vec3(1.), texel.rgb, intensity * texture2D(tMask, vUv).a)'); bm.needsUpdate = true; }
       PP.bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, w >> 1), Math.max(1, h >> 1)), POST.bloom, POST.bRad, POST.thr);
+      // 極細金屬邊緣有時只覆蓋一個取樣點。把無效亮度在降採樣前截掉，避免擴散到每層光暈。
+      if (streetDetail) {
+        const pass=PP.bloom.materialHighPassFilter;
+        pass.fragmentShader=pass.fragmentShader.replace('float v = luminance( texel.xyz );', `
+          if (any(isnan(texel)) || any(isinf(texel))) texel=vec4(0.);
+          float v=luminance(texel.xyz);`);
+      }
       PP.q = new FullScreenQuad(new THREE.RawShaderMaterial({ ...FINAL, uniforms: THREE.UniformsUtils.clone(FINAL.uniforms), depthTest: false, depthWrite: false }));
     } else { PP.a.dispose(); PP.b.dispose(); PP.a.depthTexture.dispose(); }
     PP.w = w; PP.h = h;
