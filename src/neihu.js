@@ -388,7 +388,8 @@ function shopAtlas(aniso) {
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
   // 同名連鎖店共用一格。
-  const observed={'仙廚房':'#e4e9e7','金日髮廊':'#873453','幸馥滷味':'#e37348',
+  const observed={'歐雅國際花藝學薈':'#191b1f','宏泉洗衣店':'#173c75','饗健康餐盒':'#f7a527',
+      '仙廚房':'#e4e9e7','金日髮廊':'#873453','幸馥滷味':'#e37348',
       '姜記古早味豬腳':'#e1bf39','越南小吃':'#e8e7dc','昌宏刻印配鎖行':'#30274b',
       '七三七老山冬牛肉麵':'#b6363a','珍飽健康流食坊':'#e7e7dc','享恩台南虱目魚':'#a5302b',
       '紅梁炭烤燒餅舖':'#654339','TOKO絲莉安蒂':'#e8e8e3','三明治':'#e6a646',
@@ -485,6 +486,24 @@ function shopAtlas(aniso) {
           T(p,'麵線',w-12,h/2,9,fg,18);
         }
         T(p,name,w/2,h/2,18,fg,chicken?w-43:w-10);
+        return;
+      }
+      if (name==='饗健康餐盒') {
+        const blue='#264d91', cream='#fff1c5';
+        p.fillStyle='#d88925';
+        for (let x=2;x<w;x+=4) p.fillRect(x,0,1,h);
+        p.fillStyle=blue;
+        p.beginPath(); p.arc(16,h/2,12,0,2*Math.PI); p.fill();
+        p.fillStyle=cream; p.fillRect(7,18,18,1);
+        T(p,'饗',16,11,12,cream,14);
+        for (const d of [-1,1]) T(p,'饗健康',64+d,14+d,20,blue,64);
+        T(p,'饗健康',64,14,20,'#fff8df',64);
+        T(p,'餐盒',107,17,11,blue,23);
+        return;
+      }
+      if (name==='歐雅國際花藝學薈') {
+        T(p,'花藝',18,h/2,13,'#e1dcca',29);
+        T(p,name,76,h/2,12,'#faf9f5',79);
         return;
       }
       const navy=['仙廚房','幸馥滷味','姜記古早味豬腳','越南小吃','珍飽健康流食坊','TOKO絲莉安蒂','三明治','七三七蒙女鞋','好來屋娃娃園','揉屋冰品','湯一斤拉麵','開欣涼麵','烏濃茶飲','七三柒乾拌麵','泳和豆漿','昭境中醫','柒柒潤餅刈包','濟淵棠中醫診所','柒三柒刀削麵','美好食光早午餐','南洋叢霖','彰畫肉圓臭豆腐','勝慶棉被寢具','柒三柒炒米粉','水果大旺','池尚木片便當','古灶味麻油豬肝麵線','阿和豬腸冬粉','力才牙醫診所','市壹布行','誠記東山鴨頭','拓普手機配件','珍好味香炸雞','莊佳班麻油雞','勤韻音樂','菜老師蔬食便當','生活館五金百貨','夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
@@ -2017,6 +2036,10 @@ function buildNeihu(V, opt = {}) {
         if (top > gw + 0.01) wallQ(g, a[0], a[1], c[0], c[1], gw, top, 0, Math.max(1, Math.round(L / 6)), 0, (top - gw) / 6.4, school === 'lishan' ? 24 : upSt, col, col);
       }
       if (route) avenueWall(g,a,c,ca,cc,gh,top,bf,bi+i,e===2,route,st);
+      // 從江南街 71 巷 19 號回望可見的側牆。地圖未把它列為臨街面，單獨接上正面的格柵。
+      else if (!block && i===3 && b.blockFaces?.[0]?.ref?.trim==='a91F1452x0') {
+        nhLaneFront(facade(g,a,c),facade(g,ca,cc),gh,top,bf,'a91F1452x3');
+      }
       else if (block && Lc>1) {
         const F=facade(g,a,c), G=facade(g,ca,cc);
         const ref=block.ref, trim=ref?.trim;
@@ -2097,7 +2120,7 @@ function buildNeihu(V, opt = {}) {
         }
       }
       // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
-      const signFloors=block?.ref?.reserve && b.observedLevels && /^[abcd]88/.test(block.ref.trim)
+      const signFloors=block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F/.test(block.ref.trim)
         ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && (block?.ref?.reserve || !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
