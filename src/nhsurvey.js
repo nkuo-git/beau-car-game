@@ -194,3 +194,372 @@ export function nhSpecialFace(F,G,gh,top,trim,hex) {
     F.face(F.L/2,.52,F.L,top-.055,top+.04,steel);
   }
 }
+
+// 瑞光路 258 巷。從西南端往東北看，入口兩側是挑高玻璃，中央深藍帶跨層連續。
+// 窗格共用跨層立框與橫帶，不為每扇窗單獨建立物件。
+export function nhPlaza(F,gh,top,bf) {
+  const L=F.L, pane=L/48, floor=(top-gh)/(bf-1);
+  const ink=[38,53,65], sill=[119,140,151], silver=[191,203,209], stone=[181,184,180];
+  const lintel=gh+floor*2, door=9*pane;
+  F.face(L/2,.04,L,0,top,ink);
+  // 高處反射天空，街面反射對街的暗部。門廊留在玻璃面後方。
+  for (let j=0;j<48;j++) {
+    const u=(j+.5)*pane, core=j>=18 && j<25, gate=j>=5 && j<13;
+    const tint=(j*7%11)-5;
+    const lower=core ? [38,56,86] : [51+tint,75+tint,84+tint];
+    const upper=core ? [69,92,126] : [131+tint,160+tint,173+tint];
+    F.face(u,.085,pane-.04,gate ? lintel : .62,gh+3*floor,lower);
+    F.face(u,.085,pane-.04,gh+3*floor,top-.28,upper);
+    if (j>0) {
+      const y=j>5 && j<13 ? lintel : .4;
+      if (j<18 || j>=25 && j%3===0) F.box(j*pane,.16,.08,.26,y,top-.11,sill);
+      F.face(j*pane,.31,.043,y,top-.11,silver);
+    }
+  }
+  for (let k=0;k<bf-1;k++) {
+    const y=gh+k*floor;
+    const band=(a,b)=>{
+      F.face((a+b)/2,.105,b-a,y-.13,y+.08,ink);
+      F.face((a+b)/2,.12,b-a,y+.08,y+.14,sill);
+    };
+    if (k<2) {band(0,5*pane);band(13*pane,L);}
+    else band(0,L);
+    F.face(21.5*pane,.17,7*pane,y+floor*.48,y+floor*.54,ink);
+  }
+  F.box(L/2,.13,L,.26,0,.62,[105,87,77]);
+  F.box(L/2,.16,L,.32,top-.28,top,silver);
+  // 挑高門廊、成對包柱、雙扇玻璃門與門把。
+  F.face(door,.28,8*pane,0,lintel,ink);
+  F.box(door,.25,8*pane,.5,lintel-.35,lintel,stone);
+  // 窗框從門楣上方接到第三層。兩側窗與玻璃門留出深淺差。
+  const bay=6.8*pane/6;
+  for (let j=0;j<6;j++) {
+    const u=door+(j-2.5)*bay, b=j%3*6;
+    if (j!==2 && j!==3) F.face(u,.32,bay-.05,.12,2.82,[43+b,60+b,64+b]);
+    F.face(u,.32,bay-.05,3.58,gh+floor,[56+b,77+b,87+b]);
+    F.face(u,.32,bay-.05,gh+floor+.12,lintel-.45,[86+b,111+b,123+b]);
+    if (j) F.face(u-bay/2,.36,.063,3.58,lintel-.45,sill);
+  }
+  F.face(door,.37,6*bay,gh+floor,gh+floor+.12,silver);
+  F.face(door,.38,6*bay,3.58,3.72,ink);
+  F.face(door,.39,6*bay,lintel-.56,lintel-.35,ink);
+  for (const side of [-1,1]) {
+    const u=door+side*3.66*pane;
+    F.box(u,.25,.72,.5,0,lintel-.35,stone);
+    F.face(u-side*.21,.52,.19,.03,lintel-.35,silver);
+    F.face(door+side*.88,.35,1.68,.04,2.76,[86,112,119]);
+    F.face(door+side*.88,.36,1.68,.12,.33,ink);
+    F.face(door+side*.88,.36,1.68,2.47,2.76,[66,93,103]);
+    F.face(door+side*2*bay,.36,.06,.12,2.82,sill);
+    F.box(door+side*.16,.42,.047,.1,.82,1.64,silver);
+    F.face(door+side*1.77,.38,.1,0,2.85,silver);
+  }
+  F.box(door,.27,7*pane,.54,2.82,3.58,stone);
+  F.box(door,.31,5.8,.62,0,.12,sill);
+}
+
+// 局部可見的兩處。車道只畫入口陰影、通風格柵和柵欄，不改動可行駛範圍。
+export function nhPartialFace(F,G,gh,top,part) {
+  const concrete=[169,171,167], rim=[209,214,208], steel=[72,80,82];
+  if (part==='claw') {
+    // 港華街第 48 組。一樓內縮牆前放兩對機台，中央留走道，沒有招牌。
+    const yellow=[249,193,32], dark=[40,49,56], cyan=[95,174,187], white=[235,243,229];
+    const w=G.L, step=Math.min(.94,(w-1.3)/4), body=step-.045;
+    if (body<.6) return;
+    G.face(w/2,.095,w-.09,.02,gh-.04,dark);
+    G.face(w/2,.11,1.17,.08,2.21,[56,76,88]);
+    G.face(w/2,.13,1.24,2.21,2.30,white);
+    for (let j=0;j<4;j++) {
+      const u=w/2+(j<2 ? -1 : 1)*(.65+(.5+j%2)*step);
+      // 黃色機殼、藍玻璃、上滑軌與夾爪。
+      G.box(u,.405,body,.57,.055,2.17,yellow);
+      G.face(u,.705,body-.09,.82,1.94,dark);
+      G.face(u,.718,body-.155,.87,1.89,cyan);
+      G.face(u,.724,body-.22,1.81,1.855,white);
+      const arm=u+(j%2 ? -.115 : .09);
+      G.face(arm,.74,.029,1.52,1.81,steel);
+      G.face(arm,.75,.148,1.48,1.55,dark);
+      for (const k of [-1,1]) {
+        G.face(arm+k*.084,.76,.036,1.355,1.51,dark);
+        G.face(arm+k*.062,.77,.066,1.33,1.37,white);
+      }
+      // 櫥窗內兩個有耳朵的玩偶，下面是搖桿、紅按鈕和取物口。
+      for (let k=0;k<2;k++) {
+        const p=u+(k-.5)*body*.36, tone=[[242,146,155],white,[142,202,136]][(j+k)%3];
+        G.face(p,.74,.226,.89,1.12,tone);
+        for (const side of [-1,1]) {
+          G.face(p+side*.075,.75,.058,1.12,1.18,tone);
+          G.face(p+side*.045,.76,.026,1.013,1.045,dark);
+        }
+      }
+      G.box(u,.724,body-.04,.15,.69,.79,steel);
+      G.box(u-.17,.754,.067,.057,.79,.90,dark);
+      G.box(u+.17,.761,.106,.068,.79,.84,[214,58,45]);
+      G.face(u,.71,body*.6,.18,.5,dark);
+      G.face(u,.73,body*.51,.39,.46,steel);
+      G.face(u,.71,body*.8,2.005,2.09,white);
+    }
+    return;
+  }
+  if (part==='ramp') {
+    const u=G.L-4.8, m=u-.75, x=F.L-4.8;
+    G.face(u,.06,9.6,0,gh,concrete);
+    G.face(m,.09,5.8,0,gh-.22,[22,27,32]);
+    // 開口越往內越暗，兩側與頂部的窄條模擬凹入的混凝土側壁和摺板。
+    for (let j=0;j<6;j++) {
+      const v=.22-j*.018, gray=86-j*13, w=5.8-j*.25;
+      const tone=[gray,gray+5,gray+8], y=gh-1.01-j*.07;
+      G.face(m,v,w,y-.066,y,tone);
+      for (const dir of [-1,1]) G.face(m+dir*(w-.12)/2,v,.12,0,y-.07,tone);
+    }
+    G.face(m,.1,4.3,0,gh-1.43,[10,13,18]);
+    G.box(u,.2,9.6,.4,gh-.23,gh,[137,141,139]);
+    for (const side of [-1,1]) {
+      G.box(m+side*3.08,.14,.38,.28,0,gh-.23,[120,125,125]);
+      G.face(m+side*2.92,.3,.07,0,gh-.24,concrete);
+    }
+    for (let j=0;j<6;j++) {
+      const y=gh-.87+j*.1;
+      G.face(m,.17,5.78,y,y+.05,steel);
+    }
+    G.box(m,.22,5.8,.44,gh-1.01,gh-.88,concrete);
+    G.face(m,.45,5.78,gh-1.02,gh-.97,steel);
+    G.box(m+2.46,.26,.26,.38,.01,1.04,[227,128,46]);
+    G.box(m,.36,4.96,.12,.86,.98,rim);
+    for (let i=-4;i<=4;i++) G.face(m+i*.53,.43,.24,.86,.98,[186,52,39]);
+    G.box(m+3.1,.35,.3,.21,1.55,2.13,[26,32,32]);
+    G.face(m+3.1,.47,.14,1.9,2.04,[220,54,37]);
+    G.face(m+3.1,.47,.14,1.65,1.79,[34,91,71]);
+    const end=Math.min(top,gh+6.4);
+    F.face(x,.05,9.6,gh,end,concrete);
+    for (let y=gh;y+3.18<=end;y+=3.2) {
+      for (let i=1;i<8;i++) F.face(x,.06,9.6,y+i*.4-.02,y+i*.4,[148,153,152]);
+      for (const dx of [-3,0,3]) {
+        F.face(x+dx,.08,2.68,y+.66,y+2.87,rim);
+        F.face(x+dx,.1,2.49,y+.75,y+2.77,[69,100,97]);
+        F.face(x+dx,.13,.07,y+.75,y+2.77,rim);
+        F.box(x+dx,.14,2.74,.28,y+.57,y+.69,rim);
+      }
+    }
+  } else if (part==='yard') {
+    // 文德路90巷北側。樹後的灰色柱列、高窗及路旁矮牆。
+    const L=F.L, w=G.L;
+    F.face(L/2,.05,L,gh,top,concrete);
+    F.face(L/2,.08,L,top-2.75,top-.57,[54,64,67]);
+    for (let i=1;i<36;i++) F.face(L*i/36,.11,.075,top-2.75,top-.57,steel);
+    for (let i=0;i<=4;i++) F.box(.2+(L-.4)*i/4,.17,.4,.34,gh,top-.31,[147,149,145]);
+    F.box(L/2,.27,L,.54,top-.31,top,rim);
+    G.face(w/2,.06,w,0,gh,[130,136,131]);
+    G.box(w/2,.105,w,.21,0,1.18,[77,84,82]);
+    for (let j=1;j<=4;j++) G.face(w/2,.22,w,.24*j,.24*j+.025,[113,120,116]);
+    G.box(w/2,.125,w,.25,1.18,1.28,concrete);
+    for (let i=0;i<12;i++) G.box((i+.5)*w/12,.15,w/12,.27,1.28,1.84+.06*(i%3),[57+i%4*3,84+i%3*5,51]);
+  }
+}
+
+// 住宅的一樓依街景分成藤牆、院門和捲門。窗框沿用樓上同棟材質。
+export function nhLaneFront(F,G,gh,top,bf,trim) {
+  const w=G.L,m=w/2, ink=[50,57,59], silver=[185,186,177], tile=[205,198,180];
+  if (trim==='ivy' || trim==='garden' || trim==='stair') {
+    const ivy=trim==='ivy', stair=trim==='stair';
+    G.face(m,.045,w,0,gh,ink);
+    for (let i=0;i<4;i++) G.face((i+.5)*w/4,.06,w/4-.06,.2,gh-.32,[64,80,86]);
+    G.box(m,.12,w,.24,.01,ivy?.65:1.17,stair?[115,115,103]:tile);
+    for (let j=0;j<15;j++) G.face((j+.5)*w/15,.26,.034,.61,2.15,stair?[54,87,121]:ink);
+    for (const y of [1.22,2.04]) G.face(m,.27,w,y,y+.053,ink);
+    const count=Math.max(5,Math.ceil(w/.51));
+    for (let j=0;j<count;j++) {
+      const k=j*5%7;
+      G.box((j+.5)*w/count,.17,w/count-.01,.23,ivy?.5:1.15,(ivy?2.41:1.46)+.05*k,[51+2*k,76+3*k,48+k]);
+    }
+    if (stair) {
+      const x=F.L*.8;
+      F.face(x,.49,F.L*.27,gh,top-.15,[52,88,110]);
+      F.face(x,.5,.052,gh,top-.15,silver);
+      for (let j=1;j<bf-1;j++) {
+        const y=gh+j*(top-gh)/(bf-1);
+        F.face(x,.51,F.L*.27,y,y+.09,silver);
+      }
+      G.box(m,.18,w,.36,gh-.4,gh-.29,[60,119,106]);
+    } else if (ivy) {
+      F.face(F.L/2,.51,F.L,top-.52,top-.47,ink);
+      for (let j=0;j<16;j++) F.face((j+.5)*F.L/16,.52,.036,top-.54,top,ink);
+    }
+    return;
+  }
+  if (trim==='soup') {
+    F.face(F.L/2,.13,F.L,gh,top,[195,178,148]);
+    return;
+  }
+  if (trim==='slate' || trim==='blueGate') {
+    const blue=trim==='blueGate', brick=blue?[145,62,43]:[67,65,62];
+    G.face(m,.06,w,0,gh,brick);
+    G.face(m,.12,w-.65,0,gh-.94,blue?[28,81,112]:[118,115,112]);
+    for (let i=1;i<=15;i++) {
+      const y=i*(gh-.95)/16;
+      G.face(m,.14,w-.65,y,y+.035,ink);
+    }
+    for (const k of [-1,1]) G.box(m+k*(m-.16),.14,.32,.28,0,gh,brick);
+    if (blue) {
+      // 梁端各讓 12 毫米，背面前移 1 公分，正面仍在 .34。
+      G.box(m,.175,w-.024,.33,gh-.95,gh-.83,tile);
+      G.face(m,.19,w,gh-1.22,gh-1.14,brick);
+    } else {
+      G.face(m,.18,w-.7,gh-.9,gh-.24,[45,61,82]);
+      for (let i=1;i<=4;i++) G.face(m,.21,w-.7,gh-.21+i*.04,gh-.19+i*.04,ink);
+    }
+    return;
+  }
+  if (!['gate','garageGate','redBase','eave','tiles'].includes(trim)) return;
+  const gate=trim==='gate', red=trim==='redBase';
+  const wall=gate?[171,120,88]:red?[116,71,60]:trim==='garageGate'?[136,138,139]:[150,137,114];
+  G.face(m,.06,w,0,gh,wall);
+  const h=gh-.87, x=w*.64;
+  for (let j=1;j<13;j++) G.face(m,.07,w,j*gh/13,j*gh/13+.019,ink);
+  G.face(x,.09,w*.64,0,h,ink);
+  G.face(x,.1,w*.61,.04,h-.1,gate?[91,67,43]:[172,173,162]);
+  if (gate) {
+    for (let j=1;j<11;j++) G.face(x+(j-5.5)*w*.055,.12,.038,.09,h-.11,[183,143,75]);
+  } else {
+    for (let j=1;j<15;j++) G.face(x,.12,w*.61,h*j/15,h*j/15+.024,[107,115,115]);
+  }
+  G.face(w*.16,.13,w*.23,.01,h,ink);
+  G.face(w*.16,.15,w*.19,.17,h-.13,gate?[70,53,34]:[70,94,99]);
+  G.box(w*.21,.18,.044,.05,.82,1.18,silver);
+  G.box(m,.15,w,.3,h+.16,h+.25,gate?ink:[81,105,104]);
+  if (trim==='eave' || trim==='tiles') {
+    const n=Math.ceil(w/.31), terra=[144,69,53];
+    G.face(m,.31,w,h+.1,h+.32,terra);
+    for (let j=0;j<n;j++) G.box((j+.5)*w/n,.27,w/n*.45,.15,h+.1,h+.34,[177,95,72]);
+    if (trim==='tiles') for (let j=1;j<bf-1;j++) {
+      const y=gh+(top-gh)*j/(bf-1)+.13;
+      F.face(F.L*.58,.52,F.L*.66,y,y+.28,terra);
+    }
+  }
+}
+
+// 洲子街 73 號。面向建築由左到右為 651、650、649，u 從每段右端向左。
+// 三面共用樓層和梁高。入口靠柱列、拱下暗邊與玻璃的深度差形成退縮感。
+export function nhZhou(F,G,gh,top,bf,trim) {
+  const left=trim==='zhouLeft', mid=trim==='zhouMid';
+  if (!left && !mid && trim!=='zhouRight') return;
+  const L=F.L,w=G.L,m=L/2,c=w/2;
+  if (Math.min(L,w)<3.6 || gh<3.1 || bf<4 || top<=gh+(bf-1)*2.4) return;
+  const dy=(top-gh)/(bf-1), beam=gh+dy*2;
+  const ink=[28,34,37], granite=[54,59,61], edge=[84,91,94], deep=[19,27,30];
+  const silver=[195,206,207], pewter=[140,157,161], limestone=[183,175,157];
+  const brown=[111,82,66], bronze=[148,113,89];
+  const n=left?8:mid?4:5, pane=L/n;
+  // 窄銀色直框貫穿整排。玻璃以整條色塊和淡色反光做出層次，樓層之間共用梁。
+  F.face(m,.025,L,gh,top,ink);
+  for (let j=0;j<n;j++) {
+    const u=(j+.5)*pane, t=(j*7+(left?3:mid?1:4))%13;
+    F.face(u,.06,pane-.035,beam,top-.23,[132+t,177+t,181+t]);
+    F.face(u-.32*pane,.073,.13*pane,beam,top-.23,[164+t,201+t,202+t]);
+  }
+  for (let j=0;j<=n;j++) {
+    const u=j===0 ? .022 : j===n ? L-.022 : j*pane;
+    F.face(u,.095,.044,beam,top-.23,silver);
+  }
+  for (let j=2;j<bf-1;j++) {
+    const y=gh+dy*j;
+    F.face(m,.115,L,y,y+.43,granite);
+    F.face(m,.126,L,y+.43,y+.48,pewter);
+    F.face(m,.105,L,y+dy-.39,y+dy-.26,[88,128,137]);
+    F.face(m,.102,L,y+dy*.6,y+dy*.6+.045,silver);
+  }
+  F.box(m,.135,L,.23,top-.23,top,granite);
+  F.face(m,.265,L,top-.08,top,silver);
+
+  // 柱腳和壓頂分層。柱身外側只用細線表示石材磨邊與分縫。
+  const pier=(u,b,cap)=>{
+    // 左翼一樓讓出整段招牌的深度，柱與分縫都留在 .41 的背板前緣之內。
+    const lip=left ? .35 : .47;
+    G.box(u,(lip+.02)/2,b,lip-.02,.52,gh,granite);
+    G.face(u-b*.37,lip+.01,.048,.52,gh,edge);
+    G.box(u,.285,b+.085,.53,.035,.44,brown);
+    G.box(u,.31,b+.11,.56,.44,.52,bronze);
+    const x=u*L/w;
+    F.box(x,.245,b,.45,gh,cap,granite);
+    F.face(x-b*.37,.48,.048,gh,cap,edge);
+    for (let y=1.42;y<cap-.12;y+=1.42) {
+      const upper=y>=gh;
+      (upper?F:G).face(upper?x:u,upper ? .49 : lip+.02,b-.02,y,y+.025,ink);
+    }
+  };
+  G.face(c,.025,w,0,gh,deep);
+  if (mid) {
+    // 中央挑高大廳。門片後退，柱間的門楣逐格沿拋物線微微上拱。
+    const jamb=.55, opening=L-2*jamb, spring=beam-.39*dy, rise=.17*dy;
+    for (const side of [-1,1]) pier(c+side*(c-.305),.49,spring);
+    const span=(w-1.1)/4;
+    for (let j=0;j<4;j++) {
+      const u=.55+(j+.5)*span;
+      G.face(u,.055,span-.055,.09,gh-.26,j===1||j===2?[28,43,48]:[37,54,59]);
+      G.face(u,.072,span-.055,1.02,1.09,pewter);
+      if (j>0) G.face(u-span/2,.09,.045,.09,gh-.26,edge);
+      F.face(.55+(j+.5)*opening/4,.052,opening/4-.05,gh,spring,[41+j*3,61+j*3,66+j*3]);
+    }
+    for (const side of [-1,1]) G.box(c+side*.135,.15,.036,.075,.82,1.69,silver);
+    G.box(c,.117,w-1.12,.16,gh-.26,gh,ink);
+    F.face(m,.044,opening,spring,spring+rise,[38,55,61]);
+    F.face(m,.088,opening,gh+.95*dy,gh+.95*dy+.1,pewter);
+    const step=L/23;
+    for (let j=0;j<23;j++) {
+      const u=(j+.5)*step, r=Math.min(1,Math.abs(u-m)*2/opening);
+      const y=spring+rise*(1-r*r);
+      F.face(u,.32,step,y,beam,granite);
+      F.face(u,.35,step,y,y+.08,pewter);
+      F.face(u,.18,step,y-.14,y,ink);
+    }
+    // 石板頂面沿進深交替黑白，保留兩側柱腳。僅繪製，不增加碰撞。
+    for (let j=0;j<7;j++) G.box(c,.135+.11*j,w-1.27,.109,.016,.065,j%2?ink:[213,213,202]);
+    return;
+  }
+
+  // 兩翼挑高玻璃與深色腰梁，廚具招牌由外部掛在左側。
+  for (let j=0;j<n;j++) {
+    const u=(j+.5)*pane,t=(j*3%7)*2;
+    F.face(u,.056,pane-.052,gh,beam-.42,[62+t,93+t,99+t]);
+    G.face((j+.5)*w/n,.054,w/n-.048,.14,gh-.1,[40+t,63+t,69+t]);
+  }
+  for (let j=1;j<n;j++) {
+    F.face(j*pane,.082,.04,gh,beam-.42,pewter);
+    G.face(j*w/n,.158,.04,.14,gh-.1,pewter);
+  }
+  F.face(m,.115,L,gh+dy-.26,gh+dy+.14,granite);
+  F.face(m,.122,L,beam-.42,beam,granite);
+  G.face(c,.17,w,gh-.12,gh,granite);
+  G.face(c,.13,w,.02,.14,edge);
+  // 翼端大柱。左牆柱列錯開展示櫃，讓廚具玻璃店面保留一整格。
+  const outer=left ? w-.45 : .45;
+  pier(outer,.7,beam);
+  if (left) {
+    const center=w*.53, unit=w*.104;
+    // 暖白吊櫃、木紋地櫃、金屬抽油煙機和石英檯面，從玻璃後透出。
+    G.face(center,.068,unit*5,.28,2.43,[162,150,129]);
+    for (let j=-2;j<=2;j++) {
+      const x=center+j*unit;
+      G.face(x,.083,unit-.025,.28,1.01,j%2?[144,104,70]:[156,116,80]);
+      G.face(x,.1,unit*.44,.88,.915,ink);
+      if (j) G.face(x,.088,unit-.022,1.66,2.42,[215,207,187]);
+    }
+    G.face(center,.1,unit*.45,1.83,2.43,silver);
+    G.face(center,.112,unit*.96,1.7,1.86,edge);
+    G.face(center,.118,unit*5.1,1,1.09,limestone);
+    G.face(center,.123,unit*.89,1.095,1.145,ink);
+  }
+  // 靠入口端留玻璃門與拉把。花台沿兩翼延伸，深度小於柱腳。
+  const door=left?w/n:w-w/n;
+  G.face(door,.178,w/n*1.66,.14,2.49,[51,76,81]);
+  G.face(door,.197,.044,.14,2.49,silver);
+  for (const side of [-1,1]) G.box(door+side*.13,.235,.033,.05,.82,1.52,silver);
+  const end=w/n*2+.12, width=w-.9-end, center=left ? end+width/2 : .9+width/2;
+  G.box(center,.218,width,.37,.035,.395,brown);
+  G.box(center,.235,width+.05,.405,.395,.47,bronze);
+  const count=left?12:6;
+  for (let j=0;j<count;j++) {
+    const x=center-width/2+(j+.5)*width/count, t=(j*5%7);
+    G.box(x,.228,width/count-.008,.315,.47,.79+.024*t,[46+t*3,83+t*3,53+t]);
+  }
+}

@@ -538,13 +538,15 @@ function nhStreetBuild(ctx) {
   // ==== 12 店門口的燈箱招牌（三條路臨路的一樓）====
   { const used = new Set();
     N.bld.forEach((b, bi) => { if (b.lm || b.back || b.site || b.mrt) return; const P = b.P, n = P.length;
-      for (let i = 0; i < n; i++) { const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (b.blockFaces?.[i]?.shops || b.blockFaces?.[i]?.ref?.individual) continue; if (b.fronts?.[i]) { info.boxes+=b.fronts[i].slots.filter(Boolean).length; continue; }
+      for (let i = 0; i < n; i++) { const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); const face=b.blockFaces?.[i]; if (!face?.ref?.reserve && (face?.shops || face?.ref?.individual)) continue; if (b.fronts?.[i]) { info.boxes+=b.fronts[i].slots.filter(Boolean).length; continue; }
         if (L < 3.5) continue; if (b.gen && i !== 0) continue;
         const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L, k = S.fronting(mx + ox * 2, mz + oz * 2, 6); if (!k) continue; if (!b.gen && !(b.e[i] >= 1)) continue;
         const gh = b.e.includes(2) ? 4.2 : 3.6, m = Math.max(1, Math.round(L / 6)); let y0 = gh + 0.18, h = 0.92;
         for (let j = 0; j < m; j++) { const t0 = j / m, t1 = (j + 1) / m, cx = a[0] + (c[0] - a[0]) * (t0 + t1) / 2, cz = a[1] + (c[1] - a[1]) * (t0 + t1) / 2, w = L / m - 0.3; if (w < 2) continue;
           const r = hh(bi, 400 + i * 7 + j), chain = r < 0.4, key = chain ? 'h' + Math.floor(hh(bi, 410 + i * 7 + j) * CHAINS.length) : null; if (chain && !UV[key]) continue; // 四成諧音連鎖店（這裡的圖）、六成每家店自己的招牌（neihu.js 第 76 批；以前是 12 家 GENERIC 輪流）
           const dup = Math.round(cx / 3) + ',' + Math.round(cz / 3); if (used.has(dup)) continue; used.add(dup);
+          // 街景外牆已另畫，保留原燈箱占用的圖格順序。
+          if (face?.ref?.reserve) { if (!chain && shopPlate) shopUV(); continue; }
           const g = wallG(cx, cz); boxG(g, cx + ox * 0.12, cz + oz * 0.12, w / 2, 0.11, rotOf(c[0] - a[0], c[1] - a[1]), y0, y0 + h, [60, 60, 64], 20, true);
           if (chain || !shopPlate) plate2(cx + ox * 0.24, y0 + h / 2, cz + oz * 0.24, (c[0] - a[0]) / L, (c[1] - a[1]) / L, w, h, key || 'h' + (CHAINS.length + Math.floor(hh(bi, 420 + i * 7 + j) * GENERIC.length)), false, WHITE, ox, oz);
           else shopPlate(cx + ox * 0.24, y0 + h / 2, cz + oz * 0.24, (c[0] - a[0]) / L, (c[1] - a[1]) / L, w, h, shopUV(), ox, oz);

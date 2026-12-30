@@ -89,7 +89,11 @@ export function nhObservedWall(F,G,gh,top,bf,seed,style,hex,detail='') {
       panel((i+.5)*step,.057,step-.045,0,n,mix(tint,sky,t*.025));
     }
     frames(m,L,cols,.076,office ? dark : mix(tint,steel,.45));
-    for (const k of [-1,1]) slab(m+k*(m-.105),.26,.21,0,n,rim);
+    // 側框各退 12 毫米，頂端接到壓頂下緣，正面仍在 .26。背面錯開樓板。
+    for (const k of [-1,1]) {
+      F.box(m+k*(m-.111),.136,.198,.248,base,base+dy*(n-.095),rim);
+      left-=5;
+    }
     slab(m,.34,L,n-.095,n,rim);
     for (let i=0;i<n;i++) {
       const spare=left-2*(n-i);
