@@ -1,4 +1,4 @@
-// 江南街試玩。沿用街屋原始分戶和招牌資料，只在超高畫質建立近景這一層。
+// 江南街近景。沿用街屋原始分戶和招牌資料，只在超高畫質建立近景這一層。
 // 局部座標 u 沿門面由右往左，v 往街道。空車格同步停用碰撞，原本的車位負責輾壓和復原。
 import * as THREE from 'three';
 export function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
