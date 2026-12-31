@@ -388,7 +388,20 @@ function shopAtlas(aniso) {
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
   // 同名連鎖店共用一格。
-  const observed={'傻圓外迷你鍋':'#e4c0c8','第衣劇場':'#e3c68c','洋揚剪髮':'#f1f1ee',
+  const observed={'嚐食小仁魚':'#dd8245','鈺山比價網':'#eee8df','湘傳滷味':'#d8c8b7',
+      '攏予整復':'#f3eadd','江紀肉圓扁食':'#f0dfbb','伍勝串燒':'#484445',
+      '遠船電訊':'#ca372e','立揚文理':'#1a579b','池尚便當':'#aa3027',
+      '宏森地板':'#963338','慢姿髮藝':'#d96683','德正茶飲':'#1265b0',
+      '大鳴茶飲':'#b75b41','緹沐美研':'#e4ccbe','田田掛包肉飯':'#404b52',
+      '芭芳雲集':'#c34034','布兒湖義式坊':'#4e4048','璧湖托嬰中心':'#18515c',
+      '萬安棠中醫診所':'#443539','嘉庭五金':'#dddcd1','電梓鎖體驗館':'#e1dedf',
+      '歐凱便利店':'#b01b22','快照相館':'#e6b35b','男仕理髮':'#f0eee6',
+      '明弈文理補習班':'#e7e8e3','喝湯食坊':'#812734','衣自洗自助洗衣':'#292a2f',
+      '梅廉社超市':'#c85180','米洛彩色沙龍':'#bb6247','浩運殿日式炸物':'#222535',
+      '宏育診所':'#175c41','茗月圓豬腸冬粉':'#edac32','貝麗義式餐廳':'#e5ded3',
+      '拾金鵝':'#28232b','愛嘉食坊':'#b83c35','曉夫妻早餐店':'#f4d185',
+      '德福麵攤':'#28784e',
+      '傻圓外迷你鍋':'#e4c0c8','第衣劇場':'#e3c68c','洋揚剪髮':'#f1f1ee',
       '麗甄美容':'#dbb9c1','小火鍋牛羊肉':'#e5d849','北芳水餃麵':'#f4f1e6',
       '麥湘美早餐':'#aa3738','鹽水雞甘蔗雞':'#efe1d1','哆哆生活百貨':'#b8464f',
       '斯碧卡手作太空飲品':'#e4e4ea','亨瑞':'#38383c','松望豬腳':'#bd4542',
@@ -583,6 +596,36 @@ function shopAtlas(aniso) {
         T(p,name.slice(2),w*.66,h*.51,13,'#fff',w*.61);
         return;
       }
+      if (name==='拾金鵝') {
+        p.fillStyle='#18161b';
+        for (let x=1;x<w;x+=4) p.fillRect(x,0,1,h);
+        T(p,name,w/2,h/2,20,'#f1d595',w-10);
+        return;
+      }
+      if (name==='鈺山比價網') {
+        T(p,name,w/2,h/2,18,'#224b8f',w-8);
+        return;
+      }
+      if (name==='芭芳雲集') {
+        p.fillStyle='#f7ca52';
+        p.fillRect(0,h-3,w,3);
+        T(p,name,w/2,h/2-1,18,'#ffe687',w-9);
+        return;
+      }
+      if (name==='男仕理髮') {
+        for (let j=0;j<6;j++) {
+          p.fillStyle=['#b92d37','#f9f7ec','#23558b'][j%3];
+          p.fillRect(4,h*j/6,6,h/6);
+        }
+        T(p,name,w/2+5,h/2,18,'#25252a',w-18);
+        return;
+      }
+      if (name==='曉夫妻早餐店') {
+        p.fillStyle='#fff9ea';
+        p.fillRect(0,0,w,h*.32);
+        T(p,name,w/2,h*.59,18,'#9b421f',w-9);
+        return;
+      }
       if (name==='統勝超級商店') {
         p.fillStyle='#185897';
         p.fillRect(0,h-6,w,2);
@@ -590,7 +633,7 @@ function shopAtlas(aniso) {
         T(p,name,w/2,h/2-3,18,'#bc211c',w-9);
         return;
       }
-      const navy=['傻圓外迷你鍋','洋揚剪髮','鹽水雞甘蔗雞','斯碧卡手作太空飲品','心高橋藥局','莉山水果店','薇三髮廊','文誠教育','森霖幼兒園','麥可義大利麵燉飯','佳潤齋茶藝術文化','麗芯電腦文理補習班','阿洛斯咖啡','舒店手作鍋物','嘟抄手','鷗之香美食坊','耶球棒壘用品','可莉可頌','力昌眼鏡','鈺鈺町便當','卓悅美語','田來春','龐爺爺文具玩具','亞瑪哈機車排檢','禮髮120','佰隆建材五金','自助洗衣','苞果甜點','登鹿食堂','狀元燒肉刈包歡樂夠特大牛排','吃虹雞肉','頂邦實業有限公司','仙廚房','幸馥滷味','姜記古早味豬腳','越南小吃','珍飽健康流食坊','TOKO絲莉安蒂','三明治','七三七蒙女鞋','好來屋娃娃園','揉屋冰品','湯一斤拉麵','開欣涼麵','烏濃茶飲','七三柒乾拌麵','泳和豆漿','昭境中醫','柒柒潤餅刈包','濟淵棠中醫診所','柒三柒刀削麵','美好食光早午餐','南洋叢霖','彰畫肉圓臭豆腐','勝慶棉被寢具','柒三柒炒米粉','水果大旺','池尚木片便當','古灶味麻油豬肝麵線','阿和豬腸冬粉','力才牙醫診所','市壹布行','誠記東山鴨頭','拓普手機配件','珍好味香炸雞','莊佳班麻油雞','勤韻音樂','菜老師蔬食便當','生活館五金百貨','夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
+      const navy=['嚐食小仁魚','鈺山比價網','湘傳滷味','攏予整復','江紀肉圓扁食','慢姿髮藝','緹沐美研','嘉庭五金','電梓鎖體驗館','快照相館','男仕理髮','明弈文理補習班','茗月圓豬腸冬粉','貝麗義式餐廳','傻圓外迷你鍋','洋揚剪髮','鹽水雞甘蔗雞','斯碧卡手作太空飲品','心高橋藥局','莉山水果店','薇三髮廊','文誠教育','森霖幼兒園','麥可義大利麵燉飯','佳潤齋茶藝術文化','麗芯電腦文理補習班','阿洛斯咖啡','舒店手作鍋物','嘟抄手','鷗之香美食坊','耶球棒壘用品','可莉可頌','力昌眼鏡','鈺鈺町便當','卓悅美語','田來春','龐爺爺文具玩具','亞瑪哈機車排檢','禮髮120','佰隆建材五金','自助洗衣','苞果甜點','登鹿食堂','狀元燒肉刈包歡樂夠特大牛排','吃虹雞肉','頂邦實業有限公司','仙廚房','幸馥滷味','姜記古早味豬腳','越南小吃','珍飽健康流食坊','TOKO絲莉安蒂','三明治','七三七蒙女鞋','好來屋娃娃園','揉屋冰品','湯一斤拉麵','開欣涼麵','烏濃茶飲','七三柒乾拌麵','泳和豆漿','昭境中醫','柒柒潤餅刈包','濟淵棠中醫診所','柒三柒刀削麵','美好食光早午餐','南洋叢霖','彰畫肉圓臭豆腐','勝慶棉被寢具','柒三柒炒米粉','水果大旺','池尚木片便當','古灶味麻油豬肝麵線','阿和豬腸冬粉','力才牙醫診所','市壹布行','誠記東山鴨頭','拓普手機配件','珍好味香炸雞','莊佳班麻油雞','勤韻音樂','菜老師蔬食便當','生活館五金百貨','夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
       const lettering={
         '第衣劇場':'#b72019',
         '亞瑪哈機車':'#b72019',
@@ -2074,7 +2117,7 @@ function buildNeihu(V, opt = {}) {
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
     // 同棟的其他牆面也會跟著改高。保留舊的直招序號，避免後面街區整排換店。
-    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc]9[345]F/.test(f.ref.trim));
+    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc]9[3456]F/.test(f.ref.trim));
     const ov = b.observedLevels && !school ? {fl:b.observedLevels} : b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
       street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz) ||
       (b.blockFaces ? {fl:clamp(b.blockLevels||b.f,1,18)} : null);
@@ -2109,9 +2152,19 @@ function buildNeihu(V, opt = {}) {
         }
         function hasStore() {
           const t=(((x0+x1)/2-ca[0])*(cc[0]-ca[0])+((z0+z1)/2-ca[1])*(cc[1]-ca[1]))/(Lc*Lc);
-          return block.shops?.[Math.floor(t*block.shops.length)]!=null;
+          // 保留搬走的舊店格，避免生成招牌重排或在側面開出第二家。
+          if (bi===4414 && i===3 || bi===285 && i===25) return t>=.5;
+          if (!block?.shops) return false;
+          const slot=Math.floor(t*block.shops.length);
+          if (bi===331 && i===11 && slot===6) return true;
+          // 同一面增店或換位置時，依舊店格保留原招牌序號。
+          if (block.ref?.fixed) {
+            if (bi===265 && i===8) return slot===3;
+            if ((bi===290 && i===1) || (bi===353 && i===2) || (bi===1711 && i===3)) return slot===0;
+          }
+          return block.shops[slot]!=null;
         }
-        if (block?.shops && hasStore()) return;
+        if ((block?.shops || (bi===285 && i===25)) && hasStore()) return;
         const Lw = Math.hypot(x1 - x0, z1 - z0); if (Lw < 2.2) return; const ux = (x1 - x0) / Lw, uz = (z1 - z0) / Lw;
         if (block?.fragment==='yard') { shopN++; return; } // 保留後面各店原有的招牌順序
         shopPl.push({ x: (x0 + x1) / 2 + uz * 0.05, z: (z0 + z1) / 2 - ux * 0.05, ux, uz, w: Math.min(Lw - 0.25, 5.8), y0: y1 * 0.75, y1: y1 * 0.976, fx: uz, fz: -ux, s: shopN++ }); };
@@ -2174,11 +2227,6 @@ function buildNeihu(V, opt = {}) {
           if (trim==='arch') nhArcWindow(F,gh,top,bf);
           if (trim==='burger') F.face(L/2,.28,L,gh,upper,[211,181,168]);
         } else if (block.fragment) {
-          // 車道只占末端 9.6 公尺。其餘保留原街屋細節，避免陽台穿進車道口。
-          if (block.fragment==='ramp') {
-            const cut=f=>facade(g,f.pt(0,0),f.pt(f.L-9.6,0));
-            nhBlockWall(cut(F),cut(G),gh,top,bf,bi+i,block.style,e===2);
-          }
           nhPartialFace(F,G,gh,top,block.fragment);
         } else nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
         block.shops?.forEach((id,j,slots)=>{
@@ -2222,10 +2270,10 @@ function buildNeihu(V, opt = {}) {
         }
       }
       // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
-      const signFloors=surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc]9[345]F/.test(block.ref.trim)
+      const signFloors=surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc]9[3456]F/.test(block.ref.trim)
         ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
-      if (!route && (block?.ref?.reserve || !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
+      if (!route && (block?.ref?.reserve || !(bi===285 && i===25) && !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
         const m = Math.min(3, Math.floor(L / 7)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, ox = (c[1] - a[1]) / L, oz = -(c[0] - a[0]) / L; if (N.mrtIn && N.mrtIn(a[0] + (c[0] - a[0]) * t + ox * 1.2, a[1] + (c[1] - a[1]) * t + oz * 1.2)) continue; if (bf<3 || block?.fragment==='yard' || block?.ref?.reserve) { vN++; continue; } vSigns.push({ x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, ox, oz, y0: gh + 0.4, h: Math.min(top - gh - 0.6, 3 + hh(bi, 50 + j) * 2.6), s: vN++ }); } // 第 76 批：直立招牌也照順序輪（shopAtlas 的 v0…v83）
       }
     }
