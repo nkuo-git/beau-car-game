@@ -18,7 +18,7 @@ const types = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '
 const hook = 'window.__R = () => race; window.__G = () => GAME; window.__S = () => S; window.__snd = () => snd; window.__room = () => room; window.__scene = () => scene; window.__controls = () => controls;'
   + ' window.__rinfo = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });'
   + ' window.__money = (n) => { GAME.money = n; save(true); renderWallet(); renderOptions(); refreshCarBtns(); };'
-  + ' window.__D = () => ({ on: DRIVE.on, drv, VIL, GAR, dcam, dvoice, trip, tripS, home, bayLock, snooze, TR, LODS, camGo, cur, built, walker, tripPose, tripFull, boarding, room, liftAnim,'
+  + ' window.__D = () => ({ LOOK, on: DRIVE.on, drv, VIL, GAR, dcam, dvoice, trip, tripS, home, bayLock, snooze, TR, LODS, camGo, cur, built, walker, tripPose, tripFull, boarding, room, liftAnim,'
   + '   TWR, EL, PW, elWho, elFree, poseF, padCars, sleep, gcam, liftSnd, deliver, offTower, normPark, CABIN_EYE, setDest, CARS, PERF, TOWER_BAYS, towerFy, TOWER });'
   + ' window.__HOME = () => HOME; window.__CD = () => CD; window.__N = () => NPC; window.__NMAX = () => NPC_MAX;'
   + ' window.__pol = () => (typeof police !== "undefined" ? police : null);' // 第 3 批（b3-int）：警察（撞人的測試以後把星星清掉：警察的部分在 test-b3.mjs）
@@ -1360,6 +1360,26 @@ await p.evaluate(() => { window.__hold = true; window.__noDraw = true; });
 await p.waitForFunction(() => window.__D().walker.cars.length >= 1, null, { timeout: 120000 });
 await p.evaluate(() => window.__H.step(20)); await drawAndShot('22-light-on-foot');
 check(fullView(await fsInfo()), 'light theme: on foot is fullscreen too');
+if (SITE) {
+  // 從正式打包的遊戲切換畫質，避免只在試玩包引入江南街近景。
+  const jn = await p.evaluate(async () => {
+    const { LOOK, VIL } = window.__D(), original = LOOK.level;
+    const layer = () => VIL.neihu.group.getObjectByName('jn-ultra');
+    try {
+      await LOOK.set(0);
+      const low = !layer();
+      const lv = await LOOK.set(2), group = layer();
+      let meshes = 0, disposed = false;
+      group?.traverse(o => {
+        if (o.isMesh && ++meshes === 1) o.geometry.addEventListener('dispose', () => { disposed = true; });
+      });
+      await LOOK.set(1);
+      return {low, lv, meshes, removed: !layer(), disposed};
+    } finally { await LOOK.set(original); }
+  });
+  check(jn.low && jn.lv === 2 && jn.meshes > 0 && jn.removed && jn.disposed,
+    '江南街近景只在超高畫質建立，切回其他畫質移除並釋放模型 '+JSON.stringify(jn));
+}
 // 剛開始走的 0.35 秒內不能上車（walk.js 的 lockT）：先走半秒
 const lt = await p.evaluate(() => { const D = window.__D(), W = D.walker; window.__H.step(30); const ok = W.getIn(W.cars.find((c) => c.key === D.cur)), b = window.__H.board(); window.__H.step(5); const D2 = window.__D(); return { ok: !!ok, modes: b.modes, drv: !!D2.drv, act: window.__H.actText(), act2: window.__H.act2() }; });
 console.log('13', el(), 'light:', JSON.stringify(lt));
