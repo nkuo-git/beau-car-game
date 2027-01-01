@@ -128,7 +128,7 @@ export const AE86_LOOK = (() => {
 
   // ---- 拉花：panda＝下半部黑（黑白豆腐車）；tofu＝黑白＋車門上自己編的店名 ----
   const FONT = '"Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", sans-serif';
-  function livery(sd, style = 'panda') {
+  function livery(sd, style = 'panda', shop = '大便龍豆腐店') {
     const { c, g } = canvas(BOX.side);
     g.clearRect(-3, -1, 6, 3);
     if (style === 'none') return c;
@@ -137,7 +137,7 @@ export const AE86_LOOK = (() => {
     if (style === 'tofu') { // 右邊（從右邊看車頭在右手邊）字從後往前讀，「（自家用）」在前面；左邊反過來，所以小字在後面
       g.fillStyle = '#0b0b0c'; // 一整排在車門中間：大字 0.6 公尺長，小字接在車頭那邊（左邊看是車尾那邊）
       const A = sd > 0 ? 0.03 : 0.27, B = sd > 0 ? 0.49 : -0.19;
-      text(g, '大便龍豆腐店', A, 0.79, 0.10, { font: FONT, weight: 900, mirror: sd < 0 });
+      text(g, shop, A, 0.777, 0.10, { font: FONT, weight: 900, mirror: sd < 0 });
       text(g, '（自家用）', B, 0.767, 0.056, { font: FONT, weight: 900, mirror: sd < 0 });
     }
     return c;

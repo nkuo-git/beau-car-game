@@ -1,0 +1,15 @@
+Model Information:
+* title:	Toyota AE86 Black Limited Kouki
+* source:	https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129
+* author:	Martin Trafas (https://sketchfab.com/Bexxie)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Toyota AE86 Black Limited Kouki" (https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129) by Martin Trafas (https://sketchfab.com/Bexxie) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+https://github.com/GeorgeAndreouGA/chassis-lab/blob/51b49f97f45f7e0422d7a1394bdf0d2b3d1959d2/public/cars/toyota-ae86/car.glb
+Game adaptations include retopology, working pop-up lamps, new livery, lights, wheels and cabin. No endorsement by the author or manufacturer.
+試玩版以後期型改作，重新對位、分離跳燈、調整材質與減面，使用遊戲內的塗裝、輪圈、車燈和座艙。
