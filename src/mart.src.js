@@ -202,7 +202,7 @@ function martHud() {
 // 第 83 批（Nick「你去查那些車是如何開後車箱的 不是直接在原車加上一片東西」）：照真的車怎麼開，把車身那一塊切下來當蓋子（打開的時候才切，關好了換回原本的網格）
 //   trunk＝房車的行李廂蓋（樞紐在後擋下面，後面往上翻）；hatch＝掀背（整片尾門連後擋，樞紐在車頂後緣）；frunk＝中置引擎的超跑：行李廂在前面（樞紐在前擋下面，前面往上翻）；
 //   swing＝吉普車、小越野車：側開的尾門（樞紐在右邊，往右邊打開，備胎跟著門）；drop＝皮卡：尾門往下放平；SN8 沒有行李廂（只有座位後面一點點）
-const TRUNK_KIND = { gc8: 'trunk', gtr: 'trunk', altis: 'trunk', evo: 'trunk', yaris: 'hatch', supra: 'hatch', rx7: 'hatch', ae86: 'hatch', civic: 'hatch',
+const TRUNK_KIND = { gc8: 'trunk', gtr: 'trunk', altis: 'trunk', legacy: 'hatch', evo: 'trunk', yaris: 'hatch', supra: 'hatch', rx7: 'hatch', ae86: 'hatch', civic: 'hatch',
   p918: 'frunk', sp3: 'frunk', jesko: 'frunk', chiron: 'frunk', aventador: 'frunk', huayra: 'frunk', laferrari: 'frunk', jp4: 'swing', k2: 'swing', p8: 'drop', senna: 'none' };
 const TRUNK_BED = { p8: 1 }; // 皮卡：車斗（東西一直看得到）
 function trunkKind(k) { return TRUNK_KIND[k] || 'trunk'; }

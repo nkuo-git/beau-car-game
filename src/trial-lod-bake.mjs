@@ -12,7 +12,7 @@ const trim = { simplify: (...args) => {
   args[5]=['Permissive'];
   return MeshoptSimplifier.simplify(...args);
 } };
-for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko','sp3']) {
+for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko','sp3','laferrari','huayra','p918','senna']) {
   if(process.argv.length>2 && !process.argv.slice(2).includes(id)) continue;
   for (const tier of ['high','normal']) {
     const normal = tier==='normal';
@@ -21,9 +21,9 @@ for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko'
     for (const mesh of doc.getRoot().listMeshes()) {
       const part=mesh.getName();
       // 這幾台車的黑邊及窗框和門外板相距很近。保護接縫，避免低畫質內層穿過漆面。
-      const compact=['gc8','gtr','yaris','ae86','chiron','jesko','sp3'].includes(id);
+      const compact=['gc8','gtr','yaris','ae86','chiron','jesko','sp3','laferrari','huayra','p918','senna'].includes(id);
       const panel=(id==='ae86' && (part.startsWith('pop') || part==='lower')) || compact && ['dark','paint','glass','wing','wingEnd','lens','redTail'].includes(part);
-      const shell=id==='sp3' ? ['paint','glass'].includes(part) : panel || ['paint','carbon','glass'].includes(part);
+      const shell=id==='sp3' || (id==='huayra' && part==='dark') ? ['paint','glass'].includes(part) : panel || ['paint','carbon','glass'].includes(part);
       for (const prim of mesh.listPrimitives()) {
         weldPrimitive(prim);
         const count=prim.getIndices().getCount()/3;

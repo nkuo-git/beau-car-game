@@ -39,6 +39,14 @@ const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(),
 const acc = (type, arr) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buf);
 const prim = doc.createPrimitive().setAttribute('POSITION', acc('VEC3', m.positions)).setAttribute('NORMAL', acc('VEC3', m.normals))
   .setIndices(acc('SCALAR', m.positions.length / 3 < 65536 ? new Uint16Array(m.indices) : m.indices)).setMaterial(mat);
+// 漆面、玻璃、內面共用同一張網格。選配壓面時鎖住中線，避免鏡射後裂開。
+if (M.SHELL_LOD) {
+  const {MeshoptSimplifier} = await import('meshoptimizer');
+  const {simplifyPrimitive} = await import('@gltf-transform/functions');
+  await MeshoptSimplifier.ready;
+  simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, lockBorder: true, ...M.SHELL_LOD });
+  console.log('車身單側', prim.getIndices().getCount() / 3);
+}
 scene.addChild(doc.createNode('Body').setMesh(doc.createMesh('Body').addPrimitive(prim)));
 const out = path.join(dir, `body-${key}.glb`), outQ = path.join(dir, `body-${key}-q.glb`);
 await new NodeIO().write(out, doc);

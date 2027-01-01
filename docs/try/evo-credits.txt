@@ -1,0 +1,15 @@
+Mitsubishi Lancer Evolution IX
+Benit Kibabu (https://sketchfab.com/benitkibabu)
+https://sketchfab.com/3d-models/mitsubishi-lancer-evolution-ix-ee88ad9414884bdabaf0658943ac339b
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+GLB via https://github.com/bluehawana/LC105-revival-threejs-next/blob/8cdb283a313a4f44038130d7c4aa005e52e6e395/public/models/evo9.glb
+Git blob 3e07cd70bec2adfe61e929a1af5d655e3c207df5
+
+Adapted for the trial game. Realigned and remeshed the body for three levels of
+detail. Reworked lights, mirrors, spoiler, exhaust and underbody. Omitted
+factory marks, original textures and wheels. Uses in-game materials and cockpit.
+No endorsement by the artist or manufacturer.
+試玩車身已依遊戲軸距重新對位及減面，使用遊戲材質、輪組與座艙。
+拆分進氣口、燈具、鏡面與雙色尾翼，保留部分門板內襯和排氣。

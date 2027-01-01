@@ -1,0 +1,11 @@
+2023 Suzuki Jimny Sierra
+tonielpro520 (https://sketchfab.com/tonielpro520)
+https://sketchfab.com/3d-models/2023-suzuki-jimny-sierra-8b7c4d136f6742e180faf654d874f14a
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://creativecommons.org/licenses/by/4.0/
+PatrickRuan/Jimny3D / public/models/jimny.glb
+https://api.github.com/repos/PatrickRuan/Jimny3D/git/blobs/e59ac61d626769bdc14f860e5e663507a986d164
+SHA-256 0f70478e347b1bf19410e45ade6f0b1037041df5417b7bc8da4d9739bdb5f6ce
+Aligned wheel wells, removed badges, textures, wheels, mirrors and cabin, separated lights, remeshed for three detail levels.
+No endorsement by the artist or manufacturer.
+移除車標與貼圖，對齊輪拱，拆分燈具，沿用遊戲輪組、車艙、後照鏡和改裝件，製作三檔畫質。

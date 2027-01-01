@@ -17,6 +17,7 @@ const CARS = [
   ['ae86', 'body-ae86-q.glb', 'car-ae86.txt', ['ae86-look.js', 'ae86-spec.js']],
   ['aventador', 'body-aventador-q.glb', 'car-aventador.txt', ['aventador-look.js', 'aventador-spec.js', 'car-detail.js', 'av12-detail.js']],
   ['altis', 'body-altis-q.glb', 'car-altis.txt', ['altis-look.js', 'altis-spec.js']],
+  ['legacy', 'body-legacy-q.glb', 'car-legacy.txt', ['legacy-look.js', 'legacy-spec.js']],
   ['senna', 'body-senna-q.glb', 'car-senna.txt', ['senna-look.js', 'senna-spec.js']],
   ['huayra', 'body-huayra-q.glb', 'car-huayra.txt', ['huayra-look.js', 'huayra-spec.js']],
   ['laferrari', 'body-laferrari-q.glb', 'car-laferrari.txt', ['laferrari-look.js', 'laferrari-spec.js']],
@@ -37,7 +38,7 @@ if (yaris) CARS.splice(4, 0, ['yaris', 'body-yaris-q.glb', 'car-yaris.txt', ['ya
 const strip = (f) => fs.readFileSync(path.join(dir, f), 'utf8')
   .split('\n').filter((l) => !/^import /.test(l)).join('\n')
   .replace(/^export (const|function) /gm, '$1 ');
-const files = ['masks.js', 'gtr-look.js', 'parts.js', 'supra.js', 'supra-detail.js', 'supra-trial.js', 'sport-detail.js', 'rear-shape.js', 'body-panels.js', 'popup.js', 'cabin.js', 'doors.js', 'wings.js', 'wide.js', 'tower.js', 'apt.js', 'sound.js', 'street.js', 'police.js', 'petshop.js', 'farcars.js', 'vdrest.js', 'vdsign.js', 'vdtraffic.js', 'vdcrowd.js', 'viaduct.js', 'hills.js', 'village.js', 'interiors.js', 'folks.js', 'terrain.js', 'drive.js', 'offroad.js', 'circuit.js', 'neihu-data.js', 'nhstreet.js', 'nhfronts.js', 'nhstores.js', 'nhblocks.js', 'nhfaces.js', 'nhslope.js', 'nhsurvey.js', 'nhobserved.js', 'nhwende.js', 'nhpass.js', 'nhdistrict.js', 'nhsigns.js', 'mrt.js', 'jiangnan.js', 'neihu.js', 'mountain.js', 'orbay.js', 'damage.js', 'walk.js', 'bigmap.js', 'character.js', 'animals.js', 'lookpanel.js', ...CARS.flatMap((c) => c[3]), 'carlod.js', 'ghost.js', 'npc.js', 'crush.js', 'police-ai.js', 'guns.js', 'gunshop.js', 'look.js'];
+const files = ['masks.js', 'gtr-look.js', 'parts.js', 'supra.js', 'supra-detail.js', 'supra-trial.js', 'utility-trial.js', 'street-trial.js', 'sport-detail.js', 'rear-shape.js', 'body-panels.js', 'popup.js', 'cabin.js', 'doors.js', 'wings.js', 'wide.js', 'tower.js', 'apt.js', 'sound.js', 'street.js', 'police.js', 'petshop.js', 'farcars.js', 'vdrest.js', 'vdsign.js', 'vdtraffic.js', 'vdcrowd.js', 'viaduct.js', 'hills.js', 'village.js', 'interiors.js', 'folks.js', 'terrain.js', 'drive.js', 'offroad.js', 'circuit.js', 'neihu-data.js', 'nhstreet.js', 'nhfronts.js', 'nhstores.js', 'nhblocks.js', 'nhfaces.js', 'nhslope.js', 'nhsurvey.js', 'nhobserved.js', 'nhwende.js', 'nhpass.js', 'nhdistrict.js', 'nhsigns.js', 'mrt.js', 'jiangnan.js', 'neihu.js', 'mountain.js', 'orbay.js', 'damage.js', 'walk.js', 'bigmap.js', 'character.js', 'animals.js', 'lookpanel.js', ...CARS.flatMap((c) => c[3]), 'carlod.js', 'ghost.js', 'npc.js', 'crush.js', 'police-ai.js', 'guns.js', 'gunshop.js', 'look.js'];
 const code = files.map((f) => `// ---- ${f} ----\n${strip(f)}`).join('\n');
 fs.mkdirSync(path.join(dir, 'art'), { recursive: true });
 const sizes = {}, lodSizes = {};

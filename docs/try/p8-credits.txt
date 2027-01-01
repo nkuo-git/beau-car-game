@@ -1,0 +1,11 @@
+Toyota Hilux Revo Prerunner 2021
+Asadawut.Kaewma (https://sketchfab.com/Asadawut.Kaewma)
+https://sketchfab.com/3d-models/toyota-hilux-revo-prerunner-2021-04ae6d8e07e84f55a9e1d7e3261be171
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://creativecommons.org/licenses/by/4.0/
+JayroldSoriano/garahe-models / v3/hilux.glb
+https://api.github.com/repos/JayroldSoriano/garahe-models/git/blobs/d33e10788de4232cc7f3086ce7324b783db65632
+SHA-256 26d81a32256fb0c0430d9ba25c6262fc97f98e7327c4c67b3464ceaed49c027d
+Aligned wheel wells, removed badges, textures, wheels, mirrors and cabin, separated lights, remeshed for three detail levels.
+No endorsement by the artist or manufacturer.
+移除車標與貼圖，對齊輪拱，拆分燈具，沿用遊戲輪組、車艙、後照鏡和改裝件，製作三檔畫質。

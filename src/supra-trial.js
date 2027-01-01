@@ -1,5 +1,7 @@
 // 網站的精細車身。車身的署名與改作說明見各車的 -credits.txt。
 // 切回原車時，同一份存檔、座椅、方向盤、輪組和改裝設定繼續使用。
+function trialHyper(key) { return ['chiron','jesko','sp3','laferrari','huayra','p918','senna'].includes(key); }
+function trialSport(key) { return ['civic','rx7','evo','altis'].includes(key); }
 function mountTrialBody(car, root, key, level) {
   const av = key==='aventador', supra = key==='supra';
   const ultra = level === 2;
@@ -43,9 +45,9 @@ function mountTrialBody(car, root, key, level) {
       engine:metal(0x313338,.58,.31), pipe:metal(0x514742,.85,.23)
     });
   }
-  const hyper=['chiron','jesko','sp3'].includes(key);
+  const hyper=trialHyper(key);
   if(hyper) materials.grille=metal(0x121418,.38,.46);
-  if(key==='ae86') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
+  if(key==='ae86' || key==='rx7') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
   car.trialRoot=root;
   root.traverse(o=>{
@@ -119,6 +121,7 @@ function mountTrialBody(car, root, key, level) {
   const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
     supra ? fitTrialSupra({level,car,root,materials,metal,add,box}) :
     key==='ae86' ? fitTrial86({level,car,root,materials,metal,add,box}) :
+    trialSport(key) ? fitTrialSport({key,level,car,root,materials}) :
     hyper ? fitTrialHyper({key,level,car,root,materials,metal,add,box}) :
     fitTrialCompact({key,level,car,root,materials,metal,add,box});
   for(const [parent,batch] of groups) for(const [mat,geos] of batch) {
@@ -364,11 +367,8 @@ function trialCarbon(mat) {
   };
 }
 
-function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
-  const {dark,chrome,carbon,daylight}=materials;
-  if (level) trialCarbon(carbon);
-  // 只收窄門板，不移動方向盤、指針、座椅和第一人稱鏡頭。
-  car.cabin.scale.set(.975,.97,.99);
+// 收窄內門板，避開側進氣口，方向盤、指針與座椅保留原位。
+function trialDoorTrim(car,limit) {
   const panels=[];
   for(const slot of ['trim','metal','face']) {
     const part=car.cabin.getObjectByName('cabin-'+slot);
@@ -377,10 +377,27 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
     const g=part.geometry=base.clone(), p=g.attributes.position;
     for(let i=0;i<p.count;i++) {
       const z=p.getZ(i);
-      if(Math.abs(z)>.54) p.setZ(i,Math.sign(z)*(.54+Math.min(.184,(Math.abs(z)-.54)*.44)));
+      if(Math.abs(z)>.54) p.setZ(i,Math.sign(z)*(.54+Math.min(limit,(Math.abs(z)-.54)*.44)));
     }
     g.computeBoundingBox();g.computeBoundingSphere();
   }
+  return ()=>{for(const [part,base] of panels){part.geometry.dispose();part.geometry=base;}};
+}
+
+function fitUtilityBody(car,root,key,level) {
+  const undo=mountUtilityBody(car,root,key,level);
+  const inset={k2:.125,p8:.245}[key];
+  if(!inset) return undo;
+  const restore=trialDoorTrim(car,inset);
+  return look=>{restore();undo(look);};
+}
+
+function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
+  const {dark,chrome,carbon,daylight}=materials;
+  if (level) trialCarbon(carbon);
+  // 只收窄門板，不移動方向盤、指針、座椅和第一人稱鏡頭。
+  car.cabin.scale.set(.975,.97,.99);
+  const restorePanels=trialDoorTrim(car,.184);
   const sport=new THREE.Group(); sport.name='av12-track'; root.add(sport);
   const kit=car.setKit;
   car.setKit=k=>{kit(k);sport.visible=aero.visible;};
@@ -426,7 +443,7 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
     strip(s,[[2.105,.18,.68],[2.033,.214,.79],[1.917,.241,.855]],.013,carbon,sport);
     strip(s,[[-1.147,.136,.921],[-.962,.121,.958],[.617,.121,.938],[.76,.132,.901]],.023,carbon,sport);
   }
-  return ()=>{for(const [part,base] of panels){part.geometry.dispose();part.geometry=base;}};
+  return restorePanels;
 }
 
 function trialPlate(root,metal,label,x,y,width,height,angle=0) {
@@ -481,17 +498,12 @@ function fitTrialCompact({key,level,car,root,materials,metal,add,box}) {
 
 // AE86 的左右燈蓋、燈框、玻璃及反光杯以同一根橫軸掀起。
 // 沿用出門時開燈、熄火的控制器，換畫質時保留開度。
-function fitTrial86({level,car,root,materials,metal,add,box}) {
-  const {dark,chrome}=materials;
-  for(const x of [1.3025,-1.0975]) for(const side of [-1,1]) {
-    // 內輪拱蓋住輪胎上方的小縫，底部留出路面間隙。
-    add(dark,new THREE.CircleGeometry(.34,26,0,Math.PI).translate(x,.289,side*.55));
-  }
-  car.cabin.scale.set(.98,.918,.938);
+// FD 的燈蓋以收起位置烘焙，86 以掀開位置烘焙。兩車都沿用晝夜及手動開燈進度。
+function trialPopups(car,root,materials,rx) {
   const lamp=car.body.getObjectByName('popup'), pop=lamp.userData.pop;
   const pivot=new THREE.Group();
-  pivot.name='trueno-lamps';
-  pivot.position.set(1.86,.717,0);
+  pivot.name=rx?'rx7-lamps':'trueno-lamps';
+  pivot.position.set(rx?1.53:1.86,rx ? .71 : .717,0);
   root.add(pivot);
   for(const name of ['popCover','popFrame','popGlass','reflector']) {
     const part=root.getObjectByName(name);
@@ -501,12 +513,39 @@ function fitTrial86({level,car,root,materials,metal,add,box}) {
   const visible=lamp.material.visible, set=pop.set, step=pop.step;
   lamp.material.visible=false;
   const sync=()=>{
-    pivot.rotation.z=-.975*(1-pop.t*pop.t*(3-2*pop.t));
+    const t=pop.t*pop.t*(3-2*pop.t);
+    pivot.rotation.z=rx ? .61*t : -.975*(1-t);
     materials.reflector.emissive.setRGB(1,.92,.74).multiplyScalar(pop.glow*.79);
   };
   pop.set=(...args)=>{set(...args);sync();};
   pop.step=dt=>{const changed=step(dt);if(changed)sync();return changed;};
   sync();
+  return {pivot,restore(){lamp.material.visible=visible;Object.assign(pop,{set,step});}};
+}
+
+function fitTrialSport({key,level,car,root,materials}) {
+  if(level) trialCarbon(materials.carbon);
+  if(key==='rx7') car.body.userData.doorEdge=-.58;
+  car.cabin.scale.set(.971,key==='rx7' ? .934 : .97,.945);
+  if(key==='altis') {
+    // 車頂燈仍由小黃套件控制，底座落在新車頂弧面上。
+    const sign=car.body.getObjectByName('taxi-sign'), base=sign.position.y;
+    const ray=new THREE.Raycaster(new THREE.Vector3(-.2,2,0),new THREE.Vector3(0,-1,0));
+    const [roof]=ray.intersectObjects([root.getObjectByName('paint'),root.getObjectByName('glass')]);
+    if(roof) sign.position.y=roof.point.y-1.372;
+    return ()=>{sign.position.y=base;};
+  }
+  if(key==='rx7') return trialPopups(car,root,materials,true).restore;
+}
+
+function fitTrial86({level,car,root,materials,metal,add,box}) {
+  const {dark,chrome}=materials;
+  for(const x of [1.3025,-1.0975]) for(const side of [-1,1]) {
+    // 內輪拱蓋住輪胎上方的小縫，底部留出路面間隙。
+    add(dark,new THREE.CircleGeometry(.34,26,0,Math.PI).translate(x,.289,side*.55));
+  }
+  car.cabin.scale.set(.98,.918,.938);
+  const {pivot,restore}=trialPopups(car,root,materials,false);
   add(dark,box(.04,.203,0,1.93,.035,1.38));
   const gold=metal(0xffc429,.18,.19,[2.1,1.52,.18]);
   const flute=metal(0xf8ae16,.52,.29,[1.82,1.17,.1]);
@@ -556,7 +595,7 @@ function fitTrial86({level,car,root,materials,metal,add,box}) {
   for(const g of digitsGeo) add(ink,g.clone(),rear);
   const spoiler=car.wings.stock, old=spoiler.position.clone();
   spoiler.position.set(.074,-.097,0);
-  return ()=>{spoiler.position.copy(old);lamp.material.visible=visible;Object.assign(pop,{set,step});};
+  return ()=>{spoiler.position.copy(old);restore();};
 }
 
 // 深色八輻圈。四顆輪螺帽在輻條之間，輪唇比中心高三公分。
@@ -612,9 +651,52 @@ function fitTrialHyper({key,level,car,root,materials,metal,add,box}) {
     trialPlate(root,metal,'BEAU 16',-2.105,.408,.312,.116);
   } else if(jesko) {
     trialPlate(root,metal,'BEAU K',-2.224,.359,.301,.113);
-  } else {
+  } else if(key==='sp3') {
     trialPlate(root,metal,'BEAU 3',-2.287,.319,.31,.122);
     shift(wings.gt,0,-.108);
+  } else {
+    body.userData.doorEdge={laferrari:-.52,huayra:-.47,p918:-.46,senna:-.55}[key];
+    // 原車收起的活動翼和引擎蓋連在一起，升起時沿用遊戲可動支架。
+    if(key==='laferrari'){
+      offsets.push(trialDoorTrim(car,.13));
+      // 圓燈內的反光碗在燈罩前緣，獨立紅光環沿外圈安裝。
+      for(const side of [-1,1]) {
+        const y=side>0?.721:.724;
+        const ring=new THREE.TorusGeometry(.059,.008,level?8:5,level?44:24);
+        add(materials.redTail,ring.rotateY(Math.PI/2).translate(-2.04,y,.762*side));
+      }
+      for(const blade of wings.stock.children){
+        const visible=blade.visible;
+        blade.visible=false;
+        offsets.push(()=>blade.visible=visible);
+      }
+    }
   }
   return ()=>offsets.forEach(undo=>undo());
+}
+
+// 自製旅行車使用車身投影遮罩，燈具與窗框在同一張曲面上，保留原車漆著色器。
+function legacyFinish(car,level) {
+  const {paint,glass,mats}=car, saved=[];
+  const map=carPanorama([256,1024,2048][level]), shadow=level===2 ? carContact(car) : null;
+  for(const [mat,strength] of [[paint,1.18],[glass,1.34],[mats.alu,1.8],[mats.chrome,2.1]]) {
+    saved.push([mat,mat.envMap,mat.envMapIntensity]);
+    mat.envMap=map;
+    mat.envMapIntensity=strength;
+    mat.needsUpdate=true;
+  }
+  return look=>{
+    for(const [mat,envMap,envMapIntensity] of saved) {
+      Object.assign(mat,{envMap,envMapIntensity});
+      mat.needsUpdate=true;
+    }
+    map.dispose();
+    if(shadow){
+      look?.forgetCarPart(shadow);
+      shadow.removeFromParent();
+      shadow.geometry.dispose();
+      shadow.material.map.dispose();
+      shadow.material.dispose();
+    }
+  };
 }

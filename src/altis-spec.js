@@ -129,7 +129,7 @@ export const ALTIS_SPEC = {
   interior: { dx: 0.12, cage: false, wheelZ: -0.37, dashX: 0.72, dashY: 0.93, bench: { x: -0.95, shelfX: -1.40, shelfY: 1.0 } },
   build(body, paint, mats) { // 套件：小黃（原廠＋車頂計程車燈）、原廠（什麼都不加）、賽道（碳纖維前下巴＋風刀＋側裙刀片＋擴散器）
     const dec = ALTIS_rearDecal(body, paint); if (dec) body.add(dec);
-    const sign = ALTIS_sign(mats); body.add(sign);
+    const sign = ALTIS_sign(mats); sign.name = 'taxi-sign'; body.add(sign);
     const aero = aeroKit(mats, ALTIS_AERO); aero.visible = false; body.add(aero);
     return (kit) => { sign.visible = kit === 'taxi'; aero.visible = kit === 'track'; };
   },

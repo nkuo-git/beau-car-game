@@ -1,0 +1,14 @@
+Jeep Wrangler 3D Model
+Suyog modak (https://sketchfab.com/Suyogmodak)
+https://sketchfab.com/3d-models/jeep-wrangler-3d-model-531f120594d946be8cd9d87b5095f856
+CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
+https://creativecommons.org/licenses/by/4.0/
+Open Roads: Bay Area (MilpitasAfterHours), via Objaverse 1.0. Normalized dimensions, reassigned materials, split wheels and compressed.
+public/licenses/cars-attribution.md (jeep-wrangler-jk)
+https://api.github.com/repos/dbronnikov/open-roads-bay-area/git/blobs/83085ca5d4a47c52813802d09f0ad5d090e3f012
+dbronnikov/open-roads-bay-area / public/models/cars/jeep_wrangler_jk/exterior.glb
+https://api.github.com/repos/dbronnikov/open-roads-bay-area/git/blobs/f055b810900e3bf230afbb3c06c6b6c63ba5f1cd
+SHA-256 3303a55c839a226b1dc64e62ca1f24ac78ed471556bedfeacb8f44bd5780cc18
+Extracted and refitted lights, door handles and fuel caps. Added bezels, grille and lamp internals for the original two-door J4. Three detail levels.
+No endorsement by the artist or manufacturer.
+取用燈具、門把、加油口並重調尺寸，新增燈座、燈芯與三橫條水箱罩。保留遊戲兩門 J4 車殼、側開尾門和配件，製作三檔畫質。

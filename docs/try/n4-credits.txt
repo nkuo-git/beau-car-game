@@ -1,0 +1,14 @@
+Naked street fighter motorcycle (Rr 1260)
+3DHA (https://sketchfab.com/howtodrwcars)
+https://sketchfab.com/3d-models/naked-street-fighter-motorcycle-rr-1260-5f7e82c0cced45088bccf7954329e21b
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+GLB via https://github.com/khanhpn/catch_dog/blob/f80ffcd966b3317cad4b65abb1903cdc36c76916/assets/visual/vehicle/pbr/streetfighter-motorcycle.glb
+Git blob f1546d57ea9b876390cb7218d8454fc51c55c496
+
+Adapted for N4. Reshaped and remeshed the tank, tail and side panel profiles
+to fit the existing chassis. Reworked the silencer, seat, lights, trim and
+materials. Original wheels, engine, controls, graphics and textures omitted.
+Three levels of detail. No endorsement by the artist is implied.
+依 N4 車架調整油箱、車尾、側罩及消音筒。重製座墊、尾燈和飾件，沿用遊戲的圓燈、
+前叉、輪組、直四引擎和操控。

@@ -1,0 +1,11 @@
+QUAD YAMAHA RAPTOR ATV
+3dUVpro (https://sketchfab.com/3dUVpro)
+https://sketchfab.com/3d-models/quad-yamaha-raptor-atv-7a4e82a48ae843fc8fac630cc19a3ced
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://creativecommons.org/licenses/by/4.0/
+Safwatsohail/premium-bike-rental-website / quad_yamaha_raptor_atv.glb
+https://api.github.com/repos/Safwatsohail/premium-bike-rental-website/git/blobs/ec7f44f04db1bb8182d2f1dad7c478341e6d656a
+SHA-256 1687ed6831eabd1c6b46a0116030591adbd2e2e912b7a40adad854b8642ceb81
+Resampled the nose and fenders, widened and reshaped them around the game chassis, added panels, lights and rack supports. Removed original textures, wheels and running gear. Three mesh detail levels.
+No endorsement by the artist or manufacturer.
+重取車頭和葉子板曲面，配合遊戲原有輪組、座椅、四驅底盤和置物架加寬，另做側蓋、燈具與支座，移除原貼圖並製作三檔畫質。

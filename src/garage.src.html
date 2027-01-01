@@ -216,16 +216,19 @@ function setStudio(kind) {
 }
 setStudio('light');
 
-function shadowTex() {
+function shadowTex(twoWheels=false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
   g.filter = 'blur(18px)'; g.fillStyle = 'rgba(0,0,0,0.55)';
   g.beginPath(); g.roundRect(40, 40, 432, 176, 60); g.fill();
   g.filter = 'blur(6px)'; g.fillStyle = 'rgba(0,0,0,0.7)';
-  for (const [x, y] of [[118, 58], [118, 198], [382, 58], [382, 198]]) { g.beginPath(); g.ellipse(x, y, 40, 16, 0, 0, Math.PI * 2); g.fill(); }
+  const contacts = twoWheels ? [[124, 128], [388, 128]] : [[118, 58], [118, 198], [382, 58], [382, 198]];
+  for (const [x, y] of contacts) { g.beginPath(); g.ellipse(x, y, 40, 16, 0, 0, Math.PI * 2); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 2.3), new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false }));
+const fourWheelShade = sh.material.map;
+let twoWheelShade;
 sh.rotation.x = -Math.PI / 2; sh.position.y = 0.002; scene.add(sh);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
@@ -299,6 +302,7 @@ const CARS = {
   chiron: { file: 'car-chiron.txt', size: SIZES.chiron, spec: CHIRON_SPEC, btn: ['C16', '馬蹄超跑 · 藍'], ...CHIRON_GARAGE },
   ae86: { file: 'car-ae86.txt', size: SIZES.ae86, spec: AE86_SPEC, btn: ['86', '豆腐車 · 黑白'], ...AE86_GARAGE },
   aventador: { file: 'car-aventador.txt', size: SIZES.aventador, spec: AVENTADOR_SPEC, btn: ['AV12', '剪刀門 · 藍'], ...AVENTADOR_GARAGE },
+  legacy: { file: 'car-legacy.txt', size: SIZES.legacy, spec: LEGACY_SPEC, btn: ['LEGACY', '2.5i 五門旅行車'], ...LEGACY_GARAGE },
   altis: { file: 'car-altis.txt', size: SIZES.altis, spec: ALTIS_SPEC, btn: ['小黃', '計程車 · 黃'], ...ALTIS_GARAGE },
   senna: { file: 'car-senna.txt', size: SIZES.senna, spec: SENNA_SPEC, btn: ['SN8', '大尾翼 · 紅'], ...SENNA_GARAGE },
   huayra: { file: 'car-huayra.txt', size: SIZES.huayra, spec: HUAYRA_SPEC, btn: ['HY', '風神 · 藍'], ...HUAYRA_GARAGE },
@@ -363,6 +367,10 @@ const PERF = {
     ['filter', '賽車空濾', '吸氣更順', 8, 5], ['exhaust', '鈦合金排氣', 'V12 叫得更大聲', 25, 30], ['ecu', 'ECU 調校', '重寫點火和汽門正時', 20, 30],
     ['flywheel', '輕量化飛輪', '轉速拉得更快', 10, 25], ['intake', '碳纖維進氣', '進氣更順更冷', 15, 40], ['cams', '高角度凸輪軸', '高轉更有力', 30, 70],
     ['forged', '鍛造活塞', '撐得住雙渦輪', 20, 120], ['turbo', '雙渦輪套件', '自然進氣改成雙渦輪', 300, 450]] },
+  // 五門 2.5i，遊戲自排採六段模擬齒比。
+  legacy: { price: 65, ng: 6, hp: 173, kg: 1530, awd: 1, drive: 0.61, red: 6200, vmax: 200, top: 255, cda: 0.71, eng: '2.5 水平對臥四缸自然進氣', tyres: [3, 6], parts: [
+    ['filter', '高流量空濾', '吸氣更順', 2, 4], ['exhaust', '等長排氣頭段', '中高轉排氣更順', 6, 8], ['ecu', '電腦調校', '調整點火與供油', 8, 10],
+    ['cams', '高角度凸輪軸', '讓高轉更有力', 12, 15], ['pistons', '高壓縮活塞', '提高壓縮比', 18, 18], ['intake', '可變進氣歧管', '改善中段扭力', 10, 22]] },
   altis: { price: 45, hp: 122, kg: 1385, awd: 0, drive: 0.58, red: 5200, vmax: 180, top: 241, cda: 0.68, eng: '1.8 油電混合（引擎＋電動馬達）', tyres: [2, 4], parts: [
     ['filter', '高流量空濾', '吸氣更順', 3, 1], ['exhaust', '不鏽鋼排氣', '安靜的計程車也會叫了', 5, 2], ['ecu', '油電電腦調校', '引擎和馬達一起出力', 8, 4],
     ['battery', '大電池', '馬達可以出力更久', 15, 6], ['motor', '強化馬達', '起步更快', 20, 8], ['cams', '高角度凸輪軸', '高轉更有力', 12, 8],
@@ -436,7 +444,16 @@ const BODY_MODELS = {
   supra:['supra-a80','Martin Trafas'], aventador:['av12','freekadelka'],
   gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007'],
   ae86:['ae86','Martin Trafas'], chiron:['chiron','Res1n',105],
-  jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105]
+  jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105],
+  ...(TRIAL_FREE ? {
+    laferrari:['laferrari','SC design',108], huayra:['huayra','Cargenhub',108],
+    p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
+    civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
+    road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
+    k2:['k2','tonielpro520',108], p8:['p8','Asadawut.Kaewma',108],
+    z2:['z2','3dUVpro',108], n4:['n4','3DHA',108],
+    altis:['altis','tonielpro520',108], jp4:['jp4','Suyog modak',108]
+  } : {})
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
@@ -635,10 +652,13 @@ async function loadCar(key, look = CARS[key].state) {
   const av = key === 'aventador';
   const customRim = av ? av12Rim : key === 'supra' ? supraRim : key === 'gtr' ? r34Forged : null;
   const trial = WEB_BODIES && BODY_MODELS[key];
-  const detailed = look === C.state && (trial || customRim || ['chiron','jesko','sp3','gc8'].includes(key));
+  const originalDetail = customRim || ['chiron','jesko','sp3','gc8'].includes(key);
+  const detailed = look === C.state && (trial || originalDetail || key==='legacy');
   const spec = detailed ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
   if (detailed && key==='ae86' && trial) spec.wheels.style=trial86Wheel;
-  if (trial && ['chiron','jesko','sp3'].includes(key) && detailed) {
+  if (trial && detailed && key==='n4') prepareStreetTrial(spec,C.spec,key);
+  if (trial && detailed && utilityTrial(key)) prepareUtilityTrial(spec,C.spec,key);
+  if (trial && (trialHyper(key) || trialSport(key)) && detailed) {
     // 保留車庫能切換的賽道套件。新模型已有鏡殼及原廠空力套件，卸下時才復原舊件。
     spec.mirror=(...args)=>{
       const mirror=C.spec.mirror(...args);
@@ -649,6 +669,7 @@ async function loadCar(key, look = CARS[key].state) {
       const first=body.children.length;
       const kit=C.spec.build(body,...args);
       for (const part of body.children.slice(first)) {
+        if(part.name==='popup' || part.name==='taxi-sign') continue;
         if(part.visible) part.userData.originalTrim=true;
         else part.name='hyper-track';
       }
@@ -662,16 +683,17 @@ async function loadCar(key, look = CARS[key].state) {
     const pending = new Map();
     function resetShape() {
       if (!undo) return;
-      LOOK?.forgetCarPart(car.trialRoot || car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
+      const old = car.trialRoot || car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra');
+      if (old) LOOK?.forgetCarPart(old);
       undo(LOOK);
       undo = null;
       current = -1;
     }
-    if (trial) car.dropTrial = () => { ++request; resetShape(); };
+    if (trial || key==='legacy') car.dropTrial = () => { ++request; resetShape(); };
     car.setDetailQuality = async lv => {
       const id = ++request;
       const ultra = lv === 2 && lookCaps(renderer).half;
-      const level = ultra ? 2 : trial ? (lv > 0 ? 1 : 0) : -1;
+      const level = ultra ? 2 : (trial || key==='legacy') ? (lv > 0 ? 1 : 0) : -1;
       if (level === current) return;
       let model;
       if (trial) {
@@ -688,8 +710,12 @@ async function loadCar(key, look = CARS[key].state) {
       const changeRim = (current === 2) !== ultra;
       reshapeCarShell(car, () => {
         resetShape();
-        if (model) undo = mountTrialBody(car, model, key, level);
-        else if (ultra && key !== 'yaris' && key !== 'ae86') undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
+        if (key==='legacy') undo = legacyFinish(car,level);
+        else if (model) {
+          const mount = key==='n4' ? mountStreetBody : utilityTrial(key) ? fitUtilityBody : mountTrialBody;
+          undo = mount(car,model,key,level);
+        }
+        else if (ultra && originalDetail) undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
         current = undo ? level : -1;
       });
       if (!customRim || !changeRim) return;
@@ -735,7 +761,17 @@ async function showCar(key) {
   cur = key; save();
   if (twI >= 0 && room?.group.visible && typeof TOWER_BAYS !== 'undefined') gtoast(`${CARS[key].btn[0]} 坐電梯從 ${towerFlTxt(TOWER_BAYS[twI].f)}${towerUnder(TOWER_BAYS[twI].f) ? ' 上來' : '下來'}${anim ? '⋯' : '了'}`, anim ? 3500 : 2000); // 第 26 批：地下室上來
   const bc = PERF[key].big ? 1.55 : 1; // 第 4 批：大車（怪獸卡車）鏡頭拉遠、看高一點、影子放大
-  if (bc !== bigCam) { bigCam = bc; controls.target.y = bc > 1 ? 1.45 : 0.55; sh.scale.set(bc > 1 ? 1.25 : 1, bc > 1 ? 1.7 : 1, 1); if (!seat) { resize(); view(38); } }
+  if (bc !== bigCam) { bigCam = bc; controls.target.y = bc > 1 ? 1.45 : 0.55; if (!seat) { resize(); view(38); } }
+  // 兩輪車和沙灘車的接地陰影跟著輪距走，切回其他車時還原。
+  const wheels = CARS[key].spec.wheels;
+  sh.material.map = wheels.moto ? (twoWheelShade ??= shadowTex(true)) : fourWheelShade;
+  if (wheels.moto || key==='z2') {
+    sh.scale.set((wheels.xf-wheels.xr)/2.53, wheels.moto ? (key==='n4' ? .34 : .17) : .74, 1);
+    sh.position.x = (wheels.xf+wheels.xr)/2;
+  } else {
+    sh.scale.set(bc > 1 ? 1.25 : 1, bc > 1 ? 1.7 : 1, 1);
+    sh.position.x = 0;
+  }
   carsEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.car === key)));
   document.getElementById('carName').textContent = CARS[key].name;
   document.getElementById('carSub').textContent = CARS[key].sub;

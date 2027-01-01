@@ -24,7 +24,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { serve, browser, DIR } from './lod-serve.mjs';
 
-const ALL = ['supra', 'gtr', 'gc8', 'yaris', 'p918', 'sp3', 'jesko', 'rx7', 'evo', 'civic', 'laferrari', 'huayra', 'senna', 'altis', 'aventador', 'ae86', 'chiron', 'jp4', 'k2', 'p8', 'z2', 'n4', 'mtb', 'road']; // 第 48 批：吉普車（車身是遮罩座標，B.mask）；第 51 批：K2 小越野車（也是遮罩座標）；第 53 批：P8 皮卡（也是）；第 56 批：Z2 沙灘車（公尺座標，零件很多很細）
+const ALL = ['supra', 'gtr', 'gc8', 'yaris', 'p918', 'sp3', 'jesko', 'rx7', 'evo', 'civic', 'laferrari', 'huayra', 'senna', 'altis', 'legacy', 'aventador', 'ae86', 'chiron', 'jp4', 'k2', 'p8', 'z2', 'n4', 'mtb', 'road']; // 第 48 批：吉普車（車身是遮罩座標，B.mask）；第 51 批：K2 小越野車（也是遮罩座標）；第 53 批：P8 皮卡（也是）；第 56 批：Z2 沙灘車（公尺座標，零件很多很細）
 const arg = (k, d) => { const a = process.argv.find((s) => s.startsWith(`--${k}=`)); return a ? a.split('=')[1] : d; };
 const KEYS = (process.argv.slice(2).find((s) => !s.startsWith('--')) || ALL.join(',')).split(',');
 const HALF0 = +arg('half', 0) || 9000; // 半邊車身（含車頭）目標三角形數
