@@ -108,6 +108,8 @@ export function doorCut(S, D) {
 }
 // 超高畫質的雙門車後緣依門把位置調整。只改切割面，鉸鏈、座位與上車距離不變。
 function doorSection(S,D) {
+  const shape=S.body.userData.doorSection;
+  if(shape) return drMk(D.kind,D.side,D.row,shape,D.zIn,D.zOut,D.m);
   const edge=S.body.userData.doorEdge;
   if(edge===undefined) return D;
   const poly=D.poly.map(([x,y])=>[x===D.m.xr ? edge : x,y]);

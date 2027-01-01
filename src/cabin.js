@@ -960,6 +960,9 @@ export const CABIN3D = (() => {
 
     // ---- 車頂內襯（灰色的車才做）、車內後照鏡、遮陽板 ----
     {
+      // 匯入的雙門車前擋較短。記下合併前的範圍，換車殼時只移動頂棚、遮陽板與後照鏡。
+      const counts = () => Object.fromEntries(['trim','gloss','face'].map(k => [k,bag[k].reduce((n,g)=>n+g.attributes.position.count,0)]));
+      const start = key==='supra' && counts();
       // zEdge(x)：車頂往兩邊到哪裡還高過側窗上緣（再外面就是側窗）
       const zEdge = (x) => { const yS = F.st(x) + 0.02; let z = 0; while (z < 0.9 && F.roof(x, z + 0.01) > yS) z += 0.01; return z; };
       if (C.roof) { // 內襯：前擋上緣到後擋上緣（轉角圓的地方不跟過去）、兩邊到側窗上緣，貼著車頂下面 1.2 公分；朝下的面環境光照不到，顏色加亮（假的車內反光）
@@ -992,6 +995,7 @@ export const CABIN3D = (() => {
         const sec = (z, e) => [[xf - e, yAt(xf, z)], [xb + e, yAt(xb, z)], [xb + e + 0.003, yAt(xb, z) - 0.015], [xf - e - 0.003, yAt(xf, z) - 0.015]].map(([x, y]) => [x, y, s * z]);
         put('trim', lift(loft([sec(za, 0.012), sec(za + 0.012, 0), sec(zb - 0.012, 0), sec(zb, 0.012)], C.hl), C.roof ? 2.2 : 1.4));
       }
+      if (start) cab.userData.overhead=[start,counts()];
     }
 
     // ---- 防滾籠（Supra）----
