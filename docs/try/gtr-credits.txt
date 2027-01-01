@@ -1,0 +1,10 @@
+02' Nissan Skyline R34 GT-R
+DRIVER-FIRE (https://sketchfab.com/DRIVER-FIRE)
+https://sketchfab.com/3d-models/02-nissan-skyline-r34-gt-r-14bee030e5d847b7ad16be3a28459222
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://github.com/gabrielzubovsky/PimpMyRide/blob/3b19063f9310d647479c331cde2442ede706c0f5/public/models/nissan-skyline-r34.glb
+https://creativecommons.org/licenses/by/4.0/
+Game modifications include axis and wheel alignment, separation by material,
+remeshing, new lights, materials, cockpit, wheels and custom parts.
+No endorsement by the artist or manufacturer.
+試玩車身重新對位、拆分材質與減面，換用遊戲的燈光、輪組、內裝與改裝件。

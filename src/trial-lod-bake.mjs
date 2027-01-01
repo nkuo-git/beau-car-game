@@ -1,4 +1,4 @@
-// node src/trial-lod-bake.mjs。先產生兩個超高畫質車身，保留署名與每個可動部件。
+// node src/trial-lod-bake.mjs。先產生各車超高畫質車身，保留署名與每個可動部件。
 import { NodeIO } from '@gltf-transform/core';
 import { simplifyPrimitive, weldPrimitive } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -12,23 +12,31 @@ const trim = { simplify: (...args) => {
   args[5]=['Permissive'];
   return MeshoptSimplifier.simplify(...args);
 } };
-for (const id of ['supra-a80','av12']) {
+for (const id of ['supra-a80','av12','gc8','gtr','yaris']) {
   for (const tier of ['high','normal']) {
     const normal = tier==='normal';
     const doc=await io.read(path.join(dir,id+'.glb'));
     let total=0;
     for (const mesh of doc.getRoot().listMeshes()) {
       const part=mesh.getName();
-      const shell=part==='paint' || part==='carbon' || part==='glass';
+      // 這三台車的黑邊及窗框和門外板相距很近。保護接縫，避免低畫質內層穿過漆面。
+      const compact=['gc8','gtr','yaris'].includes(id);
+      const panel=compact && ['dark','paint','glass','wing','wingEnd','lens','redTail'].includes(part);
+      const shell=panel || ['paint','carbon','glass'].includes(part);
       for (const prim of mesh.listPrimitives()) {
         weldPrimitive(prim);
         const count=prim.getIndices().getCount()/3;
-        if (count>128) {
+        // GC8 原本的外板只有八千多個三角形，保留引擎蓋開孔，避免黑色內層穿出。
+        const intact = id==='gc8' && ['paint','wing','glass'].includes(part);
+        if (count>128 && !intact) {
           // AV12 車門的幾塊大面若再合併，寬體會把門板拉到輪眉外側，整扇門的反光就變黑。
           const compactShell = normal && !(id==='av12' && part==='paint');
-          const ratio = shell ? (compactShell ? .19 : .43) : (normal ? .09 : .28);
-          simplifyPrimitive(prim,{simplifier:!shell && id==='av12' ? trim : MeshoptSimplifier,ratio:Math.max(64/count,ratio),
-            lockBorder:shell, error:shell ? (compactShell ? .003 : .001) : (normal ? .016 : .005)});
+          const ratio = panel ? (normal ? .38 : .78)
+            : shell ? (compactShell ? .19 : .75) : (normal ? .09 : .62);
+          const error = panel ? (normal ? .001 : .0004)
+            : shell ? (compactShell ? .003 : .0006) : (normal ? .016 : .002);
+          simplifyPrimitive(prim,{simplifier:!shell && id!=='supra-a80' ? trim : MeshoptSimplifier,ratio:Math.max(64/count,ratio),
+            lockBorder:shell, error});
         }
         const left=prim.getIndices().getCount()/3;
         if (!left) throw Error('零件遺失 '+part);
