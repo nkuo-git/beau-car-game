@@ -237,7 +237,13 @@ function trunkProbe(S) { // 量這台車：前後的高度（每 10 公分）、
   const zl = (k) => W * k;
   // 蓋子的範圍＝車身座標裡的一個盒子（第 89 批：trunkCut 照這六個面把三角形切開，邊才是直的）
   const boxR = (xl, xh2, yl, yh, z) => ({ box: [[xl, xh2], [yl, yh], [-z, z]], inR: (x, y, zz) => x >= xl && x <= xh2 && y >= yl && y <= yh && Math.abs(zz) <= z });
-  if (kind === 'hatch') { // 樞紐在車頂後緣：車頂（離最高 6 公分以內）最後面那一點
+  if (curKeyOf(S) === 'legacy') {
+    // 以尾門實際接縫為界，行李架不計入鉸鏈高度，開口兩側保留 D 柱。
+    Object.assign(P, { hinge: [-1.89,1.474,0], axis: 'z', ang: -1.39,
+      ...boxR(-Infinity,-1.893,.61,Infinity,.561), rear:true,
+      cav:[-2.234,-1.303,.618,.948,.554], wall:[-1.305,.618,1.008,.557] });
+    P.bagAt = i => [-2.016+(i%2)*.293,.768,(i<2?-1:1)*.21];
+  } else if (kind === 'hatch') { // 樞紐在車頂後緣：車頂（離最高 6 公分以內）最後面那一點
     let xRoof = x0 + 1.2; for (let i = 1; i <= 30; i++) { const x = x0 + i * 0.08, y = top(x); if (y != null && y > H - 0.07) { xRoof = x; break; } }
     const hy = (top(xRoof) ?? H) - 0.015, z = zl(0.35);
     Object.assign(P, { hinge: [xRoof - 0.02, hy, 0], axis: 'z', ang: -1.25, ...boxR(-Infinity, xRoof - 0.04, yB, Infinity, z),

@@ -69,7 +69,7 @@ export function doorProbe(S, key) {
     if (F.xr2 != null) { // 後門：前門後緣到後輪拱前面；窗下緣一樣、上緣到車頂
       const xr2 = F.xr2, xf2 = xr - 0.008;
       const rear = key==='legacy'
-        ? [[-.854,yb],[xf2,yb],[xf2,yt],[-1.089,yt],[xr2,1.01],[xr2,.81],[-.91,.56]]
+        ? [[-.837,yb],[xf2,yb],[xf2,yt],[-1.089,yt],[xr2,1.01],[xr2,.81]]
         : [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]];
       doors.push(drMk('conv', s, 1, rear, zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }));
     }
