@@ -1,0 +1,10 @@
+2021_toyota_gr_yaris
+007 (https://sketchfab.com/tangwang920)
+https://sketchfab.com/3d-models/2021-toyota-gr-yaris-721482e4ac044f41942815ac98eb7924
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://github.com/fhilejean-net/SP95/blob/868a668d46eb5b21073105d1d3faa423feea1b9a/public/models/vehicles/yaris/2021_toyota_gr_yaris.glb
+https://creativecommons.org/licenses/by/4.0/
+Game modifications include axis and wheel alignment, separation by material,
+remeshing, new lights, materials, cockpit, wheels and custom parts.
+No endorsement by the artist or manufacturer.
+試玩車身重新對位、拆分材質與減面，換用遊戲的燈光、輪組、內裝與改裝件。

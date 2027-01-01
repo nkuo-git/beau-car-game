@@ -7,11 +7,13 @@ const srv = await serve(path.join(import.meta.dirname, '../docs'));
 const b = await browser();
 try {
   const keys = ['gtr','gc8','supra','chiron','jesko','sp3','aventador'];
-  // 正式版和試玩版各測七台。保留正式版首次以普通畫質進入車庫的檢查。
-  const cases = keys.flatMap(k => [[k, false, true], [k, true, true]]);
-  cases.push(['aventador', false, false], ['yaris', true, true], ['ae86', true, true]);
+  // 正式與試玩頁都逐車驗證。另測原車身回退，避免只覆蓋連線正常的情況。
   const bodies=[...keys,'yaris','ae86'];
-  for (const [key, trial, startUltra] of cases) {
+  const cases=bodies.flatMap(k=>[[k,false,true,false],[k,true,true,false]]);
+  for (const k of keys) cases.push([k,false,true,true]);
+  cases.push(['aventador',false,false,true],['aventador',false,false,false]);
+  for (const [key, trial, startUltra, fallback] of cases) {
+    if (process.argv.includes('--release-bodies') && (trial || fallback)) continue;
     if (process.argv.includes('--trial-hyper') && !(trial && ['chiron','jesko','sp3'].includes(key))) continue;
     if (process.argv.includes('--trial-bodies') && !(trial && bodies.includes(key))) continue;
     if (process.argv.includes('--trial-ae86') && !(trial && key==='ae86')) continue;
@@ -19,6 +21,11 @@ try {
     if (process.argv.includes('--trial-supra') && !(trial && key==='supra')) continue;
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const errors = [];
+    const files = [];
+    p.on('request',req=>{
+      const u=new URL(req.url());
+      if(u.pathname.startsWith('/bodies/'))files.push(u);
+    });
     p.on('pageerror', e => errors.push(e.message));
     await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     await p.route('**/index.html', async r => {
@@ -32,20 +39,33 @@ try {
       // 只測載入與切換零件，避免每次切換同時重畫整間車庫。
       const body = (await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {').replace(anchor, anchor +
         'window.testCar = () => ({S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop, apply, sides: typeof bodyDepthBuffer==="undefined"?null:bodyDepthBuffer, car: CARS[cur], half: lookCaps(renderer).half});');
-      await r.fulfill({ response, body });
+      await r.fulfill({ response, body: fallback ? body.replace('const WEB_BODIES = true;', 'const WEB_BODIES = false;') : body });
     });
-    await p.addInitScript(({key, trial, startUltra}) => {
+    await p.addInitScript(({key, trial, startUltra, fallback}) => {
       window.__roomWatch = false;
       const prefix = trial ? 'beau.try.' : '';
       localStorage.setItem(prefix + 'carid.look', startUltra ? '2' : '0');
       localStorage.setItem(prefix + 'carid.tune', JSON.stringify({
         v: 2, owned: [key==='gc8'?'yaris':'gc8',key], cur: key, money: 450,
-        cars: { [key]: { finish: 'matte', ...(trial ? {wide:'on'} : {}) } }
+        cars: { [key]: { finish: 'matte', ...(!fallback ? {wide:'on'} : {}),
+          ...(!startUltra ? {paint:'#1f3fae'} : {}) } }
       }));
-    }, {key, trial, startUltra});
+    }, {key, trial, startUltra, fallback});
     await p.goto(srv.url + (trial ? '/try' : '') + '/index.html', {timeout:180000});
     await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
-    if (trial && bodies.includes(key)) {
+    if (!fallback && !startUltra) {
+      const data=await p.evaluate(()=>{
+        const {S, GAME}=window.testCar();
+        return [S.trialRoot?.name,S.paint.color.getHexString(),GAME.money,GAME.owned.size];
+      });
+      assert.deepEqual(data,['av12-normal','1f3fae',450,2]);
+      assert.deepEqual(files.map(u=>u.pathname),['/bodies/av12-normal.glb']);
+      assert.deepEqual(errors,[]);
+      console.log('ok 普通畫質只載入普通車身，保留正式版舊存檔的藍漆、金錢和車輛');
+      await p.close();
+      continue;
+    }
+    if (!fallback) {
       const result = await p.evaluate(async () => {
         const {S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop} = window.testCar();
         const av=cur==='aventador', id=av?'av12':cur, wing=av?'up':cur==='yaris'?'gr':cur==='ae86'?'stock':cur==='chiron'?'high':'gt';
@@ -53,7 +73,7 @@ try {
         const root = () => S.body.getObjectByName(id+'-ultra');
         const check = (ok,msg) => { if (!ok) throw Error(msg); };
         let shell=root();
-        check(shell?.getObjectByName('redTail')?.material.userData.lamp && shell.getObjectByName(av?'daylight':'reflector'), '缺少試玩車身或燈具');
+        check(shell?.getObjectByName('redTail')?.material.userData.lamp && shell.getObjectByName(av?'daylight':'reflector'), '缺少新車身或燈具');
         check(shell.getObjectByName('paint').material===S.paint && !S.body.getObjectByName('nose-stock'), '車身重疊或車漆不同');
         check(document.querySelector('#carSub a')?.href.endsWith(id+'-credits.txt'), '車身沒有署名');
         S.setWing(original);
@@ -183,9 +203,14 @@ try {
         return [cur,GAME.money,GAME.owned.size];
       });
       assert.deepEqual(errors, []);
-      assert.deepEqual(result,[key,9999999,25]);
-      console.log('ok 試玩',key,'新車身、燈具、套件、尾翼和署名');
-      console.log('ok 切換三種畫質、取消載入、還原改裝和試玩存檔');
+      assert.deepEqual(result,trial ? [key,9999999,25] : [key,450,2]);
+      if (!trial) {
+        const id=key==='aventador'?'av12':key==='supra'?'supra-a80':key;
+        assert.deepEqual(new Set(files.map(u=>u.pathname)),new Set(['','-high','-normal'].map(s=>'/bodies/'+id+s+'.glb')));
+        assert.ok(files.every(u=>/^[a-f0-9]{12}$/.test(u.searchParams.get('h'))));
+      } else assert.equal(files.length,0);
+      console.log('ok',trial?'試玩':'正式',key,'新車身、燈具、套件、尾翼和署名');
+      console.log('ok 切換三種畫質、取消載入、還原改裝和存檔');
       console.log('ok 開車門和行李廂時切換車身');
       console.log('ok 高與普通畫質各自精簡車身和反射');
       console.log('ok 寬體存檔、四輪輪拱、輪距、還原和切換畫質');

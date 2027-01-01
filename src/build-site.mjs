@@ -8,6 +8,7 @@
 //   index.html ＝ site/index.src.html 放進 garage.src.html 裡 <!--__GARAGE__--> 框起來的畫面
 //   sw.js ＝ site/sw.src.js（版號、車身檔清單）；manifest、icons 照抄；tune/*.glb 照抄（舊的刪掉）
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -46,8 +47,7 @@ if (TRY) {
 };
 `;
 
-  js = trialStorage + js.replace(freeFlag, 'const TRIAL_FREE = true;')
-    .replace('const TRIAL_BODIES = false;', 'const TRIAL_BODIES = true;');
+  js = trialStorage + js.replace(freeFlag, 'const TRIAL_FREE = true;');
   // 試玩只顯示版號。帳號、連線、搬進度和更新功能留在正式網站。
   js += '\n' + site.slice(0, site.indexOf(accountFeatures)) + '}\n';
 } else {
@@ -77,13 +77,25 @@ for (const f of fs.readdirSync(path.join(out, 'tune'))) if (!glbs.includes(f)) f
 for (const f of glbs) fs.copyFileSync(path.join(tmp, 'tune', f), path.join(out, 'tune', f));
 const glbUrls = [...js.matchAll(/'(tune\/[a-z0-9-]+\.glb\?h=[0-9a-f]{8})'/g)].map((m) => './' + m[1]);
 if (glbUrls.length !== glbs.length) throw new Error(`game.js 裡的車身檔網址 ${glbUrls.length} 個，檔案 ${glbs.length} 個`);
-if (TRY) { // 試玩頁：正式網站已經有一樣的車身檔就用它的（../tune/），不要在 docs/ 裡多放一份
-  const main = path.join(dir, '../docs/tune');
-  for (const asset of ['supra-a80.glb','supra-a80-high.glb','supra-a80-normal.glb','supra-credits.txt',
-    ...['av12','gc8','gtr','yaris','ae86','chiron','jesko','sp3'].flatMap(id=>['.glb','-high.glb','-normal.glb','-credits.txt'].map(s=>id+s))]) {
-    const source = path.join(dir, '../docs/try', asset);
-    if (source !== path.join(out,asset)) fs.copyFileSync(source,path.join(out,asset));
+// 試玩與正式網站使用分開的車身檔，未發佈的模型不會取代正式網站的快取。
+const folder = TRY ? 'try' : 'bodies', target = TRY ? out : path.join(out, folder);
+fs.mkdirSync(target, {recursive:true});
+const bodyFiles = {};
+for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko','sp3']) {
+  for (const asset of [id+'.glb',id+'-high.glb',id+'-normal.glb',(id==='supra-a80'?'supra':id)+'-credits.txt']) {
+    const source = path.join(dir, '../docs', folder, asset);
+    fs.accessSync(source);
+    if (source !== path.join(target,asset)) fs.copyFileSync(source,path.join(target,asset));
+    if (!TRY && asset.endsWith('.glb')) {
+      const hash = createHash('sha256').update(fs.readFileSync(source)).digest('hex').slice(0,12);
+      bodyFiles[asset] = 'bodies/'+asset+'?h='+hash;
+      glbUrls.push('./'+bodyFiles[asset]);
+    }
   }
+}
+js = js.replace('const WEB_BODIES = false;', 'const WEB_BODIES = true;');
+if (!TRY) js = js.replace('const BODY_FILES = null;', 'const BODY_FILES = '+JSON.stringify(bodyFiles)+';');
+if (TRY) { // 試玩頁：正式網站已經有一樣的車身檔就用它的（../tune/），不要在 docs/ 裡多放一份
   for (const f of glbs) {
     const m = path.join(main, f), t = path.join(out, 'tune', f);
     if (fs.existsSync(m) && fs.readFileSync(m).equals(fs.readFileSync(t))) { js = js.replaceAll(`'tune/${f}?h=`, `'../tune/${f}?h=`); fs.rmSync(t); }

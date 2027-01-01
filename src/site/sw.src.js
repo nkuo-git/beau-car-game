@@ -69,7 +69,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 車身檔：有就直接用（網址帶雜湊，內容不會變）
-  if (url.origin === self.location.origin && /\/tune\/[^/]+\.glb$/.test(url.pathname) && url.searchParams.has("h")) {
+  if (url.origin === self.location.origin && /\/(?:tune|bodies)\/[^/]+\.glb$/.test(url.pathname) && url.searchParams.has("h")) {
     event.respondWith(
       caches.open(GLB_CACHE).then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) c.put(req, res.clone());
