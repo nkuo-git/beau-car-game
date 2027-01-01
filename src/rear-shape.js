@@ -26,7 +26,7 @@ function rearProfile(key) {
         const bumper=band(y,.245,.43,.54,.673);
         const rim=band(y,.785,.887,.92,.985);
         const well=shell?ramp(.296,.212,z)*band(y,.385,.451,.625,.662):0;
-        return (.115*square(z)-.076)*bumper + .031*pod - .048*rim*ramp(.86,.56,z)
+        return (.118*square(z)-.064)*bumper + .019*pod - .039*rim*ramp(.86,.56,z)
           + .027*band(y,.574,.657,.67,.714)+.155*well;
       }
       case 'gc8': {
@@ -75,7 +75,7 @@ function rearProfile(key) {
           +.042*band(y,.507,.561,.59,.647);
     }
   }
-  const arch={supra:.046,gtr:.037,gc8:.031,aventador:.047,chiron:.043,jesko:.046,sp3:.056}[key];
+  const arch={supra:.026,gtr:.037,gc8:.031,aventador:.047,chiron:.043,jesko:.046,sp3:.056}[key];
   const end={supra:2.115,gtr:2.2,gc8:1.913,aventador:2.11,chiron:2.12,jesko:2.072,sp3:2.09}[key];
   return (x,y,z,shell,out)=>{
     const w=Math.abs(z), u=-x;

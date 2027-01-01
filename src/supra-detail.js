@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rimCyl, rimMerge } from './parts.js';
 import { carPanorama, carContact } from './car-detail.js';
 import { sportDepth, sculptBody } from './rear-shape.js';
+import { bodyDepthBuffer } from './body-panels.js';
 import { nightU } from './masks.js';
 
 // 由 body-q 的剖面量得。燈罩同時繞過葉子板、向上接引擎蓋，兩個方向都要連續。
@@ -23,6 +24,61 @@ const supraHead = [
   [2001,1992,1981,1975,1972,1969,1964,1963,1951,1905,1835,1676],
   [1942,1933,1922,1915,1912,1910,1905,1904,1891,1842,1773,1589]
 ];
+
+// 原廠尾翼為拱形一體翼。用原件的翼型斷面，從柱腳向上漸張、越過圓角後朝中央拱起。
+function supraHardware(car) {
+  const wing=car.wings.stock.children[0], base=wing.geometry;
+  const geo=wing.geometry=base.clone(), p=geo.attributes.position;
+  for(let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    const t=THREE.MathUtils.smoothstep(y,.881,1.124);
+    p.setXYZ(i,x+t*((x+2.02)*.24-.022),y+t*(.017+.031*(1-(z/.66)**2)),
+      z*(1+.048*t)+Math.sign(z)*.015*Math.sin(Math.PI*t));
+  }
+  geo.computeVertexNormals();
+  const mirrors=[];
+  for(const mount of car.body.children.filter(o=>o.name==='a80-mirror')) {
+    const sign=Math.sign(mount.position.z);
+    const old=mount.children.slice();
+    mount.remove(...old);
+    mirrors.push({mount,old});
+    // 從迎風面到後緣沿車長放樣，鏡片比黑色膠邊內縮，鏡殼內側接到傾斜的底座。
+    function loft(mat,rings,stem=false) {
+      const n=40, g=new THREE.PlaneGeometry(1,1,n,rings.length-1), pos=g.attributes.position;
+      const squircle=a=>Math.sign(a)*Math.abs(a)**.58;
+      rings.forEach(([d,u,h,w,r],j)=>{
+        for(let i=0;i<=n;i++) {
+          const a=i*2*Math.PI/n, q=w*squircle(Math.cos(a)), v=r*squircle(Math.sin(a));
+          const x=stem?u+q:d-.21*q, z=stem?d:u+q;
+          pos.setXYZ(j*(n+1)+i,x/1.3,(h+v+.057*q)/1.3,sign*z/1.3);
+        }
+      });
+      if(sign>0) {
+        const ix=g.index.array;
+        for(let i=0;i<ix.length;i+=3) [ix[i],ix[i+1]]=[ix[i+1],ix[i]];
+      }
+      g.computeVertexNormals();
+      mount.add(new THREE.Mesh(g,mat));
+    }
+    loft(car.paint,[[.095,.14,.022,0,0],[.088,.142,.023,.042,.021],
+      [.061,.151,.024,.077,.041],[.015,.158,.027,.095,.051],
+      [-.036,.159,.028,.098,.052],[-.061,.159,.028,.095,.05],
+      [-.065,.159,.028,.091,.047]]);
+    loft(car.mats.black,[[-.064,.159,.028,.092,.048],[-.069,.159,.028,.089,.045],
+      [-.069,.159,.028,.084,.04],[-.06,.159,.028,.083,.039]]);
+    loft(car.mats.mirrorGlass,[[-.064,.159,.028,.084,.041],[-.065,.159,.028,.059,.028],[-.066,.159,.028,0,0]]);
+    loft(car.paint,[[-.016,.012,-.045,.067,.027],[.039,.008,-.04,.053,.023],
+      [.079,.007,-.021,.042,.02],[.106,.008,.004,.048,.023]],true);
+  }
+  return ()=>{
+    wing.geometry=base;
+    geo.dispose();
+    for(const {mount,old} of mirrors) {
+      for(const o of mount.children) o.geometry.dispose();
+      mount.clear().add(...old);
+    }
+  };
+}
 
 export function detailSupra(car) {
   const {paint,glass,mats,body} = car;
@@ -48,14 +104,17 @@ export function detailSupra(car) {
   const saved = [paint,glass,mats.chrome,mats.alu,mats.rotor].map((m,i)=>{
     const state = [m,m.envMap,m.envMapIntensity];
     m.envMap = map;
-    m.envMapIntensity = [1.15,1.26,2.6,2,1.6][i];
+    m.envMapIntensity = [1.38,2.05,2.6,2,1.6][i];
     m.needsUpdate = true;
     return state;
   });
+  const glassColor=glass.color.clone();
+  glass.color.setHex(0x14242a);
+  glass.defines.A80_GLASS=1;
   paint.defines.SUPRA_OPTICS = 1;
   car.setFinish = (k='stock') => {
     finish(k);
-    if (k === 'stock') Object.assign(paint,{roughness:.22,metalness:.31,clearcoatRoughness:.085});
+    if (k === 'stock') Object.assign(paint,{roughness:.245,metalness:.39,clearcoatRoughness:.047});
   };
   car.setFinish(paint.userData.finish);
 
@@ -76,11 +135,11 @@ export function detailSupra(car) {
   }
   const black=material(0x07090c,.14,.6), bezel=material(0x272c34,.56,.28);
   const silver=material(0xd5d7d9,.79,.23), steel=material(0x737b84,.68,.33);
-  const red=material(0xc50a12,.24,.21,'1.55,0.015,0.005'), ruby=material(0x6a030a,.3,.3,'0.46,0.005,0.002');
+  const red=material(0xd30910,.19,.144,'1.55,0.015,0.005'), ruby=material(0x750507,.32,.18,'0.46,0.005,0.002');
   const amber=material(0xff7309,.24,.27), white=material(0xe2e5e8,.35,.23);
-  const lens=material(0x43546c,.5,.14,'2.6,2.48,2.2'), reflector=material(0xd3d8df,.72,.16,'1.3,1.25,1.12');
-  const clear=material(0x263647,.06,.06);
-  Object.assign(clear,{transparent:true,opacity:.14,depthWrite:false,forceSinglePass:true});
+  const lens=material(0x394756,.68,.083,'2.6,2.48,2.2'), reflector=material(0xd3d8df,.72,.16,'1.3,1.25,1.12');
+  const clear=material(0x8496a5,.15,.038);
+  Object.assign(clear,{transparent:true,opacity:.145,depthWrite:false,forceSinglePass:true});
   function add(m,geo,parent=root) {
     if (!batches.has(parent)) batches.set(parent,new Map());
     const batch = batches.get(parent);
@@ -118,6 +177,7 @@ export function detailSupra(car) {
     section(bezel,[[.966,.012],[.945,.016],[.917,.012]]);
     if (cover) section(clear,[[.963,.016],[.88,.032],[.73,.042],[.55,.046],[.3,.048],[0,.049]]);
   }
+  const sideDepth=bodyDepthBuffer([body.getObjectByName('paint').geometry,car.noses.stock.geometry],622,220,'side');
   const backX=sportDepth(body.getObjectByName('paint').geometry);
   const noseX=sportDepth(car.noses.bomex.geometry);
   const stockX=sportDepth(car.noses.stock.geometry);
@@ -132,7 +192,15 @@ export function detailSupra(car) {
   surface(bezel,(t,v)=>back(.343*t-.1715,.859+v*.022,.006),36,3);
   bead(red,t=>back(.298*t-.149,.87,.012),.006);
   bead(black,t=>back(.35*t-.175,.715-.007*Math.sin(Math.PI*t),.002),.004);
-  // 前下巴向前延伸，進氣口下面一條折邊連到兩側。
+  // 原廠風口內，水平葉片前緣吃光，立柱退在後面。預留上下內壁厚度。
+  for(const y of [.235,.267,.299]) {
+    surface(black,(t,v)=>vec(2.205-.032*v-.037*(2*t-1)**2,y+.007*v,.921*t-.4605),48,3,stock);
+    bead(bezel,t=>vec(2.205-.037*(2*t-1)**2,y,.921*t-.4605),.0035,stock);
+  }
+  for(const z of [-.34,-.12,.12,.34])
+    add(black,new THREE.BoxGeometry(.024,.11,.007).translate(2.186-.13*z*z,.262,z),stock);
+  bead(black,t=>vec(stockX(1,Math.max(.005,Math.abs(1.548*t-.774)),.532)+.002,.532,1.548*t-.774),.0022,stock,96);
+  // 改裝前下巴向前延伸，進氣口下面一條折邊連到兩側。
   const lip=(t,v)=>{
     const z=.835*(2*t-1);
     return nose(z,.154+.029*v,.038-.035*v);
@@ -142,26 +210,31 @@ export function detailSupra(car) {
   bead(black,t=>nose(1.55*t-.775,.544,.002),.003,sport,72);
   for (const s of [-1,1]) {
     const front=(z,y,d)=>vec(.001*supraSection(supraHead.map(row=>supraSection(row,(z-.3)*20)),(y-.56)*50)+d,y,s*z);
-    housing(front,[[.342,.588],[.38,.64],[.446,.681],[.602,.693],[.735,.69],[.789,.668],
-      [.8,.624],[.775,.585],[.717,.568],[.52,.561],[.39,.565]],.568,.633,true);
+    housing(front,[[.327,.581],[.361,.654],[.421,.699],[.586,.713],[.706,.704],[.76,.672],
+      [.771,.618],[.748,.567],[.684,.551],[.476,.552],[.362,.557]],.546,.63,true,steel);
     // 內側大反光碗、中間魚眼、外側小燈。銀圈內再嵌黑色遮光環。
-    for (const [z,y,r,h] of [[.446,.619,.078,.046],[.6,.625,.067,.044],[.732,.623,.039,.033]]) {
+    for (const [z,y,r,h] of [[.43,.623,.082,.058],[.582,.63,.068,.054],[.704,.62,.046,.042]]) {
       const ring=(m,...profile)=>lathe(m,front,z,y,r,h,profile);
-      ring(steel,[1,.009],[.98,.017],[.9,.025],[.85,.025]);
+      ring(bezel,[1,.009],[.98,.017],[.9,.025],[.85,.025]);
       ring(silver,[.92,.024],[.88,.028],[.82,.025]);
       ring(black,[.83,.025],[.76,.018],[.001,.012]);
       ring(reflector,[.76,.019],[.68,.023],[.57,.018],[.41,.016],[.18,.022],[0,.023]);
       if (z>.5) ring(lens,[.61,.021],[.57,.027],[.41,.032],[.22,.035],[0,.036]);
       else ring(lens,[.26,.023],[.19,.03],[0,.032]);
-      ring(white,[.72,.022],[.69,.024]);
+      ring(silver,[.72,.022],[.685,.024]);
+      // 下半圈反射碗有切面，上緣保留遮光罩。
+      for(let j=0;j<14;j++) surface(j%2?steel:silver,(t,v)=>{
+        const a=Math.PI*(1+(j+t)/14), f=.79+.18*v;
+        return front(z+r*f*Math.cos(a),y+h*f*Math.sin(a),.021+.006*v+.003*Math.sin(t*Math.PI));
+      },2,2);
       // 鏡片上緣反光與反射碗的放射刻紋。
       surface(white,(t,v)=>{
         const a=.69+1.34*t, f=.43+.043*v;
         return front(z+r*f*Math.cos(a),y+h*f*Math.sin(a),.035);
       },14,1);
       if (z<.5) {
-        for (let j=0;j<18;j++) surface(steel,(t,v)=>{
-          const a=(j+t*.38)*tau/18, f=.32+.32*v;
+        for (let j=0;j<32;j++) surface(steel,(t,v)=>{
+          const a=(j+t*.46)*tau/32, f=.32+.32*v;
           return front(z+r*f*Math.cos(a),y+h*f*Math.sin(a),.024);
         },1,2);
       }
@@ -177,7 +250,8 @@ export function detailSupra(car) {
       const ring=(m,...profile)=>lathe(m,rear,z,.77,i===3 ? .057 : .063,.058,profile);
       const color=[white,red,red,amber][i], rim=[steel,ruby,ruby,amber][i];
       ring(bezel,[1.09,.008],[1.06,.018],[.99,.02]);
-      ring(silver,[1,.019],[.95,.023],[.9,.02]);
+      ring(silver,[1,.019],[.97,.023],[.946,.02]);
+      ring(rim,[.946,.02],[.916,.024],[.88,.02]);
       ring(rim,[.92,.02],[.87,.026],[.001,.023]);
       ring(color,[.83,.025],[.81,.03],[.73,.03],[.68,.028],[.64,.033],[.5,.034],[.47,.031],[.4,.035],[0,.037]);
       ring(rim,[.35,.036],[.32,.037]);
@@ -191,9 +265,9 @@ export function detailSupra(car) {
       },20,1);
     }
     // 後輪前的進氣口往下收尖，外緣順著側裙抬起。
-    const side=(x,y,d)=>vec(x,y,s*(.902-.09*(x+.8)+.15*(y-.44)-.47*(y-.44)**2+d));
-    housing(side,[[-.925,.49],[-.855,.489],[-.766,.442],[-.732,.369],[-.756,.297],
-      [-.85,.278],[-.902,.31],[-.928,.397]],-.83,.39);
+    const side=(x,y,d)=>vec(x,y,s*(sideDepth((x+1.1)*200,y*200)+d));
+    housing(side,[[-.915,.482],[-.857,.48],[-.787,.442],[-.756,.369],[-.776,.292],
+      [-.854,.274],[-.913,.326],[-.932,.403]],-.843,.379);
     for(let i=0;i<4;i++) {
       const y=.323+i*.036;
       surface(steel,(t,v)=>side(-.886+t*(i===3 ? .087 : .106),y+v*.006,.012+v*.003),5,1);
@@ -213,6 +287,17 @@ export function detailSupra(car) {
     const bumper=(z,y,d)=>vec(stockX(1,z,y)+d+.002,y,s*z);
     housing(bumper,[[.587,.427],[.602,.468],[.723,.465],[.74,.43],[.731,.394],[.603,.39]],.664,.43,false,amber,stock);
     housing(bumper,[[.59,.365],[.605,.38],[.737,.379],[.721,.304],[.702,.267],[.629,.249],[.609,.276]],.663,.322,false,black,stock);
+    // 透明轉向燈罩內的稜鏡、兩側琥珀色燈泡與葉子板側標。
+    for(let j=0;j<21;j++) {
+      const z=.604+.006*j;
+      surface(j<7 || j>14 ? silver : amber,(t,v)=>bumper(z+.0055*v,.402+.052*t,.015+.003*v),6,2,stock);
+    }
+    const marker=side;
+    housing(marker,[[1.645,.499],[1.667,.516],[1.759,.513],[1.773,.493],
+      [1.751,.477],[1.661,.48]],1.71,.495,false,amber);
+    for(let j=0;j<12;j++) {
+      surface(amber,(t,v)=>marker(1.665+.008*j+.004*v,.486+.018*t,.012+.003*v),3,1);
+    }
     const fog=(z,y,d)=>vec(2.212-(z-.6)*.49-.063*(y-.345)+d,y,s*z);
     for (const [m,a,b,h] of [[black,.056,0,.012],[silver,.046,.04,.018],[reflector,.04,0,.019],[lens,.028,0,.022]]) {
       surface(m,(t,v)=>fog(.6+(a+(b-a)*v)*Math.cos(t*tau),.345+(a+(b-a)*v)*Math.sin(t*tau),h+.004*v),32,1,sport);
@@ -225,9 +310,9 @@ export function detailSupra(car) {
       const a=tau*(i+.53*t)/12, r=.021+.018*v;
       return fog(.6+r*Math.cos(a),.345+r*Math.sin(a),.028-.005*v);
     },3,1,sport);
-    // 後保桿下緣的暗色導流板。
-    surface(black,(t,v)=>back(s*(.06+.453*t),.254+.046*v,.012+.019*v),26,3);
-    for (const z of [.17,.34]) add(bezel,new THREE.BoxGeometry(.14,.064,.014).rotateZ(.16).translate(-2.199,.242,s*z));
+    // 改裝下導流板。原廠保桿下緣連續收圓。
+    surface(black,(t,v)=>back(s*(.06+.453*t),.254+.046*v,.012+.019*v),26,3,sport);
+    for (const z of [.17,.34]) add(bezel,new THREE.BoxGeometry(.14,.064,.014).rotateZ(.16).translate(-2.199,.242,s*z),sport);
     // GT 翼端板固定螺栓隨尾翼切換。
     for(const x of [-1.82,-1.68]) {
       add(silver,rimCyl(.009,.009,.008,8,s*.882,x,1.285),wingBolts);
@@ -269,11 +354,15 @@ export function detailSupra(car) {
     if (m===clear) mesh.renderOrder=2;
     parent.add(mesh);
   }
+  const undoHardware=supraHardware(car);
   const undoBody=sculptBody(car,'supra');
   return look=>{
     undoBody();
+    undoHardware();
     look?.forgetCarPart(shadow);
     delete car.tex.U.uSupraVents;
+    delete glass.defines.A80_GLASS;
+    glass.color.copy(glassColor);
     delete paint.defines.SUPRA_OPTICS;
     for (const [m,envMap,envMapIntensity] of saved) {
       Object.assign(m,{envMap,envMapIntensity});
@@ -302,24 +391,26 @@ export function supraRim(rim,width,mats) {
   const z=width/2, face=[],lip=[],dark=[];
   for(let i=0;i<5;i++) {
     const a=i*.4*Math.PI;
-    const outline=[[.046,-.038],[.106,-.029],[.19,-.027],[rim-.012,-.041],
-      [rim-.012,.041],[.19,.027],[.106,.029],[.046,.038]];
-    const shape=new THREE.Shape(outline.map(([x,y])=>new THREE.Vector2(x,y)));
-    const g=new THREE.ExtrudeGeometry(shape,{depth:.018,bevelSize:.004,bevelThickness:.005,bevelSegments:3});
+    // 原廠五輻輪心向內收，靠輪唇的轉角向兩側展開。
+    const arm=new THREE.Shape();
+    arm.moveTo(.047,-.046);
+    arm.bezierCurveTo(.101,-.04,.12,-.028,rim-.074,-.033);
+    arm.quadraticCurveTo(rim-.033,-.036,rim-.021,-.077);
+    arm.lineTo(rim-.017,.077);
+    arm.quadraticCurveTo(rim-.033,.036,rim-.074,.033);
+    arm.bezierCurveTo(.12,.028,.101,.04,.047,.046);
+    arm.closePath();
+    const g=new THREE.ExtrudeGeometry(arm,{depth:.016,bevelSize:.006,bevelThickness:.006,bevelSegments:4,curveSegments:12});
     const p=g.attributes.position;
     for(let j=0;j<p.count;j++) {
       const f=(p.getX(j)-.05)/(rim-.05);
-      p.setZ(j,z-.056+.012*f+p.getZ(j));
+      p.setZ(j,z-.055+.021*Math.sin(f*2.1)-2.4*p.getY(j)**2+p.getZ(j));
     }
     g.computeVertexNormals();
     face.push(g.rotateZ(a));
     const x=.052*Math.cos(a+Math.PI/5), y=.052*Math.sin(a+Math.PI/5);
     dark.push(rimCyl(.012,.014,.005,16,z-.031,x,y));
     lip.push(rimCyl(.008,.009,.012,6,z-.028,x,y));
-    for(let j=0;j<5;j++) {
-      const b=a+j*2*Math.PI/25,r=rim-.016;
-      lip.push(rimCyl(.004,.004,.005,6,z-.011,r*Math.cos(b),r*Math.sin(b)));
-    }
   }
   face.push(rimCyl(.075,.088,.025,48,z-.046),rimCyl(.028,.03,.012,32,z-.027));
   dark.push(rimCyl(.022,.024,.006,32,z-.019),new THREE.TorusGeometry(rim-.016,.006,8,64).translate(0,0,z-.018));

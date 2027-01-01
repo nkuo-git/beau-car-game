@@ -5,7 +5,7 @@ import { DOOR_FIT } from './doors.js';
 
 const BODY_SECTIONS = {
   //           前輪    前緣    車頂   肩線  輪眉外擴  引擎蓋分件線起終點與寬度
-  supra:     [1.213, 2.28, 1.27, .759, .029,  .89, 2.01, .673, .538],
+  supra:     [1.213, 2.28, 1.27, .759, .027,  .89, 1.938, .661, .494],
   gtr:       [1.29,  2.30, 1.35, .81,  .032,  .91, 2.09, .647, .592],
   gc8:       [1.28,  2.14, 1.40, .796, .027,  .87, 1.92, .695, .611],
   aventador: [1.15,  2.39, 1.14, .657, .031, 1.07, 2.18, .586, .309],
@@ -49,12 +49,24 @@ export function bodyProfile(key,rear,stockNose=false) {
         if(stockNose) {
           // 原廠進氣口上沿在方向燈下方。實際把口沿和裡面的格柵往上拉，保留白色下緣。
           const opening=nose*step(.61,.517,w);
-          out.y+=opening*.078*band(y,.159,.321,.338,.545);
-          out.z-=opening*.023*z*band(y,.155,.205,.344,.475);
+          // 收窄中間風口並抬高下緣，保留圓角和兩側車色的支柱。
+          out.y+=opening*(.048*band(y,.13,.207,.344,.54)+.026*band(y,.201,.316,.347,.48));
+          out.z-=opening*.128*z*band(y,.155,.205,.344,.475);
           dx=.015*crest(y-.484,.158)-.045*band(y,.188,.232,.291,.324)*step(.54,.421,w)
             -.017*band(w,.55,.605,.767,.821)*band(y,.216,.278,.4,.46)-.049*w*w;
         }
-        dy=.026*crest(w,.615)-.009*crest(w-.54+.105*u,.184);
+        // 雙輪峰之間是一片緩降的引擎蓋，接近鼻尖才加快下收。
+        dy=.021*crest(w,.55)-.018*crest(w-.51+.125*u,.201)+.011*crest(w-.685,.135);
+        out.y-=.024*band(x,1.37,1.96,2.06,2.245)*step(.584,.776,y)*step(.54,.19,w);
+        // 車門下緣的導風溝逐漸升向後煞車進氣口，輪眉上方以柔和的 S 型接回腰線。
+        const aft=step(.78,-.82,x);
+        const channel=.252+.079*aft**3;
+        out.z+=side*step(.69,.826,w)*(
+          band(x,-1.03,-.89,.49,.8)*(.011*crest(y-channel+.049,.054)
+            -(.008+.034*aft*aft)*crest(y-channel,.055+.063*aft*aft))
+          +band(x,-1.37,-.96,.54,1.12)*(.014*crest(y-.832-.043*aft,.092)
+            -.009*crest(y-.635,.136)));
+        out.y+=band(x,-1.37,-1.08,-.82,-.36)*.015*crest(w-.745,.165)*band(y,.675,.861,.931,1.062);
         dz=.011*crest(y-.703+.042*x,.169)-.018*crest(y-.409-.05*x,.29)
           -.019*crest(x+.68,.31)*crest(y-.38,.164)+.013*crest(y-.212,.115);
         break;
@@ -291,7 +303,7 @@ export function bodyTrim(car,key,root,offset,shell) {
     const sill=(t,v)=>{
       const x=length*(1-2*t), rise=(coupe?.035:.077)*t**5;
       const y=(coupe?.218:.21)+rise-.045*v;
-      const lip=.008+(coupe?.01:.023)*Math.sin(Math.PI*t)+.01*v;
+      const lip=key==='supra' ? .003+.005*v : .008+(coupe?.01:.023)*Math.sin(Math.PI*t)+.01*v;
       return side(x,y,lip);
     };
     strip(coupe?paint:black,sill,60,5);
@@ -302,6 +314,10 @@ export function bodyTrim(car,key,root,offset,shell) {
       return p;
     },60);
     bead(steel,t=>sill(t,.92),.0018);
+    if(key==='supra') {
+      // 下車門翻邊的陰線沿著進氣口下緣往後揚起。
+      bead(rubber,t=>side(.729-1.46*t,.247+.047*t**3,.002),.0024);
+    }
     if(coupe) {
       // 覆蓋原本平面的把手凹槽。把手的上半部拱起，下方留出手指的空間。
       const [x,y,w,h]=key==='gtr'?[-.395,.809,.104,.026]:

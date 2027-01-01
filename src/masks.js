@@ -570,6 +570,12 @@ export function patchPaint(mat, tex) {
     diffuseColor.rgb = mix(diffuseColor.rgb, LF.rgb, LF.a * fW * uLiv);
     vec4 F = texture2D(tFront, uvF);
 #ifdef SUPRA_OPTICS
+    // 取原廠開口內壁的實際圓角；橫柵由模型負責，不把舊平面紋路印到保桿上。
+    if (uSupraVents < 0.5) {
+      vec2 corner = abs(vec2(vP.z,vP.y-0.262)) - vec2(0.452-0.3*max(0.27-vP.y,0.0),0.016);
+      float opening = 1.0-smoothstep(0.036,0.041,length(max(corner,vec2(0.0))));
+      F = vec4(0.0,opening,0.0,0.0);
+    }
     if (vP.y > 0.445 || (uSupraVents < 0.5 && abs(vP.z) > 0.55)) F = vec4(0.0); // 原廠方向燈下面是黑色風道
 #endif
     lamp = F.r * fW; lens = F.a * F.r * fW; wire = F.a * (1.0 - F.r) * fW * smoothstep(0.3, 0.7, vN.x); // 網子只在朝前的面（開口的內壁是黑的）
@@ -590,6 +596,8 @@ export function patchPaint(mat, tex) {
   float tW = smoothstep(0.25, 0.5, vN.y);
 #ifdef SUPRA_OPTICS
   Tp.r *= uSupraVents;
+  // 超高畫質前蓋左右已有立體接縫，保留前端橫縫。
+  if (vP.x > 0.84 && vP.x < 2.025) Tp.b = 0.0;
 #endif
   matte = max(matte, Tp.r * tW); blackG = max(blackG, Tp.g * tW * (1.0 - sf)); gap = max(gap, Tp.b * tW);
   // 輪拱內側、底盤：黑
@@ -638,6 +646,14 @@ export function patchGlass(mat, tex) {
   float refl = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b);
   if (!gl_FrontFacing) { gl_FragColor.rgb *= 0.3; refl *= 0.2; } // 第 34 批：從車裡面看（駕駛座視角）玻璃的反光弱很多：面向太陽不會整片白（Nick「面像太陽的時候光線還是有點太亮」）
   gl_FragColor.a = clamp(diffuseColor.a + refl * 0.9, 0.0, 1.0);
+#ifdef A80_GLASS
+  // 從外面斜看，側窗和後三角窗較深，駕駛座的透視維持原樣。
+  if (gl_FrontFacing) {
+    float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)),0.0,1.0);
+    float tint = 0.22*edge*edge + 0.25*sideF(vN)*(1.0-smoothstep(-0.6,-0.51,vP.x));
+    gl_FragColor.a = mix(gl_FragColor.a,1.0,tint);
+  }
+#endif
 `);
   };
   mat.customProgramCacheKey = () => 'glass';

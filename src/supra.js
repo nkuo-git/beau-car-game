@@ -8,7 +8,7 @@ import { GTR_LOOK } from './gtr-look.js';
 export const SUPRA_SPEC = {
   look: SUPRA_LOOK, paint: '#ff7414', metal: 0.12,
   wheels: { xf: 1.2125, xr: -1.3375, R: 0.325, rim: 0.254, trackF: 0.76, trackR: 0.765, wF: 0.235, wR: 0.265, style: 'five' },
-  mirror: (paint, mats, s) => { const m = mirror(paint, mats, s); m.position.set(0.60, 0.975, s * 0.745); m.scale.setScalar(1.3); return m; },
+  mirror: (paint, mats, s) => { const m = mirror(paint, mats, s); m.name = 'a80-mirror'; m.position.set(0.60, 0.975, s * 0.745); m.scale.setScalar(1.3); return m; },
   wings: { stock: (paint) => mk4Wing(paint), gt: (paint, mats) => gtWing({ mats }) }, wing: 'gt',
   interior: {},
   build(body, paint, mats) { // 套件：原廠（原廠保桿）、bomex（玩命關頭那台）、track（Bomex＋碳纖維空力件）

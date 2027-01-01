@@ -165,6 +165,20 @@ try {
           const detailed=!!shape.at(-1);
           if(cur==='supra' && !!S.tex.U.uSupraVents!==detailed)
             throw Error('排熱口的遮罩沒有隨畫質切換');
+          if(cur==='supra' && S.body.getObjectByName('a80-mirror')) {
+            const mounts=S.body.children.filter(o=>o.name==='a80-mirror');
+            if(mounts.length!==2 || mounts.some(m=>m.children.length!==(detailed?4:3)))
+              throw Error('後照鏡沒有隨畫質切換');
+            const wing=S.wings.stock.children[0].geometry;
+            wing.computeBoundingBox();
+            if((wing.boundingBox.max.y>1.17)!==detailed) throw Error('原廠尾翼拱度未還原');
+            for(const mount of mounts) {
+              const mirror=mount.children.find(m=>m.material===S.mats.mirrorGlass);
+              if(!mirror) throw Error('缺少後照鏡鏡片');
+              if(detailed && mirror.geometry.attributes.normal.getX(1)>-.85)
+                throw Error('鏡面沒有朝後');
+            }
+          }
           if(cur==='sp3' && (!!S.paint.defines.SP3_LOUVRES!==detailed ||
             !!S.mats.sp3Fin.defines.SP3_LOUVRES!==detailed))
             throw Error('車尾散熱槽的消光沒有隨畫質切換');
