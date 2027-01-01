@@ -129,7 +129,7 @@ export const YARIS_AERO = {
 export const YARIS_SPEC = {
   look: YARIS_LOOK, paint: '#eceeef', metal: 0.12, seat: 0x1c1d20,
   wheels: { xf: 1.17, xr: -1.39, R: 0.319, rim: 0.2286, trackF: 0.7675, trackR: 0.7825, wF: 0.225, wR: 0.225, style: YARIS_wheel },
-  mirror: (paint, mats, s) => { const m = mirror(mats.gloss, mats, s); m.position.set(0.60, 1.10, s * 0.79); m.scale.setScalar(1.25); return m; },
+  mirror: (paint, mats, s) => { const m = mirror(mats.gloss, mats, s); m.name = 'yaris-mirror'; m.position.set(0.60, 1.10, s * 0.79); m.scale.setScalar(1.25); return m; },
   wings: {
     gr: (paint, mats) => YARIS_grWing(mats),
     stock: (paint, mats) => YARIS_spoiler(mats),
@@ -139,7 +139,11 @@ export const YARIS_SPEC = {
   interior: { dx: 0.05, cage: false, wheelZ: 0.36, dashX: 0.55, dashY: 0.93, bench: { x: -0.88, shelfX: -1.45, shelfY: 1.03 } },
   build(body, paint, mats) { // 套件：原廠（什麼都不加）、賽道（碳纖維前下巴＋風刀＋側裙刀片＋擴散器）
     mats.pipe = new THREE.MeshPhysicalMaterial({ color: 0xb9b4ad, roughness: 0.25, metalness: 1, side: THREE.DoubleSide });
-    for (const s of [-1, 1]) body.add(YARIS_exhaust(mats, -1.975, 0.27, s * 0.528));
+    for (const s of [-1, 1]) {
+      const pipe = YARIS_exhaust(mats, -1.975, 0.27, s * 0.528);
+      pipe.name = 'yaris-pipe';
+      body.add(pipe);
+    }
     const aero = aeroKit(mats, YARIS_AERO); aero.visible = false; body.add(aero);
     return (kit) => { aero.visible = kit === 'track'; };
   },

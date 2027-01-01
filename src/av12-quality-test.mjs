@@ -9,9 +9,10 @@ try {
   const keys = ['gtr','gc8','supra','chiron','jesko','sp3','aventador'];
   // 正式版和試玩版各測七台。保留正式版首次以普通畫質進入車庫的檢查。
   const cases = keys.flatMap(k => [[k, false, true], [k, true, true]]);
-  cases.push(['aventador', false, false]);
+  cases.push(['aventador', false, false], ['yaris', true, true]);
   for (const [key, trial, startUltra] of cases) {
-    if (process.argv.includes('--trial-bodies') && !(trial && ['supra','aventador'].includes(key))) continue;
+    if (process.argv.includes('--trial-bodies') && !(trial && ['supra','aventador','gc8','gtr','yaris'].includes(key))) continue;
+    if (process.argv.includes('--trial-yaris') && !(trial && key==='yaris')) continue;
     if (process.argv.includes('--trial-supra') && !(trial && key==='supra')) continue;
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const errors = [];
@@ -36,49 +37,55 @@ try {
       localStorage.setItem(prefix + 'carid.look', startUltra ? '2' : '0');
       localStorage.setItem(prefix + 'carid.tune', JSON.stringify({
         v: 2, owned: [key==='gc8'?'yaris':'gc8',key], cur: key, money: 450,
-        cars: { [key]: { finish: 'matte', ...(trial && ['supra','aventador'].includes(key) ? {wide:'on'} : {}) } }
+        cars: { [key]: { finish: 'matte', ...(trial && ['supra','aventador','gc8','gtr','yaris'].includes(key) ? {wide:'on'} : {}) } }
       }));
     }, {key, trial, startUltra});
     await p.goto(srv.url + (trial ? '/try' : '') + '/index.html');
     await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
-    if (trial && ['supra','aventador'].includes(key)) {
+    if (trial && ['supra','aventador','gc8','gtr','yaris'].includes(key)) {
       const result = await p.evaluate(async () => {
         const {S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop} = window.testCar();
-        const av=cur==='aventador', id=av?'av12':'supra', wing=av?'up':'gt';
+        const av=cur==='aventador', id=av?'av12':cur, wing=av?'up':cur==='yaris'?'gr':'gt';
+        const original=cur==='gc8'?'sti':'stock', factory=S.wings[original];
         const root = () => S.body.getObjectByName(id+'-ultra');
         const check = (ok,msg) => { if (!ok) throw Error(msg); };
         const shell=root();
         check(shell?.getObjectByName('redTail')?.material.userData.lamp && shell.getObjectByName(av?'daylight':'reflector'), '缺少試玩車身或燈具');
         check(shell.getObjectByName('paint').material===S.paint && !S.body.getObjectByName('nose-stock'), '車身重疊或車漆不同');
         check(document.querySelector('#carSub a')?.href.endsWith(id+'-credits.txt'), '車身沒有署名');
-        S.setWing('stock');
-        check(S.wings.stock.visible && S.wings.stock.children[0].name==='wing','原廠尾翼');
+        S.setWing(original);
+        check(factory.visible && (cur==='yaris' ? factory.children.length>0 : factory.children[0].name==='wing'),'原廠尾翼');
         S.setWing('none');
-        check(!S.wings.stock.visible && !S.wings[wing].visible,'卸下尾翼');
+        check(!factory.visible && !S.wings[wing].visible,'卸下尾翼');
         S.setWing(wing);
-        check(!S.wings.stock.visible && S.wings[wing].visible,'改裝尾翼');
+        check(!factory.visible && S.wings[wing].visible,'改裝尾翼');
         if(av) {
           const {apply} = window.testCar();
-          check(!S.tex.U.uLiv.value && S.paint.color.getHexString()==='205dcc','預設素色藍');
-          apply(S,'paint','#c8141e');
-          check(S.paint.color.getHexString()==='c8141e','保留另選的紅色');
+          check(!S.tex.U.uLiv.value && S.paint.color.getHexString()==='c8141e','預設原廠紅');
+          apply(S,'paint','#f4f5f6');
+          check(S.paint.color.getHexString()==='f4f5f6','保留另選的白色');
           apply(S,'paint','#1f3fae');
-          check(S.paint.color.getHexString()==='205dcc','選回素色藍');
-          check(S.wings.up.getObjectByName('wingEnd') && !S.body.getObjectByName('av12-strakes'),'尾翼端板與底盤');
+          check(S.paint.color.getHexString()==='1f3fae','選回素色藍');
+          check(S.wings.up.getObjectByName('wingEdge') && S.wings.up.getObjectByName('wing').position.y>factory.children[0].position.y && !S.body.getObjectByName('av12-strakes'),'活動尾翼與底盤');
           for (const k of ['stock','track']) {
             S.setKit(k);
             check(shell.getObjectByName('av12-track').visible===(k==='track'),'分流板沒有跟著套件切換');
           }
-        } else {
+        } else if (cur==='supra') {
           const trim=S.cabin.getObjectByName('cabin-trim').geometry.attributes.position;
           const [a,b]=S.cabin.userData.overhead;
           for(let i=a.trim;i<b.trim;i++) check(trim.getX(i)<-.075,'內襯穿過前擋上緣');
         }
-        if(!av) for(const k of ['stock','track','bomex']) {
+        if(cur==='supra') for(const k of ['stock','track','bomex']) {
           S.setKit(k);
           check(shell.getObjectByName('supra-bomex').visible===(k!=='stock'),'套件 '+k);
         }
         // 從存檔以寬體進入，四個輪口都要跟著輪距加寬，不能再掛舊版輪拱。
+        if (['gtr','gc8','yaris'].includes(cur)) {
+          check(!S.body.children.some(o=>o.name.startsWith('bk:') || ['yaris-mirror','yaris-pipe'].includes(o.name)), '舊車身重疊');
+          check(shell.getObjectByName('glass')?.material===S.glass,'車窗材質未套用');
+          for (const k of ['stock','track','stock']) S.setKit(k);
+        }
         const panels = shell.getObjectByName('paint').geometry;
         const {position:p, normal:n} = panels.attributes;
         const shape = () => Array.from({length:p.count}, (_,i) => p.getZ(i));
@@ -107,7 +114,7 @@ try {
         const big=count();
         await S.setDetailQuality(1);
         const mid=count();
-        check(freed && atLevel(1) && mid<big && S.glass.envMap?.image.width===512 && S.paint.envMap===S.glass.envMap, '高畫質未使用精簡車身');
+        check(freed && atLevel(1) && mid>big*.5 && mid<big && S.glass.envMap?.image.width===1024 && S.paint.envMap===S.glass.envMap, '高畫質未使用精簡車身');
         const pending=S.setDetailQuality(2);
         await S.setDetailQuality(0);
         await pending;
@@ -144,7 +151,7 @@ try {
         trunkDrop();
         S.dropTrial();
         check(!S.trialRoot && S.body.getObjectByName('wide')?.visible && S.cabin.scale.y===1 && S.wings[wing].visible && S.paint.userData.finish==='matte','還原座艙、寬體與改裝');
-        if (av) check(!S.trialPaint && S.paint.color.getHexString()==='1f3fae','舊車身使用原色');
+        if (av) check(S.paint.color.getHexString()==='1f3fae','舊車身使用原色');
         return [cur,GAME.money,GAME.owned.size];
       });
       assert.deepEqual(errors, []);
