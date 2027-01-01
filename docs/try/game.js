@@ -2432,6 +2432,8 @@ supraRim.own=true;
 // ---- supra-trial.js ----
 // 網站的精細車身。車身的署名與改作說明見各車的 -credits.txt。
 // 切回原車時，同一份存檔、座椅、方向盤、輪組和改裝設定繼續使用。
+function trialHyper(key) { return ['chiron','jesko','sp3','laferrari','p918','senna'].includes(key); }
+function trialSport(key) { return ['civic','rx7','evo','altis'].includes(key); }
 function mountTrialBody(car, root, key, level) {
   const av = key==='aventador', supra = key==='supra';
   const ultra = level === 2;
@@ -2475,9 +2477,9 @@ function mountTrialBody(car, root, key, level) {
       engine:metal(0x313338,.58,.31), pipe:metal(0x514742,.85,.23)
     });
   }
-  const hyper=['chiron','jesko','sp3'].includes(key);
+  const hyper=trialHyper(key);
   if(hyper) materials.grille=metal(0x121418,.38,.46);
-  if(key==='ae86') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
+  if(key==='ae86' || key==='rx7') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
   car.trialRoot=root;
   root.traverse(o=>{
@@ -2551,6 +2553,7 @@ function mountTrialBody(car, root, key, level) {
   const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
     supra ? fitTrialSupra({level,car,root,materials,metal,add,box}) :
     key==='ae86' ? fitTrial86({level,car,root,materials,metal,add,box}) :
+    trialSport(key) ? fitTrialSport({key,level,car,root,materials}) :
     hyper ? fitTrialHyper({key,level,car,root,materials,metal,add,box}) :
     fitTrialCompact({key,level,car,root,materials,metal,add,box});
   for(const [parent,batch] of groups) for(const [mat,geos] of batch) {
@@ -2796,11 +2799,8 @@ function trialCarbon(mat) {
   };
 }
 
-function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
-  const {dark,chrome,carbon,daylight}=materials;
-  if (level) trialCarbon(carbon);
-  // 只收窄門板，不移動方向盤、指針、座椅和第一人稱鏡頭。
-  car.cabin.scale.set(.975,.97,.99);
+// 收窄內門板，避開側進氣口，方向盤、指針與座椅保留原位。
+function trialDoorTrim(car,limit) {
   const panels=[];
   for(const slot of ['trim','metal','face']) {
     const part=car.cabin.getObjectByName('cabin-'+slot);
@@ -2809,10 +2809,19 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
     const g=part.geometry=base.clone(), p=g.attributes.position;
     for(let i=0;i<p.count;i++) {
       const z=p.getZ(i);
-      if(Math.abs(z)>.54) p.setZ(i,Math.sign(z)*(.54+Math.min(.184,(Math.abs(z)-.54)*.44)));
+      if(Math.abs(z)>.54) p.setZ(i,Math.sign(z)*(.54+Math.min(limit,(Math.abs(z)-.54)*.44)));
     }
     g.computeBoundingBox();g.computeBoundingSphere();
   }
+  return ()=>{for(const [part,base] of panels){part.geometry.dispose();part.geometry=base;}};
+}
+
+function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
+  const {dark,chrome,carbon,daylight}=materials;
+  if (level) trialCarbon(carbon);
+  // 只收窄門板，不移動方向盤、指針、座椅和第一人稱鏡頭。
+  car.cabin.scale.set(.975,.97,.99);
+  const restorePanels=trialDoorTrim(car,.184);
   const sport=new THREE.Group(); sport.name='av12-track'; root.add(sport);
   const kit=car.setKit;
   car.setKit=k=>{kit(k);sport.visible=aero.visible;};
@@ -2858,7 +2867,7 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
     strip(s,[[2.105,.18,.68],[2.033,.214,.79],[1.917,.241,.855]],.013,carbon,sport);
     strip(s,[[-1.147,.136,.921],[-.962,.121,.958],[.617,.121,.938],[.76,.132,.901]],.023,carbon,sport);
   }
-  return ()=>{for(const [part,base] of panels){part.geometry.dispose();part.geometry=base;}};
+  return restorePanels;
 }
 
 function trialPlate(root,metal,label,x,y,width,height,angle=0) {
@@ -2913,17 +2922,12 @@ function fitTrialCompact({key,level,car,root,materials,metal,add,box}) {
 
 // AE86 的左右燈蓋、燈框、玻璃及反光杯以同一根橫軸掀起。
 // 沿用出門時開燈、熄火的控制器，換畫質時保留開度。
-function fitTrial86({level,car,root,materials,metal,add,box}) {
-  const {dark,chrome}=materials;
-  for(const x of [1.3025,-1.0975]) for(const side of [-1,1]) {
-    // 內輪拱蓋住輪胎上方的小縫，底部留出路面間隙。
-    add(dark,new THREE.CircleGeometry(.34,26,0,Math.PI).translate(x,.289,side*.55));
-  }
-  car.cabin.scale.set(.98,.918,.938);
+// FD 的燈蓋以收起位置烘焙，86 以掀開位置烘焙。兩車都沿用晝夜及手動開燈進度。
+function trialPopups(car,root,materials,rx) {
   const lamp=car.body.getObjectByName('popup'), pop=lamp.userData.pop;
   const pivot=new THREE.Group();
-  pivot.name='trueno-lamps';
-  pivot.position.set(1.86,.717,0);
+  pivot.name=rx?'rx7-lamps':'trueno-lamps';
+  pivot.position.set(rx?1.53:1.86,rx ? .71 : .717,0);
   root.add(pivot);
   for(const name of ['popCover','popFrame','popGlass','reflector']) {
     const part=root.getObjectByName(name);
@@ -2933,12 +2937,39 @@ function fitTrial86({level,car,root,materials,metal,add,box}) {
   const visible=lamp.material.visible, set=pop.set, step=pop.step;
   lamp.material.visible=false;
   const sync=()=>{
-    pivot.rotation.z=-.975*(1-pop.t*pop.t*(3-2*pop.t));
+    const t=pop.t*pop.t*(3-2*pop.t);
+    pivot.rotation.z=rx ? .61*t : -.975*(1-t);
     materials.reflector.emissive.setRGB(1,.92,.74).multiplyScalar(pop.glow*.79);
   };
   pop.set=(...args)=>{set(...args);sync();};
   pop.step=dt=>{const changed=step(dt);if(changed)sync();return changed;};
   sync();
+  return {pivot,restore(){lamp.material.visible=visible;Object.assign(pop,{set,step});}};
+}
+
+function fitTrialSport({key,level,car,root,materials}) {
+  if(level) trialCarbon(materials.carbon);
+  if(key==='rx7') car.body.userData.doorEdge=-.58;
+  car.cabin.scale.set(.971,key==='rx7' ? .934 : .97,.945);
+  if(key==='altis') {
+    // 車頂燈仍由小黃套件控制，底座落在新車頂弧面上。
+    const sign=car.body.getObjectByName('taxi-sign'), base=sign.position.y;
+    const ray=new THREE.Raycaster(new THREE.Vector3(-.2,2,0),new THREE.Vector3(0,-1,0));
+    const [roof]=ray.intersectObjects([root.getObjectByName('paint'),root.getObjectByName('glass')]);
+    if(roof) sign.position.y=roof.point.y-1.372;
+    return ()=>{sign.position.y=base;};
+  }
+  if(key==='rx7') return trialPopups(car,root,materials,true).restore;
+}
+
+function fitTrial86({level,car,root,materials,metal,add,box}) {
+  const {dark,chrome}=materials;
+  for(const x of [1.3025,-1.0975]) for(const side of [-1,1]) {
+    // 內輪拱蓋住輪胎上方的小縫，底部留出路面間隙。
+    add(dark,new THREE.CircleGeometry(.34,26,0,Math.PI).translate(x,.289,side*.55));
+  }
+  car.cabin.scale.set(.98,.918,.938);
+  const {pivot,restore}=trialPopups(car,root,materials,false);
   add(dark,box(.04,.203,0,1.93,.035,1.38));
   const gold=metal(0xffc429,.18,.19,[2.1,1.52,.18]);
   const flute=metal(0xf8ae16,.52,.29,[1.82,1.17,.1]);
@@ -2988,7 +3019,7 @@ function fitTrial86({level,car,root,materials,metal,add,box}) {
   for(const g of digitsGeo) add(ink,g.clone(),rear);
   const spoiler=car.wings.stock, old=spoiler.position.clone();
   spoiler.position.set(.074,-.097,0);
-  return ()=>{spoiler.position.copy(old);lamp.material.visible=visible;Object.assign(pop,{set,step});};
+  return ()=>{spoiler.position.copy(old);restore();};
 }
 
 // 深色八輻圈。四顆輪螺帽在輻條之間，輪唇比中心高三公分。
@@ -3044,11 +3075,158 @@ function fitTrialHyper({key,level,car,root,materials,metal,add,box}) {
     trialPlate(root,metal,'BEAU 16',-2.105,.408,.312,.116);
   } else if(jesko) {
     trialPlate(root,metal,'BEAU K',-2.224,.359,.301,.113);
-  } else {
+  } else if(key==='sp3') {
     trialPlate(root,metal,'BEAU 3',-2.287,.319,.31,.122);
     shift(wings.gt,0,-.108);
+  } else {
+    body.userData.doorEdge={laferrari:-.52,p918:-.46,senna:-.55}[key];
+    // 原車收起的活動翼和引擎蓋連在一起，升起時沿用遊戲可動支架。
+    if(key==='laferrari'){
+      offsets.push(trialDoorTrim(car,.13));
+      // 圓燈內的反光碗在燈罩前緣，獨立紅光環沿外圈安裝。
+      for(const side of [-1,1]) {
+        const y=side>0?.721:.724;
+        const ring=new THREE.TorusGeometry(.059,.008,level?8:5,level?44:24);
+        add(materials.redTail,ring.rotateY(Math.PI/2).translate(-2.04,y,.762*side));
+      }
+      for(const blade of wings.stock.children){
+        const visible=blade.visible;
+        blade.visible=false;
+        offsets.push(()=>blade.visible=visible);
+      }
+    }
   }
   return ()=>offsets.forEach(undo=>undo());
+}
+
+// ---- utility-trial.js ----
+// 試玩頁的公路車和越野腳踏車。來源和改作說明見各車的 -credits.txt。
+function utilityTrial(key) {
+  return key==='road'||key==='mtb';
+}
+
+// 只標記玩家車上會被替換的網格。載入失敗、卸下或切畫質期間，原車仍能照常使用。
+function prepareUtilityTrial(spec,original,key) {
+  if(!utilityTrial(key))return;
+  spec.build=(body,paint,mats)=>{
+    const kit=original.build(body,paint,mats);
+    const bike=body.userData.bike;
+    const mark=o=>{o.userData.utilityStock=true;};
+    for(const o of bike.group.children){
+      // 保留水壺、後反光片、側柱。白色下管貼紙改貼在新管面。
+      if(!o.isMesh||o===bike.kick)continue;
+      const g=o.geometry;
+      if(g.type==='CylinderGeometry'&&g.parameters.radiusTop===.034)o.userData.utilityPart='bottle';
+      else if(g.type==='BoxGeometry'&&g.parameters.width===.012)o.userData.utilityPart='reflector';
+      else mark(o);
+    }
+    for(const o of bike.bars.children){
+      // 保留鈴鐺、車燈和燈罩。
+      if(o.isMesh && !['SphereGeometry','CylinderGeometry','CircleGeometry'].includes(o.geometry.type))mark(o);
+    }
+    for(const o of bike.crank.children)if(o.isMesh)mark(o);
+    for(const wheel of bike.wheels)for(const o of wheel.children)mark(o);
+    return kit;
+  };
+}
+
+function mountUtilityBody(car,root,key,level) {
+  if(!utilityTrial(key))return ()=>{};
+  const {body,paint,mats,tex}=car,bike=body.userData.bike;
+  const road=key==='road';
+  const old=[],moved=[],restore=[],own=new Set();
+  const map=carPanorama([256,1024,2048][level]);
+  function material(color,metalness,roughness) {
+    const m=new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide,envMap:map});
+    own.add(m);
+    return m;
+  }
+  const slots={
+    paint,dark:material(0x1c2026,.24,.46),metal:material(0x9ea6af,.78,.26),
+    stripe:material(0xf3f4f6,.1,.38),rubber:mats.rubber,saddle:mats.seat,disc:mats.disc,
+    rim:road?material(0x272d38,.48,.34):mats.alu,chain:material(0x696d72,.75,.36)
+  };
+  // 保留遊戲的材質物件，換漆、金屬漆和拉花選項會即時生效。
+  const saved=['tSide','tFront','tTop','tRear','uUnderY','uWell','uWellR'].map(k=>[tex.U[k],tex.U[k].value]);
+  for(const k of ['uWell','uWellR'])tex.U[k].value=tex.U[k].value.clone();
+  bakedMasks(tex);
+  const original=[paint,mats.chrome,mats.alu,mats.rotor].map(m=>[m,m.envMap,m.envMapIntensity,m.side]);
+  for(const [m] of original){
+    m.envMap=map;m.envMapIntensity=m===paint?1.12:1.6;
+    if(m===paint)m.side=THREE.DoubleSide;
+    m.needsUpdate=true;
+  }
+  body.traverse(o=>{
+    if(o.userData.utilityStock||o.parent===body&&['paint','inside','glass'].includes(o.name)){
+      old.push([o.parent,o,o.parent.children.indexOf(o)]);
+    }
+  });
+  for(const [,o] of old)o.removeFromParent();
+  root.name=key+['-normal','-high','-ultra'][level];
+  car.trialRoot=root;
+  body.add(root);
+  const parents={bars:bike.bars,crank:bike.crank,wheelR:bike.wheels[0],wheelF:bike.wheels[1]};
+  for(const o of root.children.slice()){
+    const [group,name]=o.name.split('_');
+    o.material=slots[name];
+    // 直接沿用原轉軸和腳踏。切換畫質時把手與車輪可能仍在轉動。
+    const parent=parents[group];
+    if(parent){
+      if(group!=='bars')o.position.copy(parent.position).negate();
+      parent.add(o);
+      moved.push(o);
+    }
+  }
+  // 對齊保留的配件。後貨架的下端仍鎖在輪軸，平台移到輪胎上緣以上。
+  function offset(o,x,y,z=0){
+    const pos=o.position.clone();
+    o.position.add(new THREE.Vector3(x,y,z));
+    restore.push(()=>o.position.copy(pos));
+  }
+  for(const o of bike.group.children){
+    if(o.userData.utilityPart==='reflector')offset(o,road?.044:.018,road?.009:.004);
+    if(o.userData.utilityPart==='bottle'){
+      offset(o,road?-.010:-.034,road?.018:.056);
+      // 下管和水壺之間加一支固定座，握住瓶底。
+      o.geometry.computeBoundingBox();
+      const center=o.geometry.boundingBox.getCenter(new THREE.Vector3()).add(o.position);
+      const a=road?.702:.556;
+      const cage=new THREE.Mesh(new THREE.BoxGeometry(.157,.037,.026),slots.dark);
+      cage.rotation.z=a;
+      cage.position.copy(center);
+      cage.position.x+=Math.sin(a)*.044;
+      cage.position.y-=Math.cos(a)*.044;
+      root.add(cage);
+    }
+  }
+  const rack=car.wings.rack,deck=road?.456:.545,raise=road?.246:.224;
+  const bars=rack.children[0],before=bars.geometry,g=before.clone(),p=g.attributes.position;
+  const axle=road?.336:.365;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),t=Math.min(1,Math.max(0,(y-axle-.015)/(deck-axle-.022)));
+    p.setY(i,y+t*raise);
+  }
+  g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  bars.geometry=g;
+  restore.push(()=>{bars.geometry=before;g.dispose();});
+  offset(rack.children[1],0,raise);
+  return look=>{
+    for(const o of moved){look?.forgetCarPart(o);root.add(o);}
+    root.removeFromParent();
+    root.traverse(o=>o.geometry?.dispose());
+    for(const m of own)m.dispose();
+    for(const [m,envMap,envMapIntensity,side] of original){
+      Object.assign(m,{envMap,envMapIntensity,side});m.needsUpdate=true;
+    }
+    map.dispose();
+    for(const [u,value] of saved)u.value=value;
+    for(const undo of restore)undo();
+    for(const [parent,o,i] of old){
+      parent.add(o);
+      parent.children.splice(i,0,parent.children.pop());
+    }
+    delete car.trialRoot;
+  };
 }
 
 // ---- sport-detail.js ----
@@ -82468,7 +82646,7 @@ const ALTIS_SPEC = {
   interior: { dx: 0.12, cage: false, wheelZ: -0.37, dashX: 0.72, dashY: 0.93, bench: { x: -0.95, shelfX: -1.40, shelfY: 1.0 } },
   build(body, paint, mats) { // 套件：小黃（原廠＋車頂計程車燈）、原廠（什麼都不加）、賽道（碳纖維前下巴＋風刀＋側裙刀片＋擴散器）
     const dec = ALTIS_rearDecal(body, paint); if (dec) body.add(dec);
-    const sign = ALTIS_sign(mats); body.add(sign);
+    const sign = ALTIS_sign(mats); sign.name = 'taxi-sign'; body.add(sign);
     const aero = aeroKit(mats, ALTIS_AERO); aero.visible = false; body.add(aero);
     return (kit) => { sign.visible = kit === 'taxi'; aero.visible = kit === 'track'; };
   },
@@ -96693,16 +96871,19 @@ function setStudio(kind) {
 }
 setStudio('light');
 
-function shadowTex() {
+function shadowTex(twoWheels=false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
   g.filter = 'blur(18px)'; g.fillStyle = 'rgba(0,0,0,0.55)';
   g.beginPath(); g.roundRect(40, 40, 432, 176, 60); g.fill();
   g.filter = 'blur(6px)'; g.fillStyle = 'rgba(0,0,0,0.7)';
-  for (const [x, y] of [[118, 58], [118, 198], [382, 58], [382, 198]]) { g.beginPath(); g.ellipse(x, y, 40, 16, 0, 0, Math.PI * 2); g.fill(); }
+  const contacts = twoWheels ? [[124, 128], [388, 128]] : [[118, 58], [118, 198], [382, 58], [382, 198]];
+  for (const [x, y] of contacts) { g.beginPath(); g.ellipse(x, y, 40, 16, 0, 0, Math.PI * 2); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const sh = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 2.3), new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false }));
+const fourWheelShade = sh.material.map;
+let twoWheelShade;
 sh.rotation.x = -Math.PI / 2; sh.position.y = 0.002; scene.add(sh);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
@@ -96913,7 +97094,14 @@ const BODY_MODELS = {
   supra:['supra-a80','Martin Trafas'], aventador:['av12','freekadelka'],
   gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007'],
   ae86:['ae86','Martin Trafas'], chiron:['chiron','Res1n',105],
-  jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105]
+  jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105],
+  ...(TRIAL_FREE ? {
+    laferrari:['laferrari','SC design',108],
+    p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
+    civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
+    road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
+    altis:['altis','tonielpro520',108]
+  } : {})
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
@@ -97112,10 +97300,12 @@ async function loadCar(key, look = CARS[key].state) {
   const av = key === 'aventador';
   const customRim = av ? av12Rim : key === 'supra' ? supraRim : key === 'gtr' ? r34Forged : null;
   const trial = WEB_BODIES && BODY_MODELS[key];
-  const detailed = look === C.state && (trial || customRim || ['chiron','jesko','sp3','gc8'].includes(key));
+  const originalDetail = customRim || ['chiron','jesko','sp3','gc8'].includes(key);
+  const detailed = look === C.state && (trial || originalDetail);
   const spec = detailed ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
   if (detailed && key==='ae86' && trial) spec.wheels.style=trial86Wheel;
-  if (trial && ['chiron','jesko','sp3'].includes(key) && detailed) {
+  if (trial && detailed && utilityTrial(key)) prepareUtilityTrial(spec,C.spec,key);
+  if (trial && (trialHyper(key) || trialSport(key)) && detailed) {
     // 保留車庫能切換的賽道套件。新模型已有鏡殼及原廠空力套件，卸下時才復原舊件。
     spec.mirror=(...args)=>{
       const mirror=C.spec.mirror(...args);
@@ -97126,6 +97316,7 @@ async function loadCar(key, look = CARS[key].state) {
       const first=body.children.length;
       const kit=C.spec.build(body,...args);
       for (const part of body.children.slice(first)) {
+        if(part.name==='popup' || part.name==='taxi-sign') continue;
         if(part.visible) part.userData.originalTrim=true;
         else part.name='hyper-track';
       }
@@ -97139,7 +97330,8 @@ async function loadCar(key, look = CARS[key].state) {
     const pending = new Map();
     function resetShape() {
       if (!undo) return;
-      LOOK?.forgetCarPart(car.trialRoot || car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
+      const old = car.trialRoot || car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra');
+      if (old) LOOK?.forgetCarPart(old);
       undo(LOOK);
       undo = null;
       current = -1;
@@ -97165,8 +97357,11 @@ async function loadCar(key, look = CARS[key].state) {
       const changeRim = (current === 2) !== ultra;
       reshapeCarShell(car, () => {
         resetShape();
-        if (model) undo = mountTrialBody(car, model, key, level);
-        else if (ultra && key !== 'yaris' && key !== 'ae86') undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
+        if (model) {
+          const mount = utilityTrial(key) ? mountUtilityBody : mountTrialBody;
+          undo = mount(car,model,key,level);
+        }
+        else if (ultra && originalDetail) undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
         current = undo ? level : -1;
       });
       if (!customRim || !changeRim) return;
@@ -97212,7 +97407,18 @@ async function showCar(key) {
   cur = key; save();
   if (twI >= 0 && room?.group.visible && typeof TOWER_BAYS !== 'undefined') gtoast(`${CARS[key].btn[0]} 坐電梯從 ${towerFlTxt(TOWER_BAYS[twI].f)}${towerUnder(TOWER_BAYS[twI].f) ? ' 上來' : '下來'}${anim ? '⋯' : '了'}`, anim ? 3500 : 2000); // 第 26 批：地下室上來
   const bc = PERF[key].big ? 1.55 : 1; // 第 4 批：大車（怪獸卡車）鏡頭拉遠、看高一點、影子放大
-  if (bc !== bigCam) { bigCam = bc; controls.target.y = bc > 1 ? 1.45 : 0.55; sh.scale.set(bc > 1 ? 1.25 : 1, bc > 1 ? 1.7 : 1, 1); if (!seat) { resize(); view(38); } }
+  if (bc !== bigCam) { bigCam = bc; controls.target.y = bc > 1 ? 1.45 : 0.55; if (!seat) { resize(); view(38); } }
+  // 新腳踏車的接地陰影跟著輪距走，切回其他車時還原。
+  const wheels = CARS[key].spec.wheels;
+  const newBike = WEB_BODIES && BODY_MODELS[key] && utilityTrial(key);
+  sh.material.map = newBike ? (twoWheelShade ??= shadowTex(true)) : fourWheelShade;
+  if (newBike) {
+    sh.scale.set((wheels.xf-wheels.xr)/2.53, .17, 1);
+    sh.position.x = (wheels.xf+wheels.xr)/2;
+  } else {
+    sh.scale.set(bc > 1 ? 1.25 : 1, bc > 1 ? 1.7 : 1, 1);
+    sh.position.x = 0;
+  }
   carsEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.car === key)));
   document.getElementById('carName').textContent = CARS[key].name;
   document.getElementById('carSub').textContent = CARS[key].sub;
@@ -104979,7 +105185,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 107; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 108; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

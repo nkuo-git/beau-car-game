@@ -1,0 +1,102 @@
+// node src/fleet-test.mjs [車名…]。先 build 試玩頁，FLEET_SHOTS 指定選用的車庫截圖目錄。
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {serve} from './lod-serve.mjs';
+import pw, {PW_CHROME} from './pw.mjs';
+
+const keys=process.argv.slice(2);
+if(!keys.length) keys.push('laferrari','road','mtb','p918','senna','civic','altis','rx7','evo');
+const srv=await serve(path.join(import.meta.dirname,'../docs'));
+const browser=await pw.chromium.launch({executablePath:PW_CHROME,args:[
+  '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'
+]});
+try {
+  const page=await browser.newPage({viewport:{width:410,height:896},serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error' || m.text().includes('車身載入失敗')) console.warn(m.text());});
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+  await page.route('**/index.html',async r=>{
+    const response=await r.fetch();
+    const body=(await response.text()).replace(/<link [^>]*fonts.g[^>]+>/g,'')
+      .replaceAll('https://cdn.jsdelivr.net/npm/three@0.186.1/','/three/');
+    await r.fulfill({response,body});
+  });
+  await page.route('**/game.js?*',async r=>{
+    const response=await r.fetch(), anchor='const RACE = { on: false, frame: raceFrame };';
+    const body=(await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {')
+      .replace(anchor,anchor+`
+        window.fleet=()=>({S,cur,GAME,CARS,
+          switchCar:async k=>{await showCar(k);liftAnim?.cancel();},
+          shot:(a,d,h,tx,ty)=>{
+            for(const [k,car] of Object.entries(built))car.car.visible=k===cur;
+            controls.autoRotate=false;renderer.setPixelRatio(1);renderer.setSize(800,560,false);
+            if(Math.abs(a-Math.PI/2)<.001)camera.fov=47;
+            camera.aspect=800/560;camera.updateProjectionMatrix();
+            controls.target.set(tx,ty,0);
+            camera.position.set(tx+Math.cos(a)*d,h,-Math.sin(a)*d);
+            controls.update();renderer.render(scene,camera);
+            return [renderer.info.render.calls,renderer.info.render.triangles,renderer.domElement.toDataURL()];
+          }
+        });`);
+    await r.fulfill({response,body});
+  });
+  await page.addInitScript(key=>{
+    window.__roomWatch=false;
+    localStorage.setItem('beau.try.carid.look','0');
+    localStorage.setItem('beau.try.carid.tune',JSON.stringify({v:2,owned:['gc8',key],cur:key,cars:{}}));
+  },keys[0]);
+  await page.goto(srv.url+'/try/index.html',{timeout:240000});
+  await page.waitForFunction(()=>window.fleet?.().S && document.querySelector('#status').hidden,null,{timeout:240000});
+  for(const key of keys) {
+    console.log('測試',key);
+    await page.evaluate(async k=>{
+      if(window.fleet().cur!==k) await window.fleet().switchCar(k);
+      const {S,cur,GAME,CARS}=window.fleet();
+      if(!S || cur!==k || !GAME.owned.has(k) || GAME.owned.size!==Object.keys(CARS).length) throw Error('試玩車庫');
+      if(!document.querySelector('#carSub a')?.href.endsWith(k+'-credits.txt')) throw Error('署名');
+      for(const lv of [0,1,2]) {
+        await S.setDetailQuality(lv);
+        if(S.trialRoot?.name!==k+['-normal','-high','-ultra'][lv]) throw Error('車身精度 '+lv);
+        if(S.paint.envMap?.image.width!==[256,1024,2048][lv]) throw Error('反射貼圖 '+lv);
+      }
+      if(k==='altis') {
+        const sign=S.body.getObjectByName('taxi-sign');
+        for(const kit of ['stock','track','taxi']) {
+          S.setKit(kit);
+          if(sign.visible!==(kit==='taxi')) throw Error('計程車頂燈');
+        }
+      }
+      if(k==='rx7') {
+        const lamp=S.body.getObjectByName('popup').userData.pop, pivot=S.trialRoot.getObjectByName('rx7-lamps');
+        for(const on of [true,false]) {
+          lamp.set(on);lamp.step(1);
+          if(Math.abs(pivot.rotation.z-(on ? .61 : 0))>.001) throw Error('跳燈');
+        }
+      }
+      if(['road','mtb'].includes(k)) {
+        const bike=S.body.userData.bike;
+        if(!bike.wheels.every(w=>w.children.some(o=>o.name.startsWith('wheel'))) || !bike.crank.children.some(o=>o.name.startsWith('crank'))) throw Error('輪組或大盤');
+      }
+    },key);
+    if(process.env.FLEET_SHOTS) {
+      const out=process.env.FLEET_SHOTS;
+      fs.mkdirSync(out,{recursive:true});
+      const bike=['road','mtb'].includes(key), d=bike ? 3.3 : 7.15;
+      const views=[['front',38,d,bike?1.14:1.65,.11],['rear',144,d,bike?1.14:1.66,-.16]];
+      if(key==='rx7')views.push(['open',28,6.5,1.59,.21]);
+      for(const [name,a,dist,h,x] of views) {
+        const [calls,tris,data]=await page.evaluate(({args,open})=>{
+          const f=window.fleet();
+          if(open){const p=f.S.body.getObjectByName('popup').userData.pop;p.set(true);p.step(1);}
+          return f.shot(...args);
+        },{args:[a*Math.PI/180,dist,h,x,bike ? .56 : .72],open:name==='open'});
+        console.log(name,calls,tris);
+        fs.writeFileSync(path.join(out,key+'-'+name+'.png'),Buffer.from(data.split(',')[1],'base64'));
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log('ok',key);
+  }
+} finally {await browser.close();srv.close();}

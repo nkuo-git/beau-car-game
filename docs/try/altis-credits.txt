@@ -1,0 +1,15 @@
+2023 Toyota Corolla Hybrid
+tonielpro520 (https://sketchfab.com/tonielpro520)
+https://sketchfab.com/3d-models/2023-toyota-corolla-hybrid-cd2f6b34664442ad906a40bd00136881
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+GLB via https://github.com/orfanmcr7-dotcom/next-level-tint/blob/c93328db0a47fd0e3e6831a2866f6c9260e992e1/public/car3d/bodies/corolla.glb
+Git blob f423b14f1d3cbc9e6fea33fe1ef99bcc719b7a19
+
+Adapted for the trial game. Rescaled and remeshed the sedan in three levels
+of detail. Removed badges, lettering, wheels, seats and original materials.
+Reworked the grille, lights, mirrors and wheel arches to use in-game parts
+and materials. No endorsement by the artist or manufacturer.
+試玩版小黃依遊戲軸距對位並製作三種精細度。移除車標和車型字樣，
+調整格柵、燈組、後照鏡與輪拱，沿用遊戲的車頂燈、材質、輪組和座艙。

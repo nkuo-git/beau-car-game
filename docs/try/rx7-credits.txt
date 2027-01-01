@@ -1,0 +1,15 @@
+Mazda RX-7
+wallon (https://sketchfab.com/realwallon)
+https://sketchfab.com/3d-models/mazda-rx-7-45cb02e634ed477a9a04bb19813443f2
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+GLB via https://github.com/GeorgeAndreouGA/chassis-lab/blob/8788a7c51518963a6d09ffff07b4c26651248e54/public/cars/mazda-rx7/car.glb
+Git blob df0c2fe7154df8ccc943889e20108ab211edbab1
+
+Adapted for the trial game. Realigned and remeshed the body for three levels of
+detail. Reworked lights, mirrors, spoiler, exhaust and underbody. Omitted
+factory marks, original textures and wheels. Uses in-game materials and cockpit.
+No endorsement by the artist or manufacturer.
+試玩車身已依遊戲軸距重新對位及減面，使用遊戲材質、輪組與座艙。
+分離原燈蓋、尾翼與鏡面，製作可動燈座和投射燈，重整尾燈與雙出排氣。
