@@ -2438,7 +2438,8 @@ function mountTrialBody(car, root, av, level) {
   const aero = av && body.getObjectByName('av12-aero');
   const old = body.children.filter(o => o.userData.av12Trim || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
   const stock = wings.stock.children.slice();
-  const map = ultra ? carPanorama() : null, shadow = ultra ? carContact(car) : null;
+  // 車庫白牆容易蓋掉車色。三檔共用同一套光色，低兩檔縮小貼圖，不另畫接地陰影。
+  const map = carPanorama([256,512,2048][level]), shadow = ultra ? carContact(car) : null;
   const own = new Set();
   function metal(color, metalness, roughness, light) {
     const m = new THREE.MeshStandardMaterial({color,metalness,roughness,envMap:map,side:THREE.DoubleSide});
@@ -2508,7 +2509,7 @@ function mountTrialBody(car, root, av, level) {
   const saved=maskKeys.map(k=>tex.U[k].value);
   for(const k of ['uWell','uWellR']) tex.U[k].value=tex.U[k].value.clone();
   bakedMasks(tex);
-  const env = (ultra ? [paint,mats.chrome,mats.alu,mats.rotor] : []).map((m,i)=>{
+  const env = [paint,mats.chrome,mats.alu,mats.rotor].map((m,i)=>{
     const state=[m,m.envMap,m.envMapIntensity];
     m.envMap=map; m.envMapIntensity=[av ? 1.26 : 1.22,2.2,1.6,1.38][i]; m.needsUpdate=true;
     return state;
@@ -2560,7 +2561,7 @@ function mountTrialBody(car, root, av, level) {
     root.traverse(o=>o.geometry?.dispose());
     for(const m of own) {m.map?.dispose(); m.dispose();}
     for(const [m,envMap,envMapIntensity] of env) {Object.assign(m,{envMap,envMapIntensity}); m.needsUpdate=true;}
-    map?.dispose();
+    map.dispose();
     body.add(...old); wings.stock.add(...stock);
     restore?.();
     cabin.scale.copy(cabinScale);
@@ -73833,11 +73834,12 @@ const AVENTADOR_GARAGE = {
 // ---- car-detail.js ----
 
 // 全景反射貼圖。天空、背光立面、成排窗戶和暖色燈箱在曲面上形成不同寬度的亮帶。
-function carPanorama() {
+function carPanorama(width = 2048) {
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 1024;
+  canvas.width = width;
+  canvas.height = width / 2;
   const ctx = canvas.getContext('2d');
+  ctx.scale(width / 2048, width / 2048);
   const sky = ctx.createLinearGradient(0, 0, 0, 1024);
   for (const [height, color] of [[0,'#5278a9'],[.34,'#bcdcfb'],[.49,'#ffe7bd'],[.505,'#504e52'],[.63,'#303440'],[1,'#171c24']]) {
     sky.addColorStop(height, color);

@@ -107,11 +107,11 @@ try {
         const big=count();
         await S.setDetailQuality(1);
         const mid=count();
-        check(freed && atLevel(1) && mid<big && !S.glass.envMap, '高畫質未使用精簡車身');
+        check(freed && atLevel(1) && mid<big && S.glass.envMap?.image.width===512 && S.paint.envMap===S.glass.envMap, '高畫質未使用精簡車身');
         const pending=S.setDetailQuality(2);
         await S.setDetailQuality(0);
         await pending;
-        check(atLevel(0) && count()<mid && !S.glass.envMap,'切回普通後仍有高畫質車身或反射');
+        check(atLevel(0) && count()<mid && S.glass.envMap?.image.width===256 && S.paint.envMap===S.glass.envMap,'切回普通後仍有高畫質車身或反射');
         for (const lv of [1,0]) {
           await S.setDetailQuality(lv);
           const mesh=S.trialRoot.getObjectByName('paint').geometry.attributes.position;
