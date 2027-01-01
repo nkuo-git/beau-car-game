@@ -429,6 +429,7 @@ const PERF = {
 const TYRES = [[0, '原廠胎', '原本的輪胎'], [1, '半熱熔胎', '起步抓地 +8%'], [2, '直線加速胎', '起步抓地 +16%']];
 // 試玩頁建置時開啟。新存檔和重新開始都從全部車輛解鎖。
 const TRIAL_FREE = false;
+const TRIAL_SUPRA = false;
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
 //   每台撞壞的樣子（dmg：damage.js 的 dmg.state；沒壞就沒有）、你自己的樣子（look：自訂角色，lookpanel.js；沒改過＝null＝PLAYER_LOOK；重新開始也留著）
@@ -575,6 +576,7 @@ function dispose(key) {
 function disposeCar(S) {
   S._doorRig?.dispose(); // 第 98 批：車門（doors.js）切開的車身換回原本的
   S.dmg?.dispose(); S.dmg = null; // 撞壞的網格換回原本的（先換回來，下面才會釋放到對的網格）
+  S.dropTrial?.();
   const seated = []; S.car.traverse((o) => { if (o.userData.seated) seated.push(o); }); for (const o of seated) { o.removeFromParent(); o.visible = false; } // 第 57 批：坐在車上的人（材質大家共用）先拿下來
   S.car.removeFromParent();
   S.car.traverse((o) => {
@@ -616,19 +618,36 @@ async function loadCar(key, look = CARS[key].state) {
   const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
-    let undo = null;
-    function changeShape(ultra) {
-      if (ultra) undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
+    let undo = null, pending, request = 0;
+    const trial = TRIAL_SUPRA && key === 'supra';
+    function changeShape(ultra, model) {
+      if (ultra) undo = model ? mountTrialSupra(car,model) : av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
       else {
         LOOK?.forgetCarPart(car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
         undo(LOOK);
         undo = null;
       }
     }
-    car.setDetailQuality = lv => {
+    if (trial) car.dropTrial = () => {
+      ++request;
+      if (undo) changeShape(false);
+    };
+    car.setDetailQuality = async lv => {
+      const id = ++request;
       const ultra = lv === 2 && lookCaps(renderer).half;
       if (ultra === !!undo) return;
-      const change = () => car._doorRig ? car._doorRig.reshape(()=>changeShape(ultra)) : changeShape(ultra);
+      let model;
+      if (trial && ultra) {
+        try {
+          // 只在超高畫質下載。下載中改畫質或換車時，不能裝回過期的車身。
+          pending ??= new GLTFLoader().loadAsync('supra-a80.glb?v=99');
+          model = (await pending).scene;
+        } catch (error) {
+          console.warn('試玩車身載入失敗，使用原車', error);
+        } finally { pending = null; }
+        if (id !== request) return;
+      }
+      const change = () => car._doorRig ? car._doorRig.reshape(()=>changeShape(ultra, model)) : changeShape(ultra, model);
       if (car._lidCut) reshapeTrunk(car,change);
       else change();
       if (!customRim) return;
@@ -647,7 +666,9 @@ async function loadCar(key, look = CARS[key].state) {
     car.body.add(cab); car.cabin = cab; cab.userData.setGauges(0.13, 0);
   }
   // 先裝內門板，超高畫質才能將它收進新的車側曲面。
-  car.setDetailQuality?.(LOOK ? LOOK.level : lookPref());
+  const level = LOOK ? LOOK.level : lookPref();
+  await car.setDetailQuality?.(level);
+  if (level !== (LOOK ? LOOK.level : lookPref())) await car.setDetailQuality?.(LOOK ? LOOK.level : lookPref());
   return car;
 }
 // 撞爛（damage.js）：只有你的車有（對手的車沒有）。第一次用到才接上（分類網格＋暖身，一台約 0.1–0.4 秒）：
@@ -676,6 +697,13 @@ async function showCar(key) {
   carsEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.car === key)));
   document.getElementById('carName').textContent = CARS[key].name;
   document.getElementById('carSub').textContent = CARS[key].sub;
+  if (TRIAL_SUPRA && key === 'supra') {
+    const credit = document.createElement('a');
+    credit.href = 'supra-credits.txt'; credit.target = '_blank'; credit.rel = 'noopener';
+    credit.style.color = 'inherit';
+    credit.textContent = '超高畫質車身改作 · Martin Trafas · CC BY 4.0';
+    document.getElementById('carSub').replaceChildren(credit);
+  }
   renderOptions(); onCars?.();
   for (const [k, c] of Object.entries(built)) c.car.visible = liftAnim ? liftAnim.vis(k, key) : k === key; // 第 33 批：電梯載車中：原本那台還看得到（在電梯上），要的那台到了才出來
   const ri = recent.indexOf(key); if (ri >= 0) recent.splice(ri, 1); recent.push(key);

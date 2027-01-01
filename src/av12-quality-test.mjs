@@ -11,6 +11,7 @@ try {
   const cases = keys.flatMap(k => [[k, false, true], [k, true, true]]);
   cases.push(['aventador', false, false]);
   for (const [key, trial, startUltra] of cases) {
+    if (process.argv.includes('--trial-supra') && !(trial && key==='supra')) continue;
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -39,6 +40,57 @@ try {
     }, {key, trial, startUltra});
     await p.goto(srv.url + (trial ? '/try' : '') + '/index.html');
     await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
+    if (trial && key==='supra') {
+      const result = await p.evaluate(async () => {
+        const {S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop} = window.testCar();
+        const root = () => S.body.getObjectByName('supra-ultra');
+        const check = (ok,msg) => { if (!ok) throw Error(msg); };
+        const shell=root();
+        check(shell?.getObjectByName('redTail')?.material.userData.lamp && shell.getObjectByName('reflector'), '缺少試玩車身或燈具');
+        check(shell.getObjectByName('paint').material===S.paint && !S.body.getObjectByName('nose-stock'), '車身重疊或車漆不同');
+        check(document.querySelector('#carSub a')?.href.endsWith('supra-credits.txt'), '車身沒有署名');
+        S.setWing('stock');
+        check(S.wings.stock.visible && S.wings.stock.children[0].name==='wing','原廠尾翼');
+        S.setWing('gt');
+        check(!S.wings.stock.visible && S.wings.gt.visible,'改裝尾翼');
+        for(const k of ['stock','track','bomex']) {
+          S.setKit(k);
+          check(shell.getObjectByName('supra-bomex').visible===(k!=='stock'),'套件 '+k);
+        }
+        let freed=false;
+        shell.getObjectByName('paint').geometry.addEventListener('dispose',()=>{freed=true;});
+        await S.setDetailQuality(1);
+        const plain=S.body.getObjectByName('paint'), glass=S.glass;
+        check(freed && !root() && plain && S.body.getObjectByName('nose-bomex').visible,'切回中畫質');
+        const pending=S.setDetailQuality(2);
+        await S.setDetailQuality(0);
+        await pending;
+        check(!root() && S.body.getObjectByName('paint')===plain,'切回低畫質後過期的車身仍在');
+        const doors=doorRig(S,cur);
+        doors.snap(0,1);
+        for (const lv of [2,0]) {
+          await S.setDetailQuality(lv);
+          check(doors.open(0) && !!root()===!!lv && S.body.getObjectByName('door-paint'), '換車身時車門沒有切開');
+        }
+        doors.snap(0,0);
+        const trunk=trunkVis(S);
+        trunkSplit(trunk,true);
+        for (const lv of [2,1]) {
+          await S.setDetailQuality(lv);
+          check(trunk.cut && !!root()===(lv===2),'行李廂開啟時切換畫質');
+        }
+        trunkDrop();
+        check(S.glass===glass && S.cabin.scale.y===1 && S.wings.gt.visible && S.paint.userData.finish==='matte','還原座艙、玻璃與改裝');
+        return [cur,GAME.money,GAME.owned.size];
+      });
+      assert.deepEqual(errors, []);
+      assert.deepEqual(result,['supra',9999999,25]);
+      console.log('ok 試玩 SUPRA 新車身、燈具、套件、尾翼和署名');
+      console.log('ok 切換三種畫質、取消載入、還原改裝和試玩存檔');
+      console.log('ok 開車門和行李廂時切換車身');
+      await p.close();
+      continue;
+    }
     const results = await p.evaluate(startUltra => {
       const {S, GAME, cur, car, half} = window.testCar();
       const states = [], kits = [], shape = [];
