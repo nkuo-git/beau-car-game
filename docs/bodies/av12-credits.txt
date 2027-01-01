@@ -1,0 +1,11 @@
+AV12 • 試玩版車身
+Lamborgini Aventador by freekadelka
+https://sketchfab.com/Dmitry.Kovalevsky
+https://sketchfab.com/3d-models/lamborgini-aventador-03142e55d2b1402db12d782155279c3b
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+GLB copy via https://github.com/AlessonBarauna/asfalto-noite-em-movimento
+Changes include axis and wheelbase alignment, split mirrors and lamps, replacement
+of wheels, badges, interior, spoiler, lighting and materials, reduced details for
+lower settings. No endorsement by the artist or manufacturer.
+車身重新對位，拆分車燈與後視鏡。使用遊戲的座艙、輪組、活動尾翼、寬體與材質。

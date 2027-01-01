@@ -1,0 +1,10 @@
+Jesko-Absolut.glb
+Jesko Absolut   /   Ddiaz Design
+https://github.com/panconquesito01/Octano-3d/blob/9cc0055fa2b2cad06fbbc638b68142392b5927cb/public/media/koenigsegg-jeskoabsolut/car.glb
+author   Ddiaz Design (https://sketchfab.com/ddiaz-design)
+license   CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+source   https://sketchfab.com/3d-models/2021-koenigsegg-jesko-absolut-f93822254a23482e9113df079b6d6475
+title   2021 Koenigsegg Jesko Absolut
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+試玩版車身改作，依軸距調整比例，重組外板、燈具與玻璃，移除原輪組及貼圖，改用遊戲材質、車輪與座艙。分三種網格精度。
+Adaptation for the trial game. Reoriented, scaled, regrouped and simplified the exterior into three levels of detail. Replaced original materials, lights, wheels and cabin. No endorsement implied.

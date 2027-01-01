@@ -1,4 +1,4 @@
-// 試玩版專用。車身的署名與改作說明見各車的 -credits.txt。
+// 網站的精細車身。車身的署名與改作說明見各車的 -credits.txt。
 // 切回原車時，同一份存檔、座椅、方向盤、輪組和改裝設定繼續使用。
 function mountTrialBody(car, root, key, level) {
   const av = key==='aventador', supra = key==='supra';
@@ -167,7 +167,7 @@ function reshapeCarShell(car, change) {
   else run();
 }
 
-// 舊寬體的鉚釘板按舊車殼量製。試玩車身直接把輪口、內襯和保桿一起向外拉，
+// 舊寬體的鉚釘板按舊車殼量製。新車身直接把輪口、內襯和保桿一起向外拉，
 // 共用頂點的漆面與內側只動一次。輪距、外八與底盤燈仍交給原本的 setWide。
 function fitTrialArches(car, root, av) {
   const kit = car.body.getObjectByName('wide'), setWide = car.setWide;
