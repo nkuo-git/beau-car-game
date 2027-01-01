@@ -165,7 +165,7 @@ const AVENTADOR_AERO = {
 export const AVENTADOR_SPEC = {
   look: AVENTADOR_LOOK, paint: '#1f3fae', metal: 0.45, seat: 0x16171a,
   wheels: { xf: 1.15, xr: -1.55, RF: 0.3305, RR: 0.3555, rimF: 0.254, rimR: 0.2667, trackF: 0.86, trackR: 0.84, wF: 0.255, wR: 0.355, style: AVENTADOR_rim },
-  mirror: (paint, mats, s) => AVENTADOR_mirror(paint, mats, s),
+  mirror: (paint, mats, s) => { const m=AVENTADOR_mirror(paint,mats,s); m.name='av12-mirror'; return m; },
   wings: {
     stock: (paint, mats) => AVENTADOR_wing(paint, mats, false),
     up: (paint, mats) => AVENTADOR_wing(paint, mats, true),
@@ -175,8 +175,11 @@ export const AVENTADOR_SPEC = {
   build(body, paint, mats) {
     const acc = AVENTADOR_accent(mats), ob = paint.onBeforeCompile;
     paint.onBeforeCompile = (sh, r) => { ob(sh, r); acc.userData.liv.u = sh.uniforms.uLiv; };
-    body.add(AVENTADOR_splitter(mats), AVENTADOR_diffuser(mats), AVENTADOR_exhaust(mats), AVENTADOR_strakes(mats));
-    const aero = aeroKit(mats, AVENTADOR_AERO); aero.visible = false; body.add(aero);
+    for (const part of [AVENTADOR_splitter(mats), AVENTADOR_diffuser(mats), AVENTADOR_exhaust(mats), AVENTADOR_strakes(mats)]) {
+      part.userData.av12Trim=true;
+      body.add(part);
+    }
+    const aero = aeroKit(mats, AVENTADOR_AERO); aero.name = 'av12-aero'; aero.visible = false; body.add(aero);
     return (kit) => { aero.visible = kit === 'track'; };
   },
   kit: 'stock',

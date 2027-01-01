@@ -429,7 +429,7 @@ const PERF = {
 const TYRES = [[0, '原廠胎', '原本的輪胎'], [1, '半熱熔胎', '起步抓地 +8%'], [2, '直線加速胎', '起步抓地 +16%']];
 // 試玩頁建置時開啟。新存檔和重新開始都從全部車輛解鎖。
 const TRIAL_FREE = false;
-const TRIAL_SUPRA = false;
+const TRIAL_BODIES = false;
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
 //   每台撞壞的樣子（dmg：damage.js 的 dmg.state；沒壞就沒有）、你自己的樣子（look：自訂角色，lookpanel.js；沒改過＝null＝PLAYER_LOOK；重新開始也留著）
@@ -619,9 +619,9 @@ async function loadCar(key, look = CARS[key].state) {
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
     let undo = null, pending, request = 0;
-    const trial = TRIAL_SUPRA && key === 'supra';
+    const trial = TRIAL_BODIES && (key === 'supra' || key === 'aventador');
     function changeShape(ultra, model) {
-      if (ultra) undo = model ? mountTrialSupra(car,model) : av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
+      if (ultra) undo = model ? mountTrialBody(car,model,av) : av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
       else {
         LOOK?.forgetCarPart(car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
         undo(LOOK);
@@ -640,7 +640,7 @@ async function loadCar(key, look = CARS[key].state) {
       if (trial && ultra) {
         try {
           // 只在超高畫質下載。下載中改畫質或換車時，不能裝回過期的車身。
-          pending ??= new GLTFLoader().loadAsync('supra-a80.glb?v=99');
+          pending ??= new GLTFLoader().loadAsync(av ? 'av12.glb?v=100' : 'supra-a80.glb?v=99');
           model = (await pending).scene;
         } catch (error) {
           console.warn('試玩車身載入失敗，使用原車', error);
@@ -697,11 +697,11 @@ async function showCar(key) {
   carsEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.car === key)));
   document.getElementById('carName').textContent = CARS[key].name;
   document.getElementById('carSub').textContent = CARS[key].sub;
-  if (TRIAL_SUPRA && key === 'supra') {
+  if (TRIAL_BODIES && (key === 'supra' || key === 'aventador')) {
     const credit = document.createElement('a');
-    credit.href = 'supra-credits.txt'; credit.target = '_blank'; credit.rel = 'noopener';
+    credit.href = key==='supra' ? 'supra-credits.txt' : 'av12-credits.txt'; credit.target = '_blank'; credit.rel = 'noopener';
     credit.style.color = 'inherit';
-    credit.textContent = '超高畫質車身改作 · Martin Trafas · CC BY 4.0';
+    credit.textContent = '超高畫質車身改作 · ' + (key==='supra' ? 'Martin Trafas' : 'BlackCube') + ' · CC BY 4.0';
     document.getElementById('carSub').replaceChildren(credit);
   }
   renderOptions(); onCars?.();
