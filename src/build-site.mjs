@@ -46,7 +46,8 @@ if (TRY) {
 };
 `;
 
-  js = trialStorage + js.replace(freeFlag, 'const TRIAL_FREE = true;');
+  js = trialStorage + js.replace(freeFlag, 'const TRIAL_FREE = true;')
+    .replace('const TRIAL_SUPRA = false;', 'const TRIAL_SUPRA = true;');
   // 試玩只顯示版號。帳號、連線、搬進度和更新功能留在正式網站。
   js += '\n' + site.slice(0, site.indexOf(accountFeatures)) + '}\n';
 } else {
@@ -78,6 +79,10 @@ const glbUrls = [...js.matchAll(/'(tune\/[a-z0-9-]+\.glb\?h=[0-9a-f]{8})'/g)].ma
 if (glbUrls.length !== glbs.length) throw new Error(`game.js 裡的車身檔網址 ${glbUrls.length} 個，檔案 ${glbs.length} 個`);
 if (TRY) { // 試玩頁：正式網站已經有一樣的車身檔就用它的（../tune/），不要在 docs/ 裡多放一份
   const main = path.join(dir, '../docs/tune');
+  for (const asset of ['supra-a80.glb','supra-credits.txt']) {
+    const source = path.join(dir, '../docs/try', asset);
+    if (source !== path.join(out,asset)) fs.copyFileSync(source,path.join(out,asset));
+  }
   for (const f of glbs) {
     const m = path.join(main, f), t = path.join(out, 'tune', f);
     if (fs.existsSync(m) && fs.readFileSync(m).equals(fs.readFileSync(t))) { js = js.replaceAll(`'tune/${f}?h=`, `'../tune/${f}?h=`); fs.rmSync(t); }

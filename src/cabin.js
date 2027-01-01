@@ -996,6 +996,8 @@ export const CABIN3D = (() => {
 
     // ---- 防滾籠（Supra）----
     if (st.cage) {
+      // 防滾籠是最後一組亮面件，試玩車的原廠座艙可只畫前面的零件。
+      cab.userData.beforeCage = bag.gloss.reduce((n,g) => n + (g.index?.count ?? g.attributes.position.count), 0);
       const xh = xH - 0.55, r = 0.02, m = 0.05, hoop = [];
       for (const y of [yF + 0.02, 0.5, 0.8, 0.95, 1.05]) hoop.push(inside(F, [xh, y, -1], m));
       for (const z of [-0.45, -0.2, 0.2, 0.45]) hoop.push(inside(F, [xh, 2, z], m));

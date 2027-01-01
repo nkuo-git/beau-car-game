@@ -13,7 +13,7 @@ export const SUPRA_SPEC = {
   interior: {},
   build(body, paint, mats) { // 套件：原廠（原廠保桿）、bomex（玩命關頭那台）、track（Bomex＋碳纖維空力件）
     const aero = aeroKit(mats, AERO_SUPRA); aero.visible = false; body.add(aero);
-    body.add(exhaust(mats, -2.21, 0.266, -0.572, 1, 0.95)); // 排氣管在左後（照車尾照片）
+    const pipe = exhaust(mats, -2.21, 0.266, -0.572, 1, 0.95); pipe.name = 'a80-exhaust'; body.add(pipe); // 排氣管在左後（照車尾照片）
     return (kit, ctx) => { ctx.setNose(kit === 'stock' ? 'stock' : 'bomex'); aero.visible = kit === 'track'; };
   },
   kit: 'bomex',
