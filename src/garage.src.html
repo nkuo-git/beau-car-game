@@ -512,7 +512,11 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
 }
 (function restore() {
   let d = null;
-  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { d = null; }
+  try {
+    // 超高畫質第一次選 AV12 用素色，下面照常載入已選過的拉花。
+    if (TRIAL_BODIES && localStorage.getItem('carid.look')==='2') CARS.aventador.state.livery = 'none';
+    d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  } catch { d = null; }
   if (!d || typeof d !== 'object') return;
   if (['room', 'light', 'dark'].includes(d.scene)) studioKind = d.scene; // 場景存在 scene；舊存檔的 studio 不管（以前都自動存了亮的，大家會看不到豪華車庫）
   for (const [k, st] of Object.entries(d.cars || {})) { // 外觀
@@ -553,7 +557,7 @@ let S = null;
 
 // 把一個選項套到車上
 function apply(S, key, v) {
-  if (key === 'paint') S.paint.color.set(v);
+  if (key === 'paint') S.paint.color.set(S.trialPaint ? S.trialPaint(v) : v);
   if (key === 'rim') { const c = S.mats.chrome, l = RIM_LOOK[v]; c.color.set(l[0]); c.metalness = l[1]; c.roughness = l[2]; }
   if (key === 'caliper') S.mats.caliper.color.set(v);
   if (key === 'wing') S.setWing(v);
@@ -640,16 +644,14 @@ async function loadCar(key, look = CARS[key].state) {
       if (trial && ultra) {
         try {
           // 只在超高畫質下載。下載中改畫質或換車時，不能裝回過期的車身。
-          pending ??= new GLTFLoader().loadAsync(av ? 'av12.glb?v=100' : 'supra-a80.glb?v=99');
+          pending ??= new GLTFLoader().loadAsync(av ? 'av12.glb?v=101' : 'supra-a80.glb?v=99');
           model = (await pending).scene;
         } catch (error) {
           console.warn('試玩車身載入失敗，使用原車', error);
         } finally { pending = null; }
         if (id !== request) return;
       }
-      const change = () => car._doorRig ? car._doorRig.reshape(()=>changeShape(ultra, model)) : changeShape(ultra, model);
-      if (car._lidCut) reshapeTrunk(car,change);
-      else change();
+      reshapeCarShell(car, () => changeShape(ultra, model));
       if (!customRim) return;
       spec.wheels.style = ultra ? customRim : C.spec.wheels.style;
       if (look.rimStyle === 'stock') {

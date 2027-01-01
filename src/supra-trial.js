@@ -75,12 +75,17 @@ function mountTrialBody(car, root, av) {
   bakedMasks(tex);
   const env = [paint,mats.chrome,mats.alu,mats.rotor].map((m,i)=>{
     const state=[m,m.envMap,m.envMapIntensity];
-    m.envMap=map; m.envMapIntensity=[1.22,2.2,1.6,1.38][i]; m.needsUpdate=true;
+    m.envMap=map; m.envMapIntensity=[av ? 1.26 : 1.22,2.2,1.6,1.38][i]; m.needsUpdate=true;
     return state;
   });
+  // 深海藍在新車殼上容易接近黑色。只調整顯示色，存檔和其他自選色維持原值。
+  if (av) {
+    car.trialPaint = color => color === '#1f3fae' ? '#205dcc' : color;
+    paint.color.set(car.trialPaint('#'+paint.color.getHexString()));
+  }
   car.setFinish=k=>{
     setFinish(k);
-    if(paint.userData.finish==='stock') Object.assign(paint,{roughness:.218,metalness:av ? .61 : .37,clearcoatRoughness:.042});
+    if(paint.userData.finish==='stock') Object.assign(paint,{roughness:av ? .39 : .218,metalness:av ? .12 : .37,clearcoatRoughness:av ? .23 : .042});
   };
   car.setFinish(paint.userData.finish);
 
@@ -100,11 +105,15 @@ function mountTrialBody(car, root, av) {
     if(mat===mats.avAcc) mesh.onBeforeRender=mat.userData.update;
     parent.add(mesh);
   }
+  const restoreArches = fitTrialArches(car, root, av);
   return look=>{
+    restoreArches?.();
     look?.forgetCarPart(shadow);
     look?.forgetCarPart(wing);
     shadow.removeFromParent(); shadow.geometry.dispose(); shadow.material.map.dispose(); shadow.material.dispose();
     if(av) {
+      if (paint.color.getHexString()==='205dcc') paint.color.set('#1f3fae');
+      delete car.trialPaint;
       look?.forgetCarPart(wings.stock.children[0]);
       wings.stock.clear(); wings.up.remove(wing).add(...up);
     } else wing.removeFromParent();
@@ -125,6 +134,74 @@ function mountTrialBody(car, root, av) {
     maskKeys.forEach((k,i)=>tex.U[k].value=saved[i]);
     if(!av) tex.setNose(tex.nose);
   };
+}
+
+// 先把門和行李廂接回完整車殼，變形後再按原本的角度重切。
+function reshapeCarShell(car, change) {
+  const run = () => car._doorRig ? car._doorRig.reshape(change) : change();
+  if (car._lidCut) reshapeTrunk(car, run);
+  else run();
+}
+
+// 舊寬體的鉚釘板按舊車殼量製。試玩車身直接把輪口、內襯和保桿一起向外拉，
+// 共用頂點的漆面與內側只動一次。輪距、外八與底盤燈仍交給原本的 setWide。
+function fitTrialArches(car, root, av) {
+  const kit = car.body.getObjectByName('wide'), setWide = car.setWide;
+  if (!kit) return;
+  kit.removeFromParent();
+  const W = car.spec.wheels;
+  const offset = (x, y, z) => {
+    const front = x > 0;
+    const dx = x - (front ? W.xf : W.xr), dy = y - ((front ? W.RF : W.RR) ?? W.R);
+    const r = Math.sqrt(dx*dx + dy*dy);
+    const lip = av ? (front ? .365 : .425) : .39;
+    const flank = THREE.MathUtils.smoothstep(Math.abs(z), av ? .69 : .61, av ? .91 : .825);
+    const push = (front ? WIDE_PUSH.f : WIDE_PUSH.r) + (av ? .036 : .009);
+    return Math.sign(z) * push * flank * (1 - THREE.MathUtils.smoothstep(r, lip, lip + .23));
+  };
+  const saved = new Map();
+  function widen(mesh) {
+    if (!mesh.isMesh || saved.has(mesh.geometry)) return;
+    const g = mesh.geometry, {position:p, normal:n} = g.attributes;
+    const back = [], normal = new THREE.Vector3(), h = .0005;
+    for (let i=0; i<p.count; i++) {
+      const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+      if (Math.abs(z)<.61 || Math.abs(x)<.49 || y>.99) continue;
+      const dz = offset(x,y,z);
+      if (!dz) continue;
+      const a=n.getX(i), b=n.getY(i), c=n.getZ(i);
+      back.push(i,z,a,b,c);
+      p.setZ(i,z+dz);
+      // 用變形的逆轉置修正法線，保留模型原本的折線和烤漆反光。
+      const sx=(offset(x+h,y,z)-offset(x-h,y,z))/(2*h);
+      const sy=(offset(x,y+h,z)-offset(x,y-h,z))/(2*h);
+      const sz=1+(offset(x,y,z+h)-offset(x,y,z-h))/(2*h);
+      normal.set(a*sz-c*sx, b*sz-c*sy, c).normalize();
+      n.setXYZ(i,normal.x,normal.y,normal.z);
+    }
+    if (back.length) saved.set(g,new Float32Array(back));
+  }
+  function shape(on) {
+    if (on) root.traverse(widen);
+    for (const [g, back] of saved) {
+      const {position:p, normal:n} = g.attributes;
+      if (!on) for (let j=0; j<back.length; j+=5) {
+        p.setZ(back[j],back[j+1]);
+        n.setXYZ(back[j],back[j+2],back[j+3],back[j+4]);
+      }
+      p.needsUpdate = n.needsUpdate = true;
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+    }
+    if (!on) saved.clear();
+  }
+  if (kit.visible) shape(true);
+  car.setWide = on => {
+    if (kit.visible === on) return;
+    setWide(on);
+    reshapeCarShell(car, () => shape(on));
+  };
+  return () => { car.setWide = setWide; car.body.add(kit); };
 }
 
 function fitTrialSupra({car,root,materials,metal,add,box}) {
@@ -164,10 +241,22 @@ function fitTrialSupra({car,root,materials,metal,add,box}) {
       ring(edge,x-.009,.814,s*z,.024,.0015,angle);
       add(face,new THREE.SphereGeometry(.037,32,16).scale(1,1,.28).rotateY(angle).translate(x,.814,s*z));
     }
-    // 改裝下巴與側裙，原廠保桿不疊舊車頭。
-    add(paint,box(-.082,.133,s*.85,1.62,.054,.066),sport);
-    const rail=new THREE.CatmullRomCurve3([[2.25,.163,0],[2.235,.159,s*.38],[2.148,.15,s*.631],[1.986,.148,s*.77],[1.653,.155,s*.822]].map(v=>new THREE.Vector3(...v)));
-    add(paint,new THREE.TubeGeometry(rail,38,.038,10,false),sport);
+    // 按新車殼的下緣取截面。側裙上緣嵌入門檻，前唇繞過保桿兩角接到輪口。
+    const skirt = [-.936,-.87,-.78,-.65,-.45,0,.4,.56,.65,.72,.777].map(x => {
+      const z=.86+.014*Math.pow(x/.94,6);
+      return [[x,.218,s*(z-.06)],[x,.218,s*(z-.01)],[x,.15,s*(z+.023)],
+        [x,.14,s*(z+.032)],[x,.118,s*(z+.031)],[x,.116,s*(z-.06)]];
+    });
+    add(paint,rimLoft(skirt),sport);
+    const rail=new THREE.CatmullRomCurve3([[2.211,0],[2.202,.25],[2.169,.425],[2.116,.56],
+      [2.017,.665],[1.853,.746],[1.73,.791],[1.62,.82]].map(([x,z])=>new THREE.Vector3(x,0,s*z)));
+    const lip=rail.getPoints(40).map((p,i) => {
+      const t=rail.getTangent(i/40);
+      const at=(d,y)=>[p.x+s*t.z*d,y,p.z-s*t.x*d];
+      return [at(-.065,.22), at(-.005,.22), at(.004,.173), at(.037,.152),
+        at(.039,.131), at(.028,.12), at(-.065,.12)];
+    });
+    add(paint,rimLoft(lip),sport);
     for(let i=0;i<3;i++) add(graphite,box(2.049,.319+i*.024,s*.602,.044,.009,.126),sport);
   }
   // 後牌照、座艙的金屬門檻與副駕扶手邊條。保留原本會動的指針與方向盤。
