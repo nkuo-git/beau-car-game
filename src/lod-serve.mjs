@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pw, { PW_CHROME } from './pw.mjs';
 export const DIR = import.meta.dirname;
-const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.txt': 'text/plain' };
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.txt': 'text/plain' };
 export function serve(dir = DIR) {
   const three = path.join(dir, '../node_modules/three');
   const srv = http.createServer((req, res) => {

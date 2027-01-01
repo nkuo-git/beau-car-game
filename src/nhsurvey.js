@@ -361,7 +361,35 @@ export function nhPartialFace(F,G,gh,top,part) {
 
 // 住宅的一樓依街景分成藤牆、院門和捲門。窗框沿用樓上同棟材質。
 // 貼鄰棟的轉角。從街上看依序為右端、左端、裁切深度，單位公尺。
+// 相鄰棟遮住一段時，把門窗重新排入外露寬度。第三欄為 1 表示只退樓上，保留騎樓。
+const NH_EXPOSED={
+  a106F32x0:[10.74, 0, 0], b106F1251x2:[2.15, 4.02, 0],
+  b106F1513x1:[3.77, 2.3, 0], b106F329x11:[1.6, 13.61, 0],
+  b106F538x1:[5.64, 0, 1],};
 const NH_EDGE_CUT={
+  a106F1327x0:[0.096,0,0.018], a106F1370x0:[0.023,0.092,0.018], a106F159x3:[0.002,0,0.018],
+  a106F2202x0:[0.006,0,0.018], a106F2307x1:[0.338,0,0.393], a106F2421x0:[0,0.058,0.031],
+  a106F2774x0:[0,0.118,0.022], a106F3098x0:[0,0.014,0.018], a106F322x10:[0.108,0,0.633],
+  a106F339x6:[0,0.085,0.611], a106F3598x0:[0.006,0,0.018], a106F3646x0:[0.006,0,0.018],
+  a106F3880x0:[0.064,0.028,0.022], a106F4175x0:[0.09,0,0.032], a106F4185x0:[0,0.02,0.028],
+  a106F4220x2:[0.006,0,0.018], a106F591x0:[0.5,0,0.427], a106F625x9:[0,0.354,0.018],
+  a106F62x5:[0,0.002,0.018], a106F670x12:[0.911,0,0.095], a106F732x1:[0,0.602,0.174],
+  a106F768x0:[0.032,0,0.018], b106F1238x0:[0,0.125,0.018], b106F1739x0:[0.045,0.072,0.018],
+  b106F2010x2:[0.043,0,0.018], b106F2013x2:[0,0.008,0.018], b106F259x0:[0,0.005,0.018],
+  b106F268x11:[0,0.141,0.031], b106F2755x3:[0.18,0,0.633], b106F287x7:[0.111,0.099,1],
+  b106F3287x0:[0,.008,1], b106F3293x0:[0,.079,1], b106F3600x0:[0.103,0,0.022],
+  b106F3811x0:[0,.019,1], b106F3989x0:[0.044,0.089,0.018], b106F4181x0:[0,0.101,0.024],
+  b106F4209x0:[0,0.063,0.031], b106F538x0:[0,0.041,0.018], b106F628x5:[2.533,0,1],
+  b106F646x4:[1.416,0,1], b106F734x2:[0.256,0.063,0.018], b106F782x0:[0,0.08,0.018],
+  b106F79x3:[0,0.527,0.137], c106F1032x0:[0,0.047,0.024], c106F1305x0:[0,0.011,1],
+  c106F1930x0:[0.126,0,1], c106F1942x2:[0,0.096,1], c106F2070x2:[0.104,0.002,1],
+  c106F2108x3:[2.256,0,1], c106F2136x0:[0.019,0,1], c106F2246x0:[0.015,0,1],
+  c106F24x0:[0,6.867,1], c106F2664x0:[0,0.097,0.095], c106F2811x0:[0.023,0,1],
+  c106F3215x0:[0.014,0,1], c106F3296x0:[0,0.039,1], c106F333x13:[0,0.344,1],
+  c106F3620x0:[0,0.005,1], c106F3640x0:[0.04,0,1], c106F3743x1:[1.643,0,1],
+  c106F4119x0:[0,0.002,1], c106F4265x1:[0,0.273,1], c106F4282x0:[.039,.041,1],
+  c106F540x3:[0,0.648,1], c106F918x0:[0.071,0,1], c106F927x0:[0.028,0,1],
+  c106F930x2:[0,1.449,1], c106F994x2:[0.041,0,1],
   a103F1136x0:[0.006,0,0.018], a103F1138x0:[0.084,0,0.018], a103F1143x0:[0,0.086,0.018],
   a103F1145x0:[0.06,0,0.018], a103F2278x2:[0.323,0,0.427], a103F2279x3:[0.556,0,0.616],
   a103F2281x0:[0.004,0,0.018], a103F2282x2:[0.112,0,0.561], a103F2283x0:[0.109,0,0.031],
@@ -464,6 +492,41 @@ const NH_EDGE_CUT={
 
 // 逐面比對行人動線及車道，縮短路邊的一樓突出物。
 const NH_ENTRY_DEPTH={
+  a106F1215x0:0.72, a106F1327x0:0.5, a106F1370x0:0.55, a106F1538x0:0.51, a106F1540x0:0.16,
+  a106F1645x0:0.18, a106F1680x1:0.5, a106F1738x0:0.16, a106F1741x3:0.29, a106F1932x0:0.32,
+  a106F1956x0:0.64, a106F2127x0:0.39, a106F2140x0:0.27, a106F2140x3:0.67, a106F2153x0:0.75,
+  a106F2159x3:0.93, a106F2202x0:0.16, a106F2247x0:0.2, a106F2259x0:0.2, a106F2264x3:0.52,
+  a106F2276x0:0.73, a106F2421x0:0.46, a106F2505x0:0.79, a106F2509x0:0.77, a106F2580x0:0.68,
+  a106F2595x0:0.55, a106F2598x0:0.76, a106F2607x0:0.5, a106F2618x0:0.46, a106F2672x0:0.95,
+  a106F2760x0:0.48, a106F2821x0:0.2, a106F2891x0:0.39, a106F2911x3:0.55, a106F2988x1:0.32,
+  a106F3098x0:0.57, a106F3206x0:0.81, a106F3212x0:0.44, a106F3253x0:0.44, a106F3292x0:0.16,
+  a106F3297x0:0.39, a106F3345x0:0.96, a106F3370x0:0.61, a106F339x6:0.76, a106F3554x0:0.84,
+  a106F355x0:0.71, a106F3598x0:0.96, a106F359x0:0.32, a106F3641x0:0.72, a106F3646x0:0.97,
+  a106F3715x0:0.78, a106F381x0:0.72, a106F3978x0:0.86, a106F3987x0:0.61, a106F4093x0:0.79,
+  a106F4120x0:0.69, a106F4126x0:0.77, a106F4139x0:0.96, a106F4171x0:0.89, a106F4175x0:0.87,
+  a106F4261x0:0.81, a106F4266x0:0.83, a106F4272x0:0.84, a106F4412x0:0.93, a106F4443x0:0.41,
+  a106F4449x0:0.8, a106F4488x0:0.32, a106F4489x0:0.31, a106F4650x0:0.62, a106F621x2:0.76,
+  a106F625x9:0.89, b106F1114x0:0.84, b106F1218x0:0.87, b106F1220x0:0.9, b106F1267x3:0.72,
+  b106F1479x0:0.16, b106F1654x0:0.16, b106F1739x0:0.7, b106F1745x0:0.24, b106F1935x0:0.75,
+  b106F2114x1:0.32, b106F2119x0:0.15, b106F2135x0:0.55, b106F2151x0:0.56, b106F218x7:0.93,
+  b106F2379x0:0.91, b106F2449x0:0.71, b106F2586x0:0.52, b106F272x6:0.2, b106F2784x0:0.51,
+  b106F314x4:0.7, b106F314x5:0.28, b106F3287x0:0.69, b106F3293x0:0.77, b106F340x7:0.81,
+  b106F3423x0:0.53, b106F3428x0:0.8, b106F3531x0:0.93, b106F3552x0:0.85, b106F3798x0:0.9,
+  b106F3806x0:0.68, b106F3811x0:0.76, b106F3896x0:0.78, b106F3984x0:0.91, b106F3989x0:0.76,
+  b106F4091x0:0.9, b106F4140x0:0.72, b106F4142x0:0.8, b106F4164x0:0.79, b106F4167x0:0.92,
+  b106F4180x0:0.64, b106F4181x0:0.8, b106F4209x0:0.9, b106F4264x0:0.85, b106F4413x0:0.45,
+  b106F4472x0:0.36, b106F4648x0:0.33, b106F4658x0:0.96, b106F576x5:0.9, c106F1004x3:0.42,
+  c106F1085x0:0.93, c106F1214x0:0.57, c106F1222x0:0.13, c106F1263x0:0.54, c106F1322x0:0.77,
+  c106F1512x0:0.64, c106F1677x2:0.34, c106F170x2:0.34, c106F1746x0:0.47, c106F1780x0:0.37,
+  c106F1930x0:0.9, c106F1938x2:0.48, c106F2116x0:0.18, c106F2136x0:0.5, c106F2154x0:0.9,
+  c106F2185x0:0.18, c106F2229x0:0.51, c106F2246x0:0.51, c106F2279x0:0.63, c106F2380x0:0.61,
+  c106F2462x0:0.87, c106F2544x0:0.55, c106F2588x0:0.57, c106F25x1:0.35, c106F2687x0:0.82,
+  c106F2763x0:0.84, c106F2811x0:0.57, c106F2873x0:0.77, c106F2899x0:0.61, c106F2925x0:0.58,
+  c106F3215x0:0.38, c106F3217x0:0.5, c106F3286x1:0.88, c106F3296x0:0.68, c106F3314x0:0.87,
+  c106F333x13:0.37, c106F3349x0:0.41, c106F3373x1:0.64, c106F3425x0:0.13, c106F3644x0:0.8,
+  c106F4090x0:0.62, c106F4096x0:0.66, c106F4122x0:0.77, c106F4125x0:0.78, c106F4178x0:0.81,
+  c106F4182x0:0.7, c106F4252x0:0.91, c106F4282x0:0.74, c106F4643x0:0.72, c106F4668x0:0.55,
+  c106F4687x0:0.54, c106F649x10:0.55, c106F652x2:0.43, c106F942x1:0.58,
   a103F1136x0:0.74, a103F1136x1:0.85, a103F1138x0:0.56, a103F1139x0:0.51, a103F1141x0:0.5,
   a103F1143x0:0.53, a103F1147x3:0.32, a103F1160x0:0.48, a103F1678x0:0.39, a103F2283x0:0.8,
   a103F2308x0:0.6, a103F2313x0:0.95, a103F2331x0:0.66, a103F2341x0:0.56, a103F2344x0:0.9,
@@ -705,6 +768,15 @@ const NH_ENTRY_DEPTH={
   c93F972x2:0.64
 };
 
+// 一樓在狹巷內退縮時，招牌下的展示櫃與門框要一起退。
+export function nhEntryWall(wall,trim,scale=NH_ENTRY_DEPTH[trim]) {
+  if (!scale) return wall;
+  return {...wall,
+    face(u,v,w,lo,hi,col) { wall.face(u,v*scale,w,lo,hi,col); },
+    box(u,v,w,d,lo,hi,col) { wall.box(u,v*scale,w,d*scale,lo,hi,col); }
+  };
+}
+
 export function nhLaneFront(F,G,gh,top,bf,trim) {
   if(/^a97F/.test(trim)){
     const sizes={a97F2253x0:[0,.02,1],a97F3096x0:[.015,0,1],a97F2240x0:[.025,.026,1],a97F2238x0:[0,.027,1],a97F4661x0:[.605,0,1],a97F3003x0:[.052,0,1],a97F2950x0:[0,.084,1],a97F3304x0:[.025,0,1],a97F3306x0:[.087,0,1],a97F3002x0:[.075,0,1],a97F1920x0:[.07,0,1],a97F1307x0:[0,.035,1],a97F1197x2:[.023,0,1],a97F2211x0:[0,.014,1],a97F513x0:[0,.03,1],a97F3126x0:[.095,0,1],a97F2207x0:[.065,0,1],a97F2209x0:[.09,0,1],a97F406x2:[.085,0,1],a97F4068x0:[.075,0,1],a97F2451x0:[.023,.12,1],a97F1079x0:[.14,0,1]};
@@ -794,6 +866,26 @@ export function nhLaneFront(F,G,gh,top,bf,trim) {
     F=shorten(F);
     G=shorten(G);
   }
+  // 右邊兩處突出量受鄰棟限制，保留各樓開間。
+  if (trim==='b106F331x11') {
+    const depth=(x,w)=>x-w/2<8.52 && x+w/2>4.65 ? .22 : x-w/2<14.62 && x+w/2>10.5 ? .61 : 1;
+    const thin=wall=>({...wall,
+      box(x,z,w,d,...args){ const k=depth(x,w); wall.box(x,z*k,w,d*k,...args); },
+      face(x,z,w,...args){ wall.face(x,z*depth(x,w),w,...args); }
+    });
+    F=thin(F);
+    G=thin(G);
+  }
+  const span=NH_EXPOSED[trim];
+  if (span) {
+    const [right,left,upperOnly]=span;
+    const visible=wall=>({...wall,L:wall.L-right-left,
+      box(u,...args){ wall.box(right+u,...args); },
+      face(u,...args){ wall.face(right+u,...args); }
+    });
+    F=visible(F);
+    if (!upperOnly) G=visible(G);
+  }
   const cut=NH_EDGE_CUT[trim];
   if (cut) {
     const [right,left,depth]=cut;
@@ -803,7 +895,7 @@ export function nhLaneFront(F,G,gh,top,bf,trim) {
         const offset=(trim==='c93F3958x0' || trim==='c93F2094x0') && z+d/2>.605 ? .004 : 0;
         const start=trim==='b93F2850x2' && z+d/2>.605 ? right+.004 : right;
         // 轉角裁掉鄰棟的部分時，外層飾板再縮幾毫米，避免兩種材質共面閃爍。
-        const inset=/^[abc]103F/.test(trim) ? .004*(z+d/2) : 0;
+        const inset=/^[abc](?:103|106)F/.test(trim) ? .004*(z+d/2) : 0;
         const a=Math.max(x-w/2,start+(right?inset:0)),b=Math.min(x+w/2,R.L-left-offset-(left?inset:0));
         if (a<b) R.box((a+b)/2,z,b-a,d,...args);
       },
@@ -828,15 +920,9 @@ export function nhLaneFront(F,G,gh,top,bf,trim) {
       d92F1474x3:.31,d92F1486x0:.32,d92F1487x0:.4,
       d92F1488x0:.42,d92F1489x0:.42,d92F1490x0:.35
     }[trim];
-    if (scale) {
-      const wall=G;
-      G={...wall,
-        face(u,v,w,lo,hi,col) { wall.face(u,v*scale,w,lo,hi,col); },
-        box(u,v,w,d,lo,hi,col) { wall.box(u,v*scale,w,d*scale,lo,hi,col); }
-      };
-    }
+    G=nhEntryWall(G,trim,scale);
   }
-  if (/^[abc](?:9[34567]|103)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
+  if (/^[abc](?:9[34567]|103|106)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (/^[ade]92F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (trim.startsWith('b92F')) return nhLaneB91(F,G,gh,top,bf,trim);
   if (trim.startsWith('c92F')) return nhLaneC92(F,G,gh,top,bf,trim);
@@ -8716,6 +8802,7 @@ function nhLaneC91(F,G,gh,top,bf,trim) {
     G={...G,L:G.L-9.6};
   }
   const spec=(nhLaneC91.rows??={
+    ...nhLaneA106Plans(),...nhLaneB106Plans(),...nhLaneC106Plans(),
     ...nhLaneA103Plans(),...nhLaneB103Plans(),...nhLaneC103Plans(),
     ...nhLaneA97Plans(),...nhLaneB97Plans(),...nhLaneC97Plans(),
     ...nhLaneA96Plans(),...nhLaneB96Plans(),...nhLaneC96Plans(),
@@ -25917,5 +26004,2695 @@ function nhLaneC103Plans() {
     c103F4445x0:{wall:0xc6b799,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}]],3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',archedMesh:true,dry:true}]],4:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],5:[[1,'bay',{rim:0x865e46,iron:0x865e46,grill:'fan',archedMesh:true}]],6:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],7:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]},fittings:counter},
     c103F166x7:{wall:0xa7a198,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[1,'hedge']],floors:{2:[[1,'plain'],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain']]},fittings:arcade},
     c103F169x4:{wall:0xaba7a1,ground:[[1,'plain'],[3,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[3,'window',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[1,'plain'],[3,'gate',{rim:0x333939,iron:0x333939}],[1,'plain']],floors:{2:[[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[1,'plain']],3:[[3,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]]},fittings:coffeeWindow}
+  };
+}
+
+// A106 由街景左至右，先首層再按樓號。
+function nhLaneA106Plans() {
+  const grey=0x858c8a, silver=0xc1c6c3, white=0xeceee7, dark=0x31383b, green=0x42745d;
+  const win=(o={},w=1)=>[w,'window',o];
+  const grille=(iron,grill='grid',o={},w=1)=>win({grill,iron,...o},w);
+  const fit=draw=>(G,h)=>{
+    const L=G.L;
+    function part(x,w,a,b,col,v,d=0) {
+      const c=[col>>16&255,col>>8&255,col&255];
+      if(d) G.box(L-x,v-d/2,w,d,a,b,c);
+      else G.face(L-x,v,w,a,b,c);
+    }
+    draw(part,L,h,G);
+  };
+  return {
+    a106F339x6:{wall:0xc5a6a0,ground:[[3,'gate',{rim:0x333939,iron:0x333939,arch:true,hood:0x438285,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],floors:{
+        2:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.5,ac:[0.755]}],[1,'stair',{rim:0xae955e,iron:0xae955e}]],
+        3:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939,ac:[0.755]}],[1,'stair',{rim:0xae955e,iron:0xae955e}]],
+        4:[[1,'bay',{rim:0xae955e,iron:0xae955e}],[2,'bay',{rim:0xae955e,iron:0xae955e,glass:0x282d30,ac:[0.755]}],[1,'stair',{rim:0xae955e,iron:0xae955e}]],
+        5:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x839597}],[2,'bay',{rim:0xae955e,iron:0xae955e,glass:0x839597}],[1,'stair',{rim:0xae955e,iron:0xae955e}]]}},
+    a106F1951x2:{wall:0xb18870,ground:[[1,'hedge'],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'diamond'}]],floors:{
+        2:[[1,'window',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[1,'plain']],
+        3:[[1,'bay',{rim:0x40775a,iron:0x40775a,glass:0x839597}],[1,'plain']]}},
+    a106F3615x0:{wall:0x975e54,ground:[[1,'window',{rim:0x40775a,iron:0x40775a,grill:'vertical',hood:0xb9c0bf,head:0.71}],[1,'plain']],floors:{
+        2:[[1,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],
+        3:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'plain']]}},
+    a106F4681x0:{wall:0xe2ded4,ground:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xa44737,head:0.71,pot:0.5}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',ac:[0.245]}]],
+        5:[[1,'balcony',{pot:0.5,rim:0x333939,iron:0x333939}]]}},
+    a106F1012x0:{wall:0xd6d1c7,ground:[[2,'door',{rim:0xe7e7df,iron:0xe7e7df,hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain'],[2,'door',{rim:0xe7e7df,iron:0xe7e7df,hood:0x438285,head:0.71}],[1,'plain']],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid',pot:0.5,hood:0x40775a,head:0.71}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x438285,head:0.71}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',ac:[0.245]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,ac:[0.755]}]],
+        5:[[1,'balcony',{rim:0x333939,iron:0x333939,dry:true,pot:0.5}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        6:[[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0x333939,iron:0x333939}]]}},
+    a106F322x10:{wall:0xd6d2cd,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65}],[2,'door',{glass:0x7a2730,rim:0xe7e7df,iron:0xe7e7df}],[1,'window',{rim:0x333939,iron:0x333939,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'machine'],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',pot:0.5}],[1,'plain']],
+        3:[[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',ac:[0.245]}],[1,'plain']],
+        4:[[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',pot:0.5}],[1,'plain']],
+        5:[[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']]}},
+    a106F1538x0:{wall:0xbbbab4,ground:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[1,'hedge']],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,blinds:true}],[1,'plain']],
+        3:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        5:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939}]]}},
+    a106F1540x0:{wall:0xbfbeb7,ground:[[1,'door',{rim:0x865e46,iron:0x865e46}],[1,'hedge'],[2,'hedge']],floors:{
+        2:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain']],
+        3:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'plain']],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain']],
+        5:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'plain']]}},
+    a106F2061x0:{wall:0xaeb6be,ground:[[1,'door',{rim:0x333939,iron:0x333939}],[1,'plain']],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',glass:0x305165}],[1,'plain']],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',glass:0x282d30}],[1,'plain']]}},
+    a106F217x1:{wall:0xcfbd9f,ground:[[1,'plain'],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'plain'],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        3:[[1,'plain'],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        4:[[1,'bay',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],
+        5:[[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}]],
+        6:[[1,'bay',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],
+        7:[[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}]]}},
+    a106F62x7:{wall:0xb7a99f,ground:[[1,'window',{rim:0xae955e,iron:0xae955e,grill:'grid',glass:0x282d30}]],floors:{
+        2:[[1,'plain'],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'plain']],
+        3:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        4:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939}]]}},
+    a106F62x5:{wall:0xc7b8ad,ground:[[1,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[1,'door',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],floors:{
+        2:[[1,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        3:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'plain']],
+        4:[[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain']]}},
+    a106F3167x1:{wall:0xd8d1c6,ground:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'door',{rim:0x333939,iron:0x333939}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],floors:{
+        2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755],hood:0x438285,head:0.71}],[1,'stair',{wall:0xb68e81,pipe:'right',rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',pot:0.5}]],
+        3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',pot:0.5}],[1,'stair',{wall:0xb68e81,pipe:'right',rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond',dry:true}]],
+        4:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'stair',{pipe:'right',rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]]}},
+    a106F808x0:{wall:0xaa8973,ground:[[1,'plain'],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'plain'],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',ac:[0.755]}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',ac:[0.755]}]],
+        5:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}]],
+        6:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]]}},
+    a106F4412x0:{wall:0xc0a99e,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',glass:0x4f7b77}]],floors:{
+        2:[[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77}],[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x839597}],[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0xae955e,iron:0xae955e,arch:true}],[1,'window',{rim:0xae955e,iron:0xae955e,arch:true}],[1,'window',{rim:0xae955e,iron:0xae955e,arch:true,glass:0x4f7b77}]]}},
+    a106F4694x0:{wall:0xd7aca2,ground:[[1,'hedge'],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',ac:[0.245],hood:0xb9c0bf,head:0.71}]],
+        3:[[1,'window',{wall:0xe0dfd6,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{wall:0xe0dfd6,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]]}},
+    a106F2595x0:{wall:0x858b87,ground:[[1,'plain',{wall:0xe7dacc}],[1,'door',{rim:0x865e46,iron:0x865e46,hood:0x333939,head:0.71,pot:0.5}]],floors:{
+        2:[[1,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'bay',{rim:0x865e46,iron:0x865e46,glass:0x282d30}]]}},
+    a106F625x9:{wall:0xb5ada0,ground:[[1,'machine'],[1,'door',{rim:0xe7e7df,iron:0xe7e7df,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.5]}]],
+        3:[[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71,ac:[0.5]}]],
+        4:[[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65}]]}},
+    a106F1147x0:{wall:0xb9ad98,ground:[[2,'gate',{rim:0x865e46,iron:0x865e46}],[1,'plain']],floors:{
+        2:[[1,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain']],
+        3:[[1,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'plain']]}},
+    a106F2307x1:{wall:0xb8b8b2,ground:[[1,'plain'],[2,'gate',{rim:0x333939,iron:0x333939}],[1,'plain']],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],
+        5:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]]}},
+    a106F4489x0:{wall:0xd8ceb7,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',dry:true,pot:0.5,hood:0x40775a,head:0.71}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',ac:[0.5]}]],
+        4:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F3719x3:{wall:0xd7baa9,ground:[[2,'hedge'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],floors:{
+        2:[[1,'plain'],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71,ac:[0.5]}],[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'plain']]}},
+    a106F3720x3:{wall:0xa34f3c,ground:[[1,'window',{rim:0x865e46,iron:0x865e46,blinds:true,brick:true}],[1,'machine'],[1,'window',{rim:0x865e46,iron:0x865e46,blinds:true,brick:true}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',brick:true,cap:true}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',brick:true,ac:[0.755],cap:true}]]}},
+    a106F1741x3:{wall:0xbfb29b,ground:[[1,'hedge'],[1,'gate',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'plain']],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}],[1,'plain']],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[1,'plain']],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.5]}],[1,'plain']],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.5]}],[1,'plain']],
+        7:[[1,'window',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[1,'plain']]}},
+    a106F1645x0:{wall:0xb5aca7,fittings:fit((p,L,h)=>{for(let j=0;j<3;j++) {
+  p(L*.5,L*.96,h*(.84+.043*j),h*(.856+.043*j),[0xb45040,0x237051,0xee8a41][j],.419,.046);
+  for(let i=0;i<4;i++) p(L*(.22+.068*i),L*.055,.08+j*.225,.276+j*.225,[0xc65b34,0x468f82,0x676195,0xc7a653][(i+j)%4],.65,.18);
+}}),ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'door',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],
+        3:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}]],
+        4:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F2699x1:{wall:0x8d8b83,ground:[[1,'screen'],[1,'plain']],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid',ac:[0.5]}],[1,'plain',{pipe:'right'}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'plain',{pipe:'right'}]],
+        4:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'plain',{pipe:'right'}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'plain',{pipe:'right'}]]}},
+    a106F2988x1:{wall:0xd1c2a6,fittings:fit((p,L,h)=>{p(.5*L,L*.955,.04,.441,0xe2ddd4,.289,.116);
+for(let j=0;j<33;j++){
+ let x=L*(.049+j*.028);
+ p(x,.117,.44,1.225+.058*Math.cos(.8*j),[0xc85048,0xe9bb54,0x628e70,0x507db7][j%4],.244,.065);
+ p(x,.015,.04,.44,0xa79990,.296);
+}
+p(L*.497,L*.931,1.012,1.064,0xd7dbcd,.272,.059);}),ground:[[1,'hedge'],[1,'hedge'],[1,'hedge']],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939,ac:[0.755]}],[1,'plain']],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x83bed6}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x347db6}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x287ab6}]]}},
+    a106F2189x1:{wall:0xc29e94,ground:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'door',{rim:0x333939,iron:0x333939,pot:0.755}]],floors:{
+        2:[[1,'bay',{rim:0xae955e,iron:0xae955e,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'stair',{rim:0xae955e,iron:0xae955e}],[1,'window',{rim:0xae955e,iron:0xae955e,ac:[0.755]}]],
+        3:[[1,'bay',{rim:0xae955e,iron:0xae955e,ac:[0.245],pot:0.245}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        4:[[1,'bay',{rim:0xae955e,iron:0xae955e,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        5:[[1,'bay',{rim:0xae955e,iron:0xae955e,ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        6:[[1,'bay',{rim:0xae955e,iron:0xae955e}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        7:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        8:[[1,'bay',{rim:0xae955e,iron:0xae955e}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],
+        9:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        10:[[1,'bay',{rim:0xae955e,iron:0xae955e}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]]}},
+    a106F1181x1:{wall:0xc8c6c3,ground:[[1,'gate',{rim:0x333939,iron:0x333939,wire:true,hood:0xa44737,head:0.71}]],floors:{
+        2:[[3,'plain',{cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',pot:0.5}]],
+        3:[[3,'plain',{cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.5]}]],
+        4:[[3,'plain',{cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]]}},
+    a106F281x3:{wall:0xaca79e,ground:[[1,'door',{rim:0x686a65,iron:0x686a65,pot:0.5,hood:0xb9c0bf,head:0.71}],[1,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{
+        2:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,blinds:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}]],
+        4:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,ac:[0.5]}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]]}},
+    a106F3770x1:{wall:0xd4d0b9,ground:[[1,'window',{rim:0xae955e,iron:0xae955e,blinds:true}],[1,'door',{rim:0xe7e7df,iron:0xe7e7df,arch:true}],[1,'window',{rim:0xae955e,iron:0xae955e}]],floors:{
+        2:[[1,'bay',{rim:0xae955e,iron:0xae955e}],[1,'plain'],[1,'bay',{rim:0xae955e,iron:0xae955e}]],
+        3:[[1,'bay',{rim:0x438285,iron:0x438285,glass:0x4f7b77}],[1,'bay',{rim:0x438285,iron:0x438285,glass:0x4f7b77}],[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77,hood:0x438285,head:0.71}]]}},
+    a106F645x2:{wall:0xb39a91,fittings:fit((p,L,h)=>{p(.119*L,.416,h*.319,h*.457,0xeae9df,.151,.022);
+for(let j=0;j<4;j++)p(.119*L,.33,h*(.34+.025*j),h*(.345+.025*j),j===3?0xb74937:0x467093,.158);
+p(.468*L,.428,h*.501,h*.932,0xe3e7e1,.208,.097);
+for(let i=0;i<5;i++)p(.468*L,.19,h*(.535+i*.076),h*(.57+i*.076),0x446594,.221);}),ground:[[2,'door',{rim:0x333939,iron:0x333939,hood:0xa44737,head:0.71}],[1,'gate',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x873e33}]],floors:{
+        2:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',hood:0x438285,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x686a65,iron:0x686a65}]],
+        6:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65}]],
+        7:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x333939,iron:0x333939}]]}},
+    a106F1002x0:{wall:0xa7a6a1,ground:[[1,'door',{rim:0x333939,iron:0x333939,hood:0x438285,head:0.71}],[1,'hedge'],[1,'gate',{rim:0x333939,iron:0x333939}]],floors:{
+        2:[[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        3:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{wall:0x808e91,rim:0xb9c0bf,iron:0xb9c0bf,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        4:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'stair',{wall:0x808e91,rim:0xe7e7df,iron:0xe7e7df,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        5:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{wall:0x808e91,rim:0xae955e,iron:0xae955e,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        6:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'stair',{wall:0x808e91,rim:0xb9c0bf,iron:0xb9c0bf,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}]],
+        7:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{wall:0x808e91,rim:0xe7e7df,iron:0xe7e7df,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        8:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'stair',{wall:0x808e91,rim:0x686a65,iron:0x686a65,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        9:[[1,'balcony',{rim:0x686a65,iron:0x686a65,pot:0.5}],[1,'stair',{wall:0x808e91,rim:0xb9c0bf,iron:0xb9c0bf,arch:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F732x1:{wall:0xc7c2bc,ground:[[2,'plain',{wire:true}],[1,'door',{rim:0x865e46,iron:0x865e46,arch:true,hood:0xb9c0bf,head:0.71}],[1,'plain',{wire:true}],[1,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x333939,iron:0x333939,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[2,'plain'],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[1,'stair',{pipe:'right',rim:0x333939,iron:0x333939,ac:[0.5]}]],
+        3:[[2,'plain'],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain'],[1,'stair',{pipe:'right',rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],
+        4:[[2,'plain'],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597,blinds:true}],[1,'plain'],[1,'stair',{pipe:'right',rim:0x686a65,iron:0x686a65,grill:'vertical'}]],
+        5:[[2,'plain'],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain'],[1,'stair',{pipe:'right',rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}]]}},
+    a106F2911x3:{wall:0xd1cabc,ground:[[2,'screen',{wall:0x353637}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'balcony',{rim:0x438285,iron:0x438285,grill:'grid',hood:0x40775a,head:0.71}],[1,'balcony',{rim:0x438285,iron:0x438285,grill:'grid',hood:0x40775a,head:0.71}],[1,'stair',{wall:0x886c62,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        3:[[1,'balcony',{rim:0x438285,iron:0x438285,grill:'grid',hood:0x40775a,head:0.71,ac:[0.755]}],[1,'balcony',{rim:0x438285,iron:0x438285,grill:'grid',hood:0x40775a,head:0.71,ac:[0.245]}],[1,'stair',{wall:0x886c62,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0xb9c0bf,head:0.71,ac:[0.755]}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0xb9c0bf,head:0.71,ac:[0.245]}],[1,'stair',{wall:0x886c62,rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F2140x3:{wall:0xb8b1a9,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71,ac:[0.245]}]],floors:{
+        2:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71,ac:[0.755]}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'stair',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71,ac:[0.245]}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain',{cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F1781x3:{wall:0x9aa9b4,ground:[[2,'plain'],[1,'stair',{pipe:'right',rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.5]}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',dry:true,hood:0xb9c0bf,head:0.71}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'bay',{pipe:'right',rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',hood:0x333939,head:0.71}]],
+        3:[[1,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'plain',{pipe:'right'}]],
+        4:[[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'plain',{pipe:'right'}]]}},
+    a106F2580x0:{wall:0x819ca4,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'hedge']],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        4:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        5:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        6:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        7:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        8:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        9:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        10:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        11:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],
+        12:[[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65}],[1,'window',{glass:0x6e9ca6,rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]]}},
+    a106F893x1:{wall:0xc6b4a6,fittings:fit((p,L,h)=>{p(.5*L,.94*L,.01,h*.7,0x963937,.15,.10);
+for(let j=0;j<4;j++)for(let i=0;i<5;i++)p((.235+.16*j)*L,.108*L,h*(.13+i*.105),h*(.15+i*.105),0xe1cdbf,.177);
+p(.119*L,.089*L,h*.29,h*.62,0x82bbaa,.18);
+p(.50*L,.48*L,h*.737,h*.948,0xf0eeec,.21,.14);
+for(let j of [-1,1])for(let i=0;i<3;i++)p((.50+.21*j)*L,.036*L,h*(.748+i*.065),h*(.8+i*.065),[0xc65d80,0x5b8dc6,0xf4c374][i],.228);}),ground:[[1,'plain',{wall:0x953e36}]],floors:{
+        2:[[2,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[2,'plain']],
+        3:[[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain']],
+        4:[[2,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[2,'plain']],
+        5:[[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain']]}},
+    a106F4185x0:{wall:0xb1aaa5,ground:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165,blinds:true}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],floors:{
+        2:[[1,'balcony',{rim:0xae955e,iron:0xae955e,arch:true,pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,arch:true,pot:0.5}],[1,'balcony',{rim:0xae955e,iron:0xae955e,arch:true,pot:0.5}]],
+        3:[[1,'balcony',{wall:0x817b7a,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{wall:0x817b7a,rim:0x333939,iron:0x333939}],[1,'balcony',{wall:0x817b7a,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'balcony',{wall:0x746d6a,rim:0xae955e,iron:0xae955e}],[1,'window',{wall:0x746d6a,rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'balcony',{wall:0x746d6a,rim:0xae955e,iron:0xae955e}]]}},
+    a106F4139x0:{wall:0xb66d55,ground:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xa44737,head:0.71}],[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xa44737,head:0.71}]],floors:{
+        2:[[1,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'plain']],
+        3:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'plain']],
+        4:[[1,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'plain']],
+        5:[[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[2,'plain']]}},
+    a106F2113x1:{wall:0xb46c62,ground:[[2,'shutter',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[1,'shutter',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.5]}]],floors:{
+        2:[[1,'bay',{wall:0xd6cdbf,rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,ac:[0.245]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}]],
+        3:[[1,'bay',{wall:0xe1dbcb,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71,ac:[0.5]}]],
+        4:[[1,'bay',{wall:0xd9d1c5,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df}]],
+        5:[[1,'window',{wall:0xd3cfc6,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',hood:0xb9c0bf,head:0.71}]]}},
+    a106F694x2:{wall:0xb6b6b3,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'hedge'],[1,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'diamond'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245,0.755]}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x333939,iron:0x333939,ac:[0.5]}]],
+        4:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',pot:0.755}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.245,0.755]}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],
+        7:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,ac:[0.245]}],[1,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,hood:0x438285,head:0.71}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F4220x2:{wall:0xc7b59f,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'door',{rim:0x333939,iron:0x333939,hood:0x438285,head:0.71,pot:0.245}]],floors:{
+        2:[[1,'machine',{rim:0x686a65,iron:0x686a65}],[1,'plain']],
+        3:[[1,'stair',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'plain']],
+        4:[[1,'machine',{rim:0x333939,iron:0x333939}],[1,'plain']],
+        5:[[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'plain']],
+        6:[[1,'machine',{rim:0x686a65,iron:0x686a65}],[1,'plain']],
+        7:[[1,'machine',{rim:0x686a65,iron:0x686a65}],[1,'plain']],
+        8:[[1,'stair',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'plain']],
+        9:[[1,'machine',{rim:0x686a65,iron:0x686a65}],[1,'plain']],
+        10:[[1,'stair',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'plain']]}},
+    a106F2140x0:{wall:0xc7bfb8,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',hood:0x40775a,head:0.71}],[1,'door',{wall:0x69514b,rim:0xb9c0bf,iron:0xb9c0bf}],[2,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[2,'bay',{rim:0x333939,iron:0x333939}],[1,'stair',{wall:0x674e48,rim:0xae955e,iron:0xae955e,grill:'horizontal'}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,pot:0.755,hood:0xb9c0bf,head:0.71}]],
+        3:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',hood:0xb9c0bf,head:0.71}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'stair',{wall:0x705656,rim:0x865e46,iron:0x865e46,grill:'vertical'}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',hood:0x333939,head:0.71,ac:[0.245]}]],
+        4:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[1,'stair',{wall:0x725556,rim:0xb9c0bf,iron:0xb9c0bf}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',hood:0xb9c0bf,head:0.71}]]}},
+    a106F2372x1:{wall:0xad9384,ground:[[2,'shutter',{rim:0xe7e7df,iron:0xe7e7df,arch:true,hood:0x438285,head:0.71}],[1,'hedge'],[1,'plain',{wall:0xae9d87}]],floors:{
+        2:[[2,'plain',{wall:0xa88a7a,cap:true}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}]],
+        3:[[2,'plain',{wall:0xb09684,cap:true}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}]]}},
+    a106F919x0:{wall:0xa29f94,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'shutter',{rim:0x686a65,iron:0x686a65,half:true}],[1,'hedge'],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{
+        2:[[1,'bay',{rim:0xae955e,iron:0xae955e,hood:0xa44737,head:0.71}],[1,'bay',{rim:0xae955e,iron:0xae955e,hood:0xa44737,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,arch:true}],[1,'bay',{rim:0x333939,iron:0x333939,arch:true}]],
+        3:[[2,'plain',{wall:0x809080,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}]]}},
+    a106F2928x1:{wall:0xc6a990,ground:[[1,'plain',{wall:0xd4ac99}],[1,'hedge'],[2,'shutter',{rim:0xe7e7df,iron:0xe7e7df}],[1,'hedge'],[1,'plain']],floors:{
+        2:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,dry:true}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        3:[[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.5]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]],
+        5:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F2618x0:{wall:0xa59987,ground:[[1,'hedge',{hood:0x40775a,head:0.71}],[1,'hedge',{hood:0x40775a,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal',dry:true}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.5],pot:0.755}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'balcony',{rim:0x333939,iron:0x333939}]],
+        7:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F2202x0:{wall:0xb4ac90,ground:[[1,'hedge'],[1,'plain',{wire:true}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',hood:0x40775a,head:0.71}]],floors:{
+        2:[[1,'plain',{pipe:'right'}],[1,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        3:[[1,'plain',{pipe:'right'}],[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}]],
+        4:[[1,'plain',{pipe:'right'}],[1,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        5:[[1,'plain',{pipe:'right'}],[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}]],
+        6:[[1,'plain',{pipe:'right'}],[2,'plain']]}},
+    a106F768x0:{wall:0xc1b7a2,ground:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'door',{rim:0xa44737,iron:0xa44737,grill:'vertical'}],[1,'door',{wall:0x673f39,rim:0x333939,iron:0x333939}],[1,'hedge'],[1,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[1,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',glass:0x305165,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.5]}],[1,'bay',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939}]],
+        5:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F4419x0:{wall:0x767d88,ground:[[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30,hood:0x333939,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77,hood:0x333939,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',glass:0x305165}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',glass:0x305165}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x55515d,cap:true}]]}},
+    a106F924x2:{wall:0x53555b,ground:[[1,'gate',{rim:0x333939,iron:0x333939}],[1,'door',{rim:0x333939,iron:0x333939}],[2,'shutter',{rim:0x686a65,iron:0x686a65,hood:0x333939,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',ac:[0.5],cap:true}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',cap:true}]]}},
+    a106F3069x2:{wall:0xd6d2cb,ground:[[1,'plain',{wall:0xa09992,pipe:'left'}],[1,'plain',{wall:0xa09992,wire:true}]],floors:{
+        2:[[1,'plain',{pipe:'left'}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'plain',{pipe:'right'}]],
+        3:[[1,'plain',{pipe:'left'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'plain',{pipe:'right'}]],
+        4:[[1,'plain',{pipe:'left'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'plain',{pipe:'right'}]]}},
+    a106F1007x0:{wall:0xb8b7b1,ground:[[1,'hedge'],[2,'gate',{rim:0x686a65,iron:0x686a65}],[1,'door',{rim:0x686a65,iron:0x686a65,grill:'diamond',arch:true}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71,pot:0.5}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.755}],[1,'stair',{rim:0x333939,iron:0x333939,pot:0.5}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',ac:[0.245]}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',ac:[0.755]}]],
+        3:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71,ac:[0.5]}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71,ac:[0.755]}]],
+        4:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939}]],
+        6:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xe8b54d,head:0.71,pot:0.5}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        7:[[1,'balcony',{rim:0x333939,iron:0x333939,arch:true,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,grill:'vertical'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939,arch:true,grill:'vertical'}],[1,'balcony',{rim:0x333939,iron:0x333939,arch:true,grill:'vertical'}]]}},
+    a106F159x3:{wall:0x575853,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0xb0a17a,rim:0xae955e,iron:0xae955e,hood:0x333939,head:0.71}],[1,'window',{glass:0xb5a582,rim:0xae955e,iron:0xae955e,hood:0x333939,head:0.71}],[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        }},
+    a106F4249x1:{wall:0xbabbc0,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0xa44737,head:0.71}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',dry:true,hood:0xa44737,head:0.71}]],floors:{
+        2:[[2,'plain',{wire:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],
+        3:[[2,'plain',{wall:0xa3aab1}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',hood:0xb9c0bf,head:0.71}]],
+        4:[[2,'plain',{wall:0xe1e1dc,cap:true}],[1,'stair',{wall:0xe1e1dc,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xe1e1dc,rim:0x686a65,iron:0x686a65,grill:'vertical',ac:[0.245]}]]}},
+    a106F2430x1:{wall:0xcabdaa,ground:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.755,hood:0x40648a,head:0.71}],[2,'gate',{rim:0xa44737,iron:0xa44737,grill:'diamond',hood:0x40648a,head:0.71,pot:0.755}],[1,'door',{rim:0x686a65,iron:0x686a65}],[2,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'stair',{wall:0x995f5b,rim:0x333939,iron:0x333939}],[2,'window',{rim:0xae955e,iron:0xae955e,grill:'diamond',pot:0.5,hood:0xb9c0bf,head:0.71}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{wall:0x985e59,rim:0x333939,iron:0x333939}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',pot:0.5}]]}},
+    a106F222x1:{wall:0x93a1a1,ground:[[1,'gate',{rim:0x333939,iron:0x333939}],[2,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'plain'],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],
+        3:[[1,'plain'],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],
+        4:[[1,'plain'],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],
+        5:[[1,'plain'],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']]}},
+    a106F2672x0:{wall:0xc3b999,ground:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'door',{rim:0x865e46,iron:0x865e46,hood:0x40775a,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',hood:0x40775a,head:0.71}]],floors:{
+        2:[[1,'balcony',{rim:0x438285,iron:0x438285,grill:'vertical',pot:0.5}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        3:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond',pot:0.5}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond',ac:[0.5]}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,ac:[0.245]}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0xb9c0bf,head:0.71}]]}},
+    a106F941x0:{wall:0x89877d,ground:[[1,'screen',{wall:0x454342}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[2,'window',{glass:0xc6beb2,rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'door',{rim:0xa44737,iron:0xa44737}]],floors:{
+        }},
+    a106F4179x1:{wall:0xc4c2bf,ground:[[1,'hedge'],[1,'door',{rim:0x333939,iron:0x333939,arch:true}],[1,'door',{rim:0x333939,iron:0x333939}]],floors:{
+        2:[[1,'window',{rim:0xae955e,iron:0xae955e}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',ac:[0.755]}],[1,'bay',{rim:0xae955e,iron:0xae955e}]],
+        3:[[1,'window',{rim:0xae955e,iron:0xae955e}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',ac:[0.755]}],[1,'bay',{rim:0xae955e,iron:0xae955e}]],
+        4:[[1,'window',{rim:0xae955e,iron:0xae955e}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x839597}]],
+        5:[[1,'window',{rim:0xae955e,iron:0xae955e,pot:0.5}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'grid',pot:0.5}],[1,'bay',{rim:0xae955e,iron:0xae955e}]]}},
+    a106F667x2:{wall:0xc6bda6,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'shutter',{rim:0x40648a,iron:0x40648a}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'door',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}],[1,'window',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F313x0:{wall:0xc2beb7,ground:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal',ac:[0.245,0.755]}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}]],floors:{
+        2:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'diamond',ac:[0.755]}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[1,'window',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'diamond',pot:0.5}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0x686a65,iron:0x686a65}]]}},
+    a106F3653x3:{wall:0xd1c5ad,ground:[[1,'hedge'],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'hedge']],floors:{
+        2:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x40775a,head:0.71}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x40775a,head:0.71,ac:[0.5]}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x40775a,head:0.71}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.245]}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.245,hood:0xb9c0bf,head:0.71}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5],hood:0xb9c0bf,head:0.71}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.755,hood:0xb9c0bf,head:0.71}]],
+        5:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xae955e,iron:0xae955e}],[1,'bay',{rim:0xae955e,iron:0xae955e}]]}},
+    a106F3377x2:{wall:0xb5b1ab,ground:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],floors:{
+        2:[[1,'window',{wall:0xe0ddd5,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{wall:0xe0ddd5,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]]}},
+    a106F2259x0:{wall:0x8d897a,ground:[[1,'gate',{rim:0x40648a,iron:0x40648a}],[2,'screen',{wall:0x8b956e}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,ac:[0.245]}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'plain',{cap:true}]]}},
+    a106F2127x0:{wall:0xc0b497,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.5]}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]]}},
+    a106F359x0:{wall:0xc6c5bd,ground:[[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'balcony',{rim:0xae955e,iron:0xae955e,grill:'vertical',dry:true}],[1,'balcony',{rim:0xae955e,iron:0xae955e,grill:'vertical',pot:0.5}],[1,'balcony',{rim:0xae955e,iron:0xae955e,grill:'vertical',pot:0.755}]],
+        3:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',ac:[0.755]}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]]}},
+    a106F1007x1:{wall:0xb8b7b1,ground:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,ac:[0.5]}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.5}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.755}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        3:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        6:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        7:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xae955e,iron:0xae955e,blinds:true}],[1,'window',{rim:0xae955e,iron:0xae955e,blinds:true}]]}},
+    a106F2607x0:{wall:0xb59f96,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,cap:true}]]}},
+    a106F636x5:{wall:0xa15f4c,ground:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',hood:0xe8b54d,head:0.71}],[2,'door',{rim:0x865e46,iron:0x865e46,brick:true,hood:0xe8b54d,head:0.71}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'vertical',brick:true,wire:true}]],floors:{
+        }},
+    a106F2276x0:{wall:0xc8cfbf,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'door',{rim:0x865e46,iron:0x865e46,glass:0x282d30}],[1,'window',{rim:0x865e46,iron:0x865e46,glass:0x282d30}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',ac:[0.755]}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        5:[[1,'balcony',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]]}},
+    a106F2466x0:{wall:0xc6c6c1,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,arch:true}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,arch:true}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        4:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F2821x0:{wall:0xcbc8c4,ground:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',pot:0.5}]],floors:{
+        2:[[1,'window',{pipe:'right',rim:0xe7e7df,iron:0xe7e7df}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid',ac:[0.245]}]],
+        3:[[1,'window',{pipe:'right',rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,blinds:true}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',cap:true}]],
+        4:[[1,'window',{pipe:'right',rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}]],
+        5:[[1,'window',{pipe:'right',rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}]]}},
+    a106F2774x0:{wall:0xb88479,ground:[[1,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[1,'door',{rim:0x333939,iron:0x333939}],[1,'door',{rim:0x865e46,iron:0x865e46}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.5}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.245}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}],[1,'window',{rim:0x686a65,iron:0x686a65}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5,arch:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]]}},
+    a106F850x0:{wall:0xafb6bc,ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]]}},
+    a106F851x0:{wall:0xabb4bd,ground:[[1,'plain',{cap:true}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        4:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        7:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        8:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        9:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        10:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}]]}},
+    a106F2421x0:{wall:0xd1cdc4,ground:[[1,'window',{wall:0x737271,rim:0xae955e,iron:0xae955e,ac:[0.245]}],[1,'door',{wall:0x737271,rim:0x333939,iron:0x333939}],[1,'window',{wall:0x737271,rim:0xae955e,iron:0xae955e,ac:[0.755]}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',dry:true,hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71,ac:[0.755]}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x40775a,head:0.71}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.5}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.755}]],
+        5:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]]}},
+    a106F2598x0:{wall:0xc6c2c4,ground:[[1,'door',{wall:0x858b87,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30}],[1,'shutter',{wall:0x858b87,rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'window',{wall:0x858b87,rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[1,'window',{wall:0x858b87,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        3:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}]],
+        5:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true}]],
+        6:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        7:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true}]],
+        8:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true}]],
+        9:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        10:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]]}},
+    a106F236x0:{wall:0xaeb8be,ground:[[1,'gate',{rim:0x686a65,iron:0x686a65}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]]}},
+    a106F355x0:{wall:0xd4d4ce,ground:[[1,'window',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[1,'window',{rim:0x40775a,iron:0x40775a}],[1,'shutter',{rim:0xe7e7df,iron:0xe7e7df}],[1,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'door',{rim:0x40648a,iron:0x40648a}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'gate',{rim:0x333939,iron:0x333939}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.245,0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.755]}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.755]}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.245,0.755]}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',ac:[0.755]}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F759x0:{wall:0xd3d1c6,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'gate',{rim:0x40648a,iron:0x40648a}],[1,'gate',{rim:0x333939,iron:0x333939}],[1,'gate',{rim:0x333939,iron:0x333939}],[1,'gate',{rim:0x686a65,iron:0x686a65}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',ac:[0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}],[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        3:[[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71,pot:0.5}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'vertical',hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xe8b54d,head:0.71,pot:0.5}],[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        5:[[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'fan',ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71,pot:0.5}],[1,'window',{wall:0xb57d75,rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F1327x0:{wall:0xc6b7a9,ground:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',pot:0.5}],[1,'window',{rim:0xae955e,iron:0xae955e,grill:'horizontal',pot:0.5}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71,ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',ac:[0.5]}]],
+        3:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71,ac:[0.245]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',ac:[0.245]}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'fan',ac:[0.5]}],[1,'bay',{rim:0x686a65,iron:0x686a65}]],
+        5:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x839597}]]}},
+    a106F381x0:{wall:0xc6c6c1,ground:[[1,'hedge'],[1,'door',{rim:0x333939,iron:0x333939}],[1,'hedge'],[1,'door',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x686a65,iron:0x686a65}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',hood:0xb9c0bf,head:0.71}],[1,'stair',{rim:0x686a65,iron:0x686a65,arch:true}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,hood:0xb9c0bf,head:0.71,grill:'vertical'}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,hood:0xb9c0bf,head:0.71,grill:'vertical'}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0x686a65,iron:0x686a65}]]}},
+    a106F2252x0:{wall:0xa9a099,ground:[[1,'gate',{rim:0x686a65,iron:0x686a65,hood:0xa44737,head:0.71}],[1,'gate',{rim:0x686a65,iron:0x686a65,hood:0xa44737,head:0.71}],[1,'gate',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'gate',{rim:0x686a65,iron:0x686a65}]],floors:{
+        }},
+    a106F2247x0:{wall:0xac8883,ground:[[1,'door',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}]],floors:{
+        2:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71,ac:[0.755]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]],
+        4:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        6:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        7:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        8:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        9:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        10:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',arch:true}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F1215x0:{wall:0xb2b4ba,ground:[[1,'window',{wall:0x535559,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'door',{wall:0x535559,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x535559,rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'window',{wall:0x585b5b,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{wall:0x585b5b,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{wall:0x585b5b,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    a106F910x3:{wall:0xaaaeb1,ground:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',ac:[0.245]}],[1,'plain'],[1,'door',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}],[1,'gate',{rim:0x438285,iron:0x438285}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x282d30,cap:true}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x282d30,cap:true}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x282d30,cap:true}]]}},
+    a106F2891x0:{wall:0xe3b6a0,ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'hedge'],[1,'hedge'],[1,'hedge']],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755],cap:true}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755],cap:true}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],cap:true}],[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        11:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]],
+        12:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]}},
+    a106F1956x0:{wall:0xcaa78e,ground:[[1,'door',{rim:0xe7e7df,iron:0xe7e7df}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'hedge'],[1,'door',{wall:0x4c4846,rim:0x333939,iron:0x333939}],[1,'gate',{rim:0x333939,iron:0x333939,arch:true}]],floors:{
+        2:[[1,'window',{rim:0x40775a,iron:0x40775a}],[1,'window',{rim:0x40775a,iron:0x40775a,pot:0.5}],[1,'window',{rim:0x40775a,iron:0x40775a,pot:0.5}],[1,'window',{wall:0x504a48,rim:0x40775a,iron:0x40775a,glass:0x282d30}],[1,'window',{wall:0x504a48,rim:0x40775a,iron:0x40775a,glass:0x282d30}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        6:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        7:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        8:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        9:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        10:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        11:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        12:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        13:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]],
+        14:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x40775a,iron:0x40775a,grill:'horizontal'}]]}},
+    a106F2760x0:{wall:0xa36b5e,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',dry:true}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',arch:true}],[1,'shutter',{rim:0x40775a,iron:0x40775a}]],floors:{
+        2:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',dry:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}]],
+        3:[[2,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal',blinds:true}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],
+        4:[[2,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F4614x0:{wall:0xc9bda4,ground:[[1,'gate',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'gate',{rim:0x686a65,iron:0x686a65,grill:'vertical'}]],floors:{
+        2:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',ac:[0.755]}]],
+        3:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical',ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'vertical',pot:0.755}]],
+        4:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',arch:true}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',arch:true}]]}},
+    a106F3212x0:{wall:0xcdb9b1,ground:[[1,'hedge'],[1,'door',{rim:0x686a65,iron:0x686a65}]],floors:{
+        2:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,pot:0.5}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],
+        4:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],
+        6:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],
+        7:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'grid'}]]}},
+    a106F3253x0:{wall:0xb3a493,ground:[[1,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'door',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.245,0.755]}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        3:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,blinds:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],
+        5:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,arch:true,grill:'vertical'}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',ac:[0.5]}],[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'vertical'}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        10:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]]}},
+    a106F3345x0:{wall:0xcec6b6,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{
+        2:[[1,'stair',{wall:0xae9177,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5,arch:true}],[1,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],
+        3:[[1,'stair',{wall:0xae9177,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71,ac:[0.755]}]],
+        4:[[1,'stair',{wall:0xae9177,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.755]}]],
+        5:[[1,'stair',{wall:0xae9177,rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',arch:true,ac:[0.5]}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',arch:true,ac:[0.245]}]]}},
+    a106F4x1:{wall:0xc18a6d,ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',pot:0.5}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        3:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        6:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],
+        10:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        11:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        12:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        13:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]]}},
+    a106F3554x0:{wall:0x737581,ground:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',hood:0xa44737,head:0.71}],[1,'gate',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'plain',{pipe:'right'}]],
+        3:[[1,'window',{wall:0xb8baba,rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'plain',{wall:0xb8baba,cap:true}]]}},
+    a106F171x1:{wall:0x85979f,ground:[[1,'window',{wall:0x898882,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'door',{wall:0x898882,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{wall:0x898882,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{wall:0x898882,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],floors:{
+        2:[[1,'stair',{wall:0x91918a,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{wall:0x91918a,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{wall:0x91918a,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{wall:0x91918a,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        4:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]]}},
+    a106F32x0:{wall:0x8a999f,ground:[[1,'gate',{rim:0x686a65,iron:0x686a65}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],floors:{
+        2:[[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]]}},
+    a106F1033x0:{wall:0x557187,ground:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,hood:0xe8b54d,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,hood:0xe8b54d,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        7:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        9:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}]]}},
+    a106F1035x0:{wall:0x8cabb8,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'door',{rim:0x333939,iron:0x333939,hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        4:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        7:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        8:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        9:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        10:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x86aeba,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        11:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        12:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597,cap:true}]]}},
+    a106F4417x0:{wall:0x62888b,ground:[[1,'door',{wall:0x295649,rim:0x333939,iron:0x333939,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'window',{wall:0x345e52,rim:0x438285,iron:0x438285,glass:0x4f7b77}]],
+        3:[[1,'window',{wall:0xc6cdce,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        11:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        12:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]]}},
+    a106F4x0:{wall:0xd38e76,ground:[[2,'plain'],[1,'gate',{rim:0x333939,iron:0x333939}]],floors:{
+        2:[[2,'plain',{pipe:'right'}],[1,'bay',{wall:0xddc9b8,rim:0x686a65,iron:0x686a65}]],
+        3:[[2,'plain',{pipe:'right'}],[1,'bay',{wall:0xdac5b8,rim:0x686a65,iron:0x686a65}]],
+        4:[[2,'plain',{pipe:'right'}],[1,'bay',{wall:0xd1c4b4,rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],
+        5:[[2,'plain',{pipe:'right'}],[1,'bay',{wall:0xdbcdbd,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        6:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65}]],
+        7:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        8:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65,ac:[0.755]}]],
+        9:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65,hood:0x438285,head:0.71}]],
+        10:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65}]],
+        11:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65,ac:[0.245]}]],
+        12:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65}]],
+        13:[[2,'plain',{pipe:'right'}],[1,'bay',{rim:0x686a65,iron:0x686a65,cap:true}]]}},
+    a106F3098x0:{wall:0xb99b8d,ground:[[2,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'hedge']],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'balcony',{rim:0x438285,iron:0x438285,pot:0.5}],[1,'balcony',{rim:0x438285,iron:0x438285}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46,pot:0.5}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'balcony',{rim:0x865e46,iron:0x865e46,pot:0.5}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46,pot:0.755}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        9:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46,pot:0.5}],[1,'balcony',{rim:0x865e46,iron:0x865e46,dry:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        11:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'balcony',{rim:0x865e46,iron:0x865e46,cap:true}],[1,'balcony',{rim:0x865e46,iron:0x865e46,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F689x3:{wall:0xd7bbae,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,pot:0.245}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,pot:0.755}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        3:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        4:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        5:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        6:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        7:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        8:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        9:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        10:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        11:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        12:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        13:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,cap:true}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]}},
+    a106F4443x0:{wall:0xbca78a,ground:[[1,'hedge'],[1,'window',{wall:0x717373,rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'window',{wall:0x777776,rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]],
+        5:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]],
+        6:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        7:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]]}},
+    a106F4449x0:{wall:0xc1ae91,ground:[[1,'gate',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0xa44737,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}]],
+        3:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165,hood:0x40775a,head:0.71}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',dry:true,ac:[0.755]}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71,pot:0.5}]],
+        6:[[1,'balcony',{rim:0x333939,iron:0x333939,pot:0.5,ac:[0.755]}]],
+        7:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]]}},
+    a106F621x2:{wall:0xc8b9a0,fittings:fit((p,L,h)=>{p(L*.545,L*.778,h*.724,h*.755,0xe1daca,.215,.079);
+p(L*.193,.056,.06,h*.725,0xdad4c8,.207,.058);
+p(L*.142,.23,h*.44,h*.498,0x705f52,.16,.08);
+p(L*.142,.2,h*.45,h*.48,0xe3dbcc,.212,.034);}),ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[7,'plain',{pipe:'right'}],[1,'plain',{wall:0x42474a}]],floors:{
+        2:[[1,'plain',{pipe:'right'}]],
+        3:[[1,'plain',{pipe:'right'}]],
+        4:[[1,'plain',{pipe:'right'}]],
+        5:[[1,'plain',{pipe:'right',cap:true}]]}},
+    a106F267x11:{wall:0xb8b1a7,ground:[[1,'hedge'],[1,'gate',{rim:0xa44737,iron:0xa44737,grill:'vertical'}],[1,'hedge']],floors:{
+        2:[[1,'plain',{pipe:'right'}]],
+        3:[[1,'plain',{pipe:'right'}]],
+        4:[[1,'plain',{pipe:'right'}]],
+        5:[[1,'plain',{pipe:'right',cap:true,patch:[[0.52,0.12,0.928,0.26,0xb1a47d],[0.53,0.39,0.91,0.32,0xc4c4b9],[0.57,0.42,0.37,0.065,0xbdbcb1],[0.5,0.82,0.99,0.135,0x494f4f]]}]]}},
+    a106F1940x2:{wall:0xdad6cd,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain',{cap:true}],[1,'plain',{cap:true}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,dry:true,grill:'vertical'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',dry:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}]],
+        4:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.245}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.755}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71}]],
+        5:[[1,'balcony',{rim:0x40775a,iron:0x40775a,hood:0x438285,head:0.71}],[1,'balcony',{rim:0x40775a,iron:0x40775a,hood:0x438285,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,hood:0x438285,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,hood:0x438285,head:0.71}]]}},
+    a106F1941x2:{wall:0xd7d5cc,ground:[[1,'window',{wall:0x90a697,rim:0x686a65,iron:0x686a65,glass:0x282d30,hood:0x438285,head:0.71}],[1,'window',{wall:0x90a697,rim:0x686a65,iron:0x686a65,glass:0x282d30,hood:0x438285,head:0.71}],[1,'window',{wall:0x90a697,rim:0x686a65,iron:0x686a65,glass:0x282d30,hood:0x438285,head:0.71}],[1,'window',{wall:0x90a697,rim:0x686a65,iron:0x686a65,glass:0x282d30,hood:0x438285,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755],dry:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.755}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        4:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,cap:true}],[1,'window',{rim:0x686a65,iron:0x686a65,cap:true}]]}},
+    a106F2607x3:{wall:0xbca897,ground:[[1,'gate',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x282d30}],[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x282d30}],[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x282d30}]],floors:{
+        2:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x686a65,iron:0x686a65}]]}},
+    a106F1370x0:{wall:0xa2766a,ground:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597,hood:0x40648a,head:0.71,pot:0.245}],[1,'door',{rim:0x333939,iron:0x333939,hood:0x40648a,head:0.71,pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939,hood:0x40648a,head:0.71,pot:0.755,ac:[0.755]}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',blinds:true}],[2,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.5}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        5:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal',blinds:true,pot:0.5}]]}},
+    a106F2153x0:{wall:0xb7afa0,ground:[[1,'plain',{wall:0xada498}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true,grill:'horizontal'}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}]]}},
+    a106F3370x0:{wall:0xc6b5a4,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'shutter',{rim:0x865e46,iron:0x865e46,hood:0xa44737,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',pot:0.5}]],
+        3:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x438285,head:0.71,ac:[0.245]}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x438285,head:0.71}]],
+        4:[[1,'balcony',{rim:0x686a65,iron:0x686a65,pot:0.5}],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,cap:true}],[2,'window',{rim:0x686a65,iron:0x686a65,cap:true}]]}},
+    a106F3292x0:{wall:0xc8bca6,ground:[[1,'gate',{rim:0x333939,iron:0x333939}],[1,'hedge']],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        6:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical'}]]}},
+    a106F3206x0:{wall:0xdddcd9,ground:[[1,'door',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x282d30}]],floors:{
+        2:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],
+        3:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df}]],
+        4:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x282d30}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}]]}},
+    a106F4150x2:{wall:0xb4ac94,ground:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x438285,head:0.71}],[1,'plain'],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x438285,head:0.71}]],floors:{
+        2:[[1,'window',{wall:0x866349,rim:0xae955e,iron:0xae955e,grill:'diamond',brick:true}],[1,'plain'],[1,'window',{wall:0x866349,rim:0xae955e,iron:0xae955e,grill:'diamond',pot:0.5,brick:true}]],
+        3:[[1,'window',{wall:0x6b524c,rim:0xae955e,iron:0xae955e,grill:'vertical',hood:0xe8b54d,head:0.71,ac:[0.245]}],[1,'plain'],[1,'window',{wall:0x6b524c,rim:0xae955e,iron:0xae955e,grill:'vertical',hood:0xe8b54d,head:0.71}]],
+        4:[[1,'window',{wall:0x665755,rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'plain'],[1,'window',{wall:0x665755,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F2159x3:{wall:0xd0cfcd,ground:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'shutter',{rim:0x40648a,iron:0x40648a}],[1,'shutter',{rim:0x40648a,iron:0x40648a}]],floors:{
+        2:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain']],
+        3:[[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'plain']],
+        4:[[1,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],
+        5:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain']],
+        6:[[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'plain']],
+        7:[[1,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical',cap:true}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical',cap:true}],[1,'plain']]}},
+    a106F4100x3:{wall:0xb7ab99,ground:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',hood:0x333939,head:0.71,pot:0.5}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',hood:0x333939,head:0.71,pot:0.245}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'grid',hood:0x333939,head:0.71,pot:0.5}]],floors:{
+        2:[[1,'window',{rim:0xae955e,iron:0xae955e,grill:'fan'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xae955e,iron:0xae955e,grill:'fan'}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,grill:'fan'}],[1,'stair',{rim:0xae955e,iron:0xae955e,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'fan',dry:true}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40648a,head:0.71}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40648a,head:0.71}]],
+        5:[[1,'plain',{wall:0xd9d5cc}],[1,'stair',{wall:0xd9d5cc,rim:0x333939,iron:0x333939}],[2,'plain',{wall:0xd9d5cc}]]}},
+    a106F2264x3:{wall:0x569698,ground:[[1,'hedge'],[1,'door',{wall:0x484848,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'door',{wall:0x484848,rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0xb9c0bf,head:0.71}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0xb9c0bf,head:0.71}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        6:[[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        7:[[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        8:[[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        9:[[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        10:[[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{glass:0x78b2ae,rim:0xb9c0bf,iron:0xb9c0bf}]],
+        11:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]}},
+    a106F1738x0:{wall:0xd8cbb6,fittings:fit((p,L,h)=>{p(.56*L,.034,.72*h,.81*h,0x79756a,.126,.064);
+p(.56*L,.22,.803*h,.831*h,0x4f4b42,.183,.133);
+p(.56*L,.15,.795*h,.805*h,0xf5e2bf,.213,.075);
+p(.71*L,.51,.465*h,.64*h,0xd9a090,.063);
+p(.71*L,.345,.51*h,.538*h,0x985954,.068);}),ground:[[1,'hedge'],[4,'plain',{wire:true}]],floors:{
+        2:[[1,'plain',{wire:true}]],
+        3:[[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        4:[[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]]}},
+    a106F565x2:{wall:0xa9a181,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71,ac:[0.5]}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'gate',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x40775a,head:0.71}]],floors:{
+        2:[[1,'window',{wall:0x544237,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71,brick:true}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71,ac:[0.245,0.755]}]],
+        3:[[1,'window',{wall:0x62534a,rim:0x686a65,iron:0x686a65,ac:[0.755],brick:true}],[1,'plain'],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755],pot:0.5}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',brick:true}],[1,'plain'],[2,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}]]}},
+    a106F2505x0:{wall:0xbcae99,ground:[[1,'shutter',{rim:0xe8b54d,iron:0xe8b54d}],[1,'shutter',{rim:0xe8b54d,iron:0xe8b54d}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'shutter',{rim:0x686a65,iron:0x686a65,ac:[0.245]}]],floors:{
+        2:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xae955e,iron:0xae955e,grill:'vertical',ac:[0.755]}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}]],
+        6:[[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}]]}},
+    a106F3297x0:{wall:0xd2c2a4,ground:[[2,'plain'],[1,'hedge'],[2,'gate',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71}]],floors:{
+        2:[[3,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xae955e,iron:0xae955e,grill:'fan'}]],
+        3:[[3,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',ac:[0.5]}]],
+        4:[[3,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5,hood:0x40775a,head:0.71}]],
+        5:[[3,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755],hood:0x40775a,head:0.71}]],
+        6:[[3,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0x686a65,iron:0x686a65}]],
+        7:[[3,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F4650x0:{wall:0x53575d,ground:[[1,'plain'],[1,'door',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],
+        5:[[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],
+        6:[[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],
+        7:[[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],
+        8:[[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],
+        9:[[1,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77,cap:true}]]}},
+    a106F591x0:{wall:0xc2ab99,ground:[[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'stair',{wall:0x827d77,rim:0x333939,iron:0x333939}],[1,'hedge'],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939}],[1,'door',{wall:0x827d77,rim:0x333939,iron:0x333939}],[1,'hedge']],floors:{
+        2:[[1,'window',{wall:0x968c82,rim:0x686a65,iron:0x686a65,arch:true}],[1,'stair',{wall:0x968c82,rim:0x333939,iron:0x333939}],[1,'window',{wall:0x968c82,rim:0x686a65,iron:0x686a65,arch:true}],[1,'window',{wall:0x968c82,rim:0x686a65,iron:0x686a65,arch:true}],[1,'window',{wall:0x968c82,rim:0x686a65,iron:0x686a65,arch:true,grill:'horizontal'}],[1,'window',{wall:0x968c82,rim:0x686a65,iron:0x686a65,arch:true}],[1,'window',{wall:0x968c82,rim:0x686a65,iron:0x686a65,arch:true}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x333939,iron:0x333939,pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        5:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        6:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        7:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        8:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        9:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        10:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        11:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        12:[[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        13:[[1,'window',{rim:0x333939,iron:0x333939,cap:true}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,cap:true}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}],[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}],[1,'window',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    a106F4488x0:{wall:0xd8d3cb,fittings:fit((p,L,h)=>{const x=.835*L;
+p(x,.47,h*.27,h*.528,0x59372c,.207,.053);
+p(x,.429,h*.278,h*.52,0xf1e8ce,.214);
+for(let j=0;j<8;j++){
+ let y=h*(.302+.026*j);
+ p(x-.039,.21,y,y+.019,j%3?0x674a38:0xb34b37,.224);
+ p(x+.123,.063,y,y+.019,0x986d4a,.225);
+}
+for(let i=-7;i<=7;i++)p(.127*L+i*.043,.042,h*.802-.043*Math.sqrt(55-i*i),h*.802+.043*Math.sqrt(55-i*i),0xf3eee5,.283,.065);}),ground:[[1,'door',{wall:0xa76c40,rim:0x865e46,iron:0x865e46,hood:0xb9c0bf,head:0.71}],[1,'window',{wall:0xa76c40,rim:0x865e46,iron:0x865e46,glass:0x282d30,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',ac:[0.245]}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',dry:true,pot:0.5}]],
+        3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',blinds:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.245}]],
+        5:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df}]]}},
+    a106F2264x0:{wall:0xc0c6c8,ground:[[1,'window',{wall:0x373c42,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x373c42,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'door',{wall:0x373c42,rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],floors:{
+        2:[[1,'window',{wall:0x404148,rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[1,'window',{wall:0x404148,rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0xb9c0bf,head:0.71}]],
+        3:[[1,'window',{wall:0x404148,rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[1,'window',{wall:0x404148,rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        4:[[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        11:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]}},
+    a106F1680x1:{wall:0x918e8c,ground:[[1,'gate',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'window',{wall:0x453f3c,rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{
+        2:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        3:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],
+        6:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}]],
+        7:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}]],
+        8:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}]],
+        9:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}]],
+        10:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}]],
+        11:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x686a65,iron:0x686a65}]]}},
+    a106F663x7:{wall:0x939ca9,ground:[[1,'hedge'],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'hedge']],floors:{
+        2:[[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        3:[[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        4:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        5:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        6:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        7:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        8:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        9:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        10:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        11:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        12:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        13:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        14:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        15:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        16:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        17:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],
+        18:[[1,'balcony',{rim:0x686a65,iron:0x686a65,cap:true}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'plain',{rim:0xe8b54d,iron:0xe8b54d,patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,cap:true}]]}},
+    a106F2172x1:{wall:0xc1b5a8,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0x333939,iron:0x333939,grill:'grid',hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],floors:{
+        2:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5],hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        4:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5],hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        5:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5],hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5],hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        6:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5],hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5],hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        7:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        8:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        9:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]],
+        10:[[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'plain',{rim:0x686a65,iron:0x686a65,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}]]}},
+    a106F591x1:{wall:0xc2ab99,ground:[[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'hedge'],[1,'door',{wall:0x56524b,rim:0xae955e,iron:0xae955e,arch:true}],[1,'hedge'],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{wall:0x827d77,rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{
+        2:[[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{wall:0x59514d,rim:0xae955e,iron:0xae955e,arch:true}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}],[1,'window',{wall:0x837e77,rim:0x333939,iron:0x333939,arch:true}]],
+        3:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        5:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        6:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        7:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        8:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        9:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        10:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        11:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        12:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        13:[[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,cap:true}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,cap:true}],[1,'window',{wall:0xd1c7b7,rim:0x333939,iron:0x333939,cap:true}],[1,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}],[1,'window',{rim:0x333939,iron:0x333939,cap:true}],[1,'window',{rim:0x333939,iron:0x333939,cap:true}],[1,'window',{rim:0x333939,iron:0x333939,cap:true}],[1,'window',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    a106F626x1:{wall:0x997e7d,ground:[[1,'hedge'],[1,'gate',{rim:0x333939,iron:0x333939}],[1,'hedge'],[1,'gate',{rim:0x333939,iron:0x333939}],[1,'hedge']],floors:{
+        2:[[1,'plain',{wall:0x695858}],[1,'stair',{wall:0x695858,rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{wall:0x695858,rim:0x333939,iron:0x333939}],[1,'balcony',{wall:0x645957,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{wall:0x645957,rim:0x333939,iron:0x333939}]],
+        3:[[1,'plain',{wall:0x695858}],[1,'stair',{wall:0x695858,rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{wall:0x695858,rim:0x333939,iron:0x333939}],[1,'balcony',{wall:0x645957,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755]}],[1,'stair',{wall:0x645957,rim:0x333939,iron:0x333939}]],
+        4:[[1,'plain',{wall:0x695858}],[1,'stair',{wall:0x695858,rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{wall:0x695858,rim:0x333939,iron:0x333939}],[1,'balcony',{wall:0x645957,rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{wall:0x645957,rim:0x333939,iron:0x333939}]],
+        5:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',glass:0x4f7b77}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        6:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',glass:0x4f7b77}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        7:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',glass:0x4f7b77}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        8:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        9:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        10:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        11:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        12:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        13:[[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}],[1,'stair',{rim:0x333939,iron:0x333939}]]}},
+    a106F934x1:{wall:0xe3e2db,ground:[[1,'gate',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0x333939,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0x333939,head:0.71}],[1,'hedge']],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]}},
+    a106F934x0:{wall:0xd6d4ce,ground:[[1,'hedge'],[2,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'gate',{rim:0x686a65,iron:0x686a65,arch:true}],[3,'shutter',{rim:0x686a65,iron:0x686a65}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{
+        2:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0x333939,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',arch:true}],[1,'window',{wall:0xe8e4dd,rim:0xe7e7df,iron:0xe7e7df,ac:[0.245]}],[1,'window',{wall:0xe8e4dd,rim:0xe7e7df,iron:0xe7e7df}]],
+        3:[[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77,cap:true}],[1,'plain',{cap:true}],[1,'window',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77,cap:true}],[2,'plain',{wall:0xe8e4dd,cap:true}]]}},
+    a106F3978x0:{wall:0xc4c2bb,ground:[[1,'hedge'],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xa44737,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        3:[[1,'plain',{wall:0xb49b89}],[1,'window',{wall:0xb49b89,rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]]}},
+    a106F3987x0:{wall:0xdddedb,ground:[[1,'hedge'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x865e46,iron:0x865e46,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x333939,head:0.71}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x333939,head:0.71}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x333939,head:0.71}]]}},
+    a106F1932x0:{wall:0xc7c4bb,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'plain',{pipe:'right',wire:true}],[1,'door',{rim:0xa44737,iron:0xa44737,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'plain'],[2,'window',{wall:0xbcae96,rim:0x333939,iron:0x333939,grill:'grid'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'grid',glass:0x4f7b77}]],
+        3:[[1,'plain'],[2,'window',{wall:0x999ca5,rim:0x686a65,iron:0x686a65,blinds:true}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'plain',{pipe:'right'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],
+        5:[[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755],hood:0x333939,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x333939,head:0.71}]]}},
+    a106F3717x1:{wall:0x726e66,ground:[[1,'gate',{wall:0x8b8982,rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'gate',{wall:0x85847f,rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'gate',{wall:0x85847f,rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'gate',{wall:0x85847f,rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{
+        2:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x8c8b87}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain']],
+        3:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x8c8b87}],[1,'stair',{rim:0x865e46,iron:0x865e46}],[1,'plain']],
+        4:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x8c8b87}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain']],
+        5:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x8c8b87}],[1,'stair',{rim:0x865e46,iron:0x865e46}],[1,'plain']]}},
+    a106F3717x0:{wall:0x726e66,ground:[[2,'gate',{rim:0x333939,iron:0x333939,grill:'grid',red:true}],[1,'gate',{rim:0x333939,iron:0x333939,grill:'grid',red:true}]],floors:{
+        2:[[1,'plain',{wall:0x434445}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x434445}]],
+        3:[[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        4:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}]],
+        5:[[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939}]]}},
+    a106F4158x0:{wall:0x383d48,ground:[[1,'plain',{wall:0x4d5256}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x305165,hood:0x40648a,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        4:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',pot:0.245}]],
+        5:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        6:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        7:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        8:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        9:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',pot:0.245}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        10:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',pot:0.5}]],
+        11:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        12:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        13:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        14:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',cap:true}],[1,'bay',{rim:0x333939,iron:0x333939,glass:0x305165,cap:true}],[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',cap:true}]]}},
+    a106F670x12:{wall:0xb87559,fittings:fit((p,L,h)=>{for(let j=0;j<3;j++) p(L*(.21+.29*j),L*.20,h*.79,h*.81,0x92583d,.11,.08);
+p(L*.5,L*.47,h*.865,h*.89,0x935539,.12,.08);
+for(const [x,y] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]) p(L*.5+x*.103,.101,h*.947+y*.098-.046,h*.947+y*.098+.046,0x284841,.095,.031);}),ground:[[1,'plain',{rim:0x865e46,iron:0x865e46,brick:true}],[1,'window',{rim:0x865e46,iron:0x865e46,glass:0x282d30}],[1,'door',{rim:0x865e46,iron:0x865e46,glass:0x282d30}]],floors:{
+        }},
+    a106F3701x0:{wall:0x74746b,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,hood:0xe8b54d,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,pot:0.5}]],floors:{
+        }},
+    a106F3715x0:{wall:0x696562,ground:[[1,'hedge'],[1,'plain',{wall:0x484846}]],floors:{
+        2:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],
+        3:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{pipe:'right',rim:0x333939,iron:0x333939}]],
+        4:[[1,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{pipe:'right',rim:0x333939,iron:0x333939}]],
+        5:[[1,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]]}},
+    a106F3679x2:{wall:0x534d47,fittings:fit((p,L,h)=>{const c=L*.384,r=L*.239;
+for(let j=0;j<9;j++) for(let i=0;i<7;i++) {
+ const start=L*(i-(j%2)/2)/6,end=Math.min(L,start+L/6),a=Math.max(0,start);
+ if(end-a>.03)p((a+end)/2,end-a-.018,h*(.005+j*.1),h*(.098+j*.1),[0x585350,0x645f58,0x514d49][(i+j)%3],.063,.02);
+}
+p(L*.5,L*.999,h*.9,h*.997,0x393737,.123,.07);
+for(let j=-18;j<=18;j++){
+ const x=r*j/15,v=Math.sqrt(Math.max(0,r*r-x*x))+h*.434,u=Math.sqrt(Math.max(0,r*r*1.51-x*x))+h*.434;
+ if(Math.abs(j)<15) {
+ p(c+x,r/15-.002,.02,v,j%2?0x224961:0x283c48,.104,.023);
+ p(c+x,.023,.03,v,0x181f24,.149,.035);
+ for(let a=0;a<5;a++)p(c+x,.06,h*(.12+a*.088+.027*Math.sin(j)),h*(.14+a*.088+.027*Math.sin(j)),0x798678,.164);
+ }
+ p(c+x,r/15-.002,Math.abs(j)<15?v:.013,u,Math.abs(j)%4?0xb7aa99:0x877e73,.183,.075);
+}
+p(c,.23,h*.78,h*.95,0xc9bba9,.217,.059);}),ground:[[1,'plain',{brick:true}]],floors:{
+        }},
+    a106F4079x0:{wall:0xccc2b3,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,red:true,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',dry:true}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x438285,head:0.71}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.755}]]}},
+    a106F4093x0:{wall:0xc2b3a2,ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xae955e,iron:0xae955e,grill:'diamond'}],[1,'window',{rim:0xae955e,iron:0xae955e,grill:'diamond'}]],
+        3:[[1,'balcony',{rim:0x865e46,iron:0x865e46,ac:[0.245]}],[1,'balcony',{rim:0x865e46,iron:0x865e46,ac:[0.755]}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]]}},
+    a106F4100x0:{wall:0xb7ab99,ground:[[1,'door',{rim:0x333939,iron:0x333939}],[2,'shutter',{rim:0x40648a,iron:0x40648a}]],floors:{
+        2:[[1,'window',{rim:0xae955e,iron:0xae955e,grill:'fan'}],[1,'window',{rim:0xae955e,iron:0xae955e,grill:'vertical'}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'fan'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',dry:true}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}]],
+        5:[[1,'plain',{wall:0xd9d5cc}],[1,'stair',{wall:0xd9d5cc,rim:0x333939,iron:0x333939}]]}},
+    a106F4187x0:{wall:0xac786e,ground:[[1,'shutter',{rim:0x40648a,iron:0x40648a,hood:0xb9c0bf,head:0.71}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'stair',{rim:0x686a65,iron:0x686a65,hood:0x40648a,head:0.71}],[2,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]]}},
+    a106F4175x0:{wall:0xe2e1da,ground:[[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'hedge'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[2,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal',ac:[0.245,0.755]}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],
+        3:[[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}]],
+        4:[[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}]],
+        5:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[2,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}]],
+        6:[[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}]],
+        7:[[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597,cap:true}],[2,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597,cap:true}],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597,cap:true}]]}},
+    a106F4171x0:{wall:0xaa746b,ground:[[3,'window',{wall:0xbbbab4,rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[1,'stair',{wall:0xbbbab4,rim:0x333939,iron:0x333939}],[1,'door',{wall:0xbbbab4,rim:0x865e46,iron:0x865e46,red:true}]],floors:{
+        2:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'plain',{patch:[[0.1,0,0.105,1,0xc3c8ce],[0.3,0,0.105,1,0xc3c8ce],[0.5,0,0.105,1,0xb3bbc3],[0.7,0,0.105,1,0xc3c8ce],[0.9,0,0.105,1,0xc3c8ce]]}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],
+        3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',ac:[0.245,0.755]}]],
+        4:[[3,'balcony',{rim:0x40775a,iron:0x40775a,grill:'horizontal',hood:0x40775a,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}]]}},
+    a106F2509x0:{wall:0xe4e0d3,ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'hedge'],[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'hedge']],floors:{
+        2:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xa44737,iron:0xa44737,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        3:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xa44737,iron:0xa44737,glass:0x305165,pot:0.5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        4:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{wall:0xbd7766,rim:0xa44737,iron:0xa44737,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        5:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xa44737,iron:0xa44737,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        6:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        7:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        8:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        9:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        10:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        11:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],
+        12:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x305165,cap:true}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]]}},
+    a106F3598x0:{wall:0xac786d,ground:[[1,'plain',{wall:0xe4e1db,rim:0xe7e7df,iron:0xe7e7df,patch:[[0.5,0.091,0.993,0.004,0xc9baa7],[0.5,0.199,0.993,0.004,0xc9baa7],[0.5,0.307,0.993,0.004,0xc9baa7],[0.5,0.415,0.993,0.004,0xc9baa7],[0.5,0.523,0.993,0.004,0xc9baa7],[0.5,0.631,0.993,0.004,0xc9baa7],[0.5,0.739,0.993,0.004,0xc9baa7],[0.5,0.847,0.993,0.004,0xc9baa7],[0.5,0.955,0.993,0.004,0xc9baa7]]}],[1,'door',{wall:0xe4e1db,rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}]],floors:{
+        2:[[3,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',pot:0.5}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}]],
+        3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],
+        4:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        5:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]]}},
+    a106F3618x0:{wall:0x96594e,ground:[[1,'shutter',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0x333939,iron:0x333939}]],floors:{
+        2:[[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{pipe:'right',rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        3:[[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{pipe:'right',rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        4:[[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],
+        5:[[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x839597}]]}},
+    a106F4261x0:{wall:0xb0aca0,fittings:fit((p,L,h)=>{p(L/2,L*.666,.015,h*.91,0x656660,.04);
+for(let i=0;i<12;i++)p(L/2,L*(.66-i*.031),h*.015+i*.048,h*.015+(i+1)*.048,0x555354+i*0x040404,.051);
+p(.5*L,.304*L,.65,h*.54,0x23232a,.054);
+for(let x of [.19,.81])p(x*L,.23,.016,h*.91,0x212127,.184,.148);
+p(.5*L,.66*L,.82*h,.932*h,0x26252b,.194,.175);
+p(.5*L,.32,.837*h,.893*h,0x56ad82,.215,.018);
+for(let i=0;i<13;i++)p(L*(.211+i*.046),L*.046-.002,.88,.953,i%2?0xb44739:0xdddacf,.23,.07);}),ground:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[4,'plain'],[1,'hedge']],floors:{
+        }},
+    a106F4272x0:{wall:0x888482,ground:[[1,'plain',{pipe:'right'}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',pot:0.5}],[1,'stair',{rim:0x686a65,iron:0x686a65}]],floors:{
+        2:[[1,'plain',{pipe:'right',wire:true}],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid',ac:[0.5]}],[1,'stair',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],
+        3:[[1,'plain',{pipe:'right'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain'],[1,'stair',{pipe:'left',rim:0x686a65,iron:0x686a65}]],
+        4:[[1,'plain',{pipe:'right'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'stair',{rim:0x686a65,iron:0x686a65}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]]}},
+    a106F4266x0:{wall:0xa7a6a4,ground:[[1,'stair',{wall:0x74706e,rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'window',{wall:0x74706e,rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],floors:{
+        2:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71}]],
+        3:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid',hood:0x40775a,head:0.71}]],
+        4:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71}]],
+        5:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]]}},
+    a106F4194x0:{wall:0x434b40,fittings:fit((p,L,h)=>{const k=0x212129,a=0xb19657;
+p(L/2,.998*L,.01,h*.947,0x374943,.03);
+for(let i=0;i<31;i++){
+ const x=L*(.048+i*.03),y=h*(.85-.225*Math.pow((i-15)/15,2));
+ p(x,.042,.012,y,k,.106,.042);
+ p(x,L*.03-.001,y-.05,y+.03,k,.131,.03);
+ p(x,L*.03-.001,y-.27,y-.223,k,.131,.03);
+ p(x,.05,y+.04,y+.116,a,.118);
+ if(i%2)p(x,.108,y-.16,y-.078,a,.127);
+}
+for(let f of [.03,.5,.97])p(f*L,.113,.01,h*(f===.5?.87:.718),k,.16,.09);
+for(let f of [.39,.61])p(f*L,.045,h*.29,h*.55,a,.191,.03);
+for(let f of [.29,.55])p(.5*L,L*.22,h*f,h*f+.05,a,.194,.03);
+for(let i=-6;i<=6;i++){let b=.088*(7-Math.abs(i));p(.5*L+.051*i,.05,.42*h-b/2,.42*h+b/2,a,.207);}
+for(let f of [.947,.982])p(f*L,.147,h*.72,h*.763,0xaab5aa,.198,.062);}),ground:[[1,'plain']],floors:{
+        }},
+    a106F4120x0:{wall:0xd8d4c9,ground:[[1,'gate',{rim:0x333939,iron:0x333939,grill:'vertical',dry:true,hood:0xb9c0bf,head:0.71}],[1,'hedge'],[1,'door',{rim:0xa44737,iron:0xa44737,hood:0xb9c0bf,head:0.71}]],floors:{
+        2:[[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',ac:[0.755],hood:0xe8b54d,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],
+        3:[[3,'balcony',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.245],dry:true,hood:0xb9c0bf,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],
+        4:[[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5,hood:0x40775a,head:0.71}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x40775a,head:0.71}]]}},
+    a106F3638x0:{wall:0xd5d2ca,ground:[[1,'door',{wall:0xa67e51,rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[2,'window',{wall:0xa67e51,rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[1,'window',{wall:0xa67e51,rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{
+        2:[[1,'stair',{rim:0x333939,iron:0x333939,ac:[0.5]}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],
+        3:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xe8b54d,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xe8b54d,head:0.71}]],
+        4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],
+        5:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]]}},
+    a106F3880x0:{wall:0xc1b29e,ground:[[2,'shutter',{wall:0x686d68,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'door',{wall:0x525453,rim:0x865e46,iron:0x865e46}]],floors:{
+        2:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        4:[[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x305165}]],
+        5:[[1,'balcony',{rim:0x333939,iron:0x333939,pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]]}},
+    a106F4123x0:{wall:0xd4d2c9,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true,hood:0x438285,head:0.71}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',hood:0x438285,head:0.71}]],floors:{
+        2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],pot:0.5}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,pot:0.245}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],
+        3:[[1,'window',{rim:0x686a65,iron:0x686a65,grill:'fan',ac:[0.245]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'fan',ac:[0.5]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'fan'}]],
+        4:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]]}},
+    a106F4126x0:{wall:0xdddcd6,ground:[[1,'window',{rim:0x40648a,iron:0x40648a,grill:'vertical',hood:0x40648a,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0x438285,head:0.71}],[1,'window',{rim:0x40648a,iron:0x40648a,grill:'vertical'}]],floors:{
+        2:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',dry:true,hood:0x40775a,head:0.71}],[1,'stair',{wall:0x705e65,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],
+        3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{wall:0x705e65,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755]}]],
+        4:[[1,'balcony',{rim:0x333939,iron:0x333939,pot:0.5}],[1,'stair',{wall:0x705e65,rim:0xb9c0bf,iron:0xb9c0bf}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}]]}},
+    a106F3646x0:{wall:0xd1c5ba,ground:[[1,'door',{rim:0x40648a,iron:0x40648a,dry:true,hood:0x40775a,head:0.71}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',dry:true,hood:0x40775a,head:0.71}]],floors:{
+        2:[[2,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[1,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]],
+        3:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',ac:[0.245],hood:0x40775a,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',ac:[0.5],hood:0x40775a,head:0.71}]],
+        4:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}]],
+        5:[[2,'window',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}]],
+        6:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71}]]}},
+    a106F3641x0:{wall:0xd2c9bd,fittings:fit((p,L,h)=>{for(let x of [.215,.597,.953])p(x*L,.145,.01,h*.706,0x882924,.17,.085);
+p(.589*L,L*.733,.036,.105,0x9c4942,.237,.19);
+p(.587*L,.45,h*.571,h*.69,0xe68234,.252,.112);
+for(let i=0;i<5;i++)p(.086*L,.405,h*(.19+i*.077),h*(.248+i*.077),0xa5aaa3,.18,.041);
+for(let i=0;i<5;i++)p(.086*L,.185,h*(.217+i*.077),h*(.236+i*.077),0x4d7661,.209);}),ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[2,'door',{rim:0xa44737,iron:0xa44737,glass:0x282d30}],[2,'window',{rim:0xa44737,iron:0xa44737,glass:0x282d30,pot:0.245}]],floors:{
+        2:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{pipe:'right',rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],
+        3:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}]],
+        4:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5,hood:0x333939,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5,hood:0x333939,head:0.71}]],
+        5:[[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.5]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}]],
+        6:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]]}},
+  };
+}
+// B 區。由 nhLaneC91.rows 展開，各樓從街上看由左至右。
+function nhLaneB106Plans() {
+  // 分格由街上所見左向右。一樓細節的高度、進深以公尺計。
+  function parts(draw) {
+    return (G,H)=>{
+      const L=G.L;
+      function p(x,w,b,t,c,v,d=0) {
+        const rgb=[c>>16&255,c>>8&255,c&255];
+        if(d) G.box((1-x)*L,v-d/2,w*L,d,b,t,rgb);
+        else G.face((1-x)*L,v,w*L,b,t,rgb);
+      }
+      draw(p,H,L);
+    };
+  }
+  // 雙片玻璃、抽屜、把手。每個店格的位置和陳列另定。
+  function pane(p,x,w,metal,glass){
+    p(x,w,.04,2.52,glass,.123);
+    for(const u of [-.49,0,.49])p(x+w*u,.009,.043,2.52,metal,.151,.026);
+    for(const y of [.08,2.15,2.46])p(x,w,y,y+.043,metal,.159);
+    p(x+w*.046,.006,.88,1.27,0xbcb3a4,.195,.034);
+  }
+  function board(p,x,w,y,h,bg,fg,n){
+    p(x,w,y,y+h,bg,.204,.03);
+    for(let i=0;i<n;i++){let t=y+h*(.12+i*.77/n);p(x,w*(i%3?.76:.53),t,t+.036,fg,.214)}
+  }
+  const fit79x3=parts((p,h)=>{
+    p(.318,.304,.05,h-.1,0x25262b,.103);
+    pane(p,.297,.21,0x383735,0x16272c);
+    p(.33,.29,h-.39,h-.28,0x898b86,.75,.64);
+    for(let j=0;j<3;j++)p(.64+.126*j,.117,.21,1.15,0xabbab9,.192);
+  });
+  const fit79x2=parts((p,h)=>{
+    pane(p,.53,.64,0xe2dfcd,0x364344);
+    for(let i=0;i<4;i++)board(p,.104+.056*i,.048,1.91,.24,[0x849b78,0xe1bd73][i%2],0xfaf0cb,2);
+    for(let j=0;j<3;j++)p(.865,.19,.45+.36*j,.65+.36*j,[0xb7966a,0x728b73,0xc6c48d][j],.203);
+  });
+  const fit4397x0=parts((p,h)=>{
+    pane(p,.5,.89,0x292922,0x223438);
+    p(.268,.31,.16,1.02,0x766453,.239,.077);
+    for(let j=0;j<3;j++)p(.276,.267,.28+j*.22,.4+j*.22,0xb1915c,.251);
+    board(p,.8,.143,.09,1.32,0x246951,0xe5d7aa,4);
+  });
+  const fit3241x1=parts((p,h)=>{
+    pane(p,.27,.44,0x634820,0x332519);
+    for(let x of [.2,.34])p(x,.019,.24,1.93,0xa52d1e,.224);
+    for(let j=0;j<5;j++)for(let i=0;i<12;i++)p((i<6?.05:.248)+.019*i,.015,.29+j*.32,.566+j*.32,[0x9f3a26,0xb98b42,0x827345,0xc9ad5b][(i+j)%4],.274);
+    p(.27,.425,2.03,2.44,0xccb573,.276);
+    p(.747,.426,.04,1.,0x97613d,.356,.12);
+    p(.747,.437,1,1.09,0x312b2a,.385,.18);
+    board(p,.58,.07,1.15,1.03,0x302724,0xe5b780,6);
+    for(let j=0;j<4;j++)p(.68+j*.065,.052,1.13,1.32,0x996132,.324);
+  });
+  const fit4573x0=parts((p,h)=>{
+    board(p,.374,.257,.26,2.4,0xe5e3d8,0x42597a,8);
+    p(.497,.048,.31,2.27,0xa74937,.237);
+    for(let i=0;i<3;i++){
+      p(.31+i*.08,.065,.05,.29,0x9ba69e,.346);
+      p(.31+i*.08,.073,.29,.87-i*.16,0x445d31,.357);
+    }
+  });
+  const fit4369x3=parts((p,h)=>{
+    pane(p,.30,.40,0xa5b1b2,0x434842);pane(p,.74,.42,0xbabcb8,0x2e3e42);
+    for(let i=0;i<4;i++)for(let j=0;j<[3,2,1,2][i];j++){
+      let x=[.12,.23,.76,.88][i],y=.04+j*.39;
+      p(x,.104,y,y+.37,0xc59b72,.32,.18);
+      p(x,.02,y,y+.37,0xe4c79d,.335);
+    }
+    p(.5,.99,2.21,2.36,0xb52129,.26,.13)
+  });
+  const fit4389x1=parts(p=>{
+    p(.5,.98,2.09,2.35,0x225788,.25,.08);
+    for(let j=0;j<15;j++)p(.06+.062*j,.032,2.13,2.28,0xc6ba70,.27);
+    pane(p,.62,.22,0x545959,0x474a4c);
+    for(const x of [.097,.31,.77,.937])p(x,.023,.05,2.12,0x363735,.27,.08);
+  });
+  const fit2379x0=parts(p=>{
+    p(.5,.97,2.42,2.62,0x728f82,.26,.11);
+    for(let j=0;j<12;j++)p(.06+j*.08,.012,2.62,2.82,0x555553,.168);
+    for(const x of [.32,.38])board(p,x,.023,.51,1.83,0xe9b544,0x973322,6);
+    board(p,.58,.104,.98,.57,0xd5d3ce,0x344762,4);
+  });
+  const fit1114x0=parts(p=>{
+    pane(p,.16,.23,0x9a9389,0x36393d);
+    pane(p,.55,.25,0x805744,0x4d4842);
+    pane(p,.845,.22,0x4b3930,0x343537);
+    for(const x of [.32,.36,.40])for(let j=0;j<4;j++)board(p,x,.038,.65+j*.24,.22,0xb3aaa1,0x544f47,1);
+    board(p,.6,.068,.16,1.06,0x436447,0xe3d6b1,5);
+    board(p,.81,.081,1.02,.59,0xe0dcc6,0x51925d,3);
+    for(const x of [.44,.68,.71,.95])p(x,.014,.03,2.21,0x734630,.216,.07);
+  });
+  const fit2914x0=parts(p=>{
+    p(.5,.97,2.12,2.3,0x406b52,.274,.15);
+    for(let i=0;i<6;i++)p(.21+.11*i,.061,1.91,2.04,0x344644,.224);
+  });
+  const fit744x1=parts(p=>{
+    pane(p,.35,.166,0x745039,0x433c2d);
+    pane(p,.867,.19,0xa7aaa2,0x384245);
+    board(p,.48,.079,.12,1.72,0xf0daca,0x9d4c39,6);
+    p(.27,.48,2.17,2.31,0x93876b,.29,.09);
+    for(let j=0;j<24;j++)p(.05+.019*j,.012,2.11-(j*j%7)*.075,2.32,0x596843,.302);
+  });
+  const fit782x0=parts(p=>{
+    pane(p,.874,.15,0x716358,0x313538);
+    board(p,.769,.046,.33,1.3,0xd7cd91,0x193059,4);
+    for(const x of [.34,.51])p(x,.012,.07,2.21,0x8f744c,.252,.1)
+  });
+  const fit3881x1=parts((p,H)=>{
+    for(let j=0;j<14;j++)p(.5,.986,1.65+j*.125,1.76+j*.125,[0x75564d,0x695448,0x805d50][j%3],.225);
+    for(let j=0;j<=4;j++)p(.025+j*.237,.016,1.60,3.42,0x353538,.24,.052)
+  });
+  const fit788x3=parts(p=>{
+    for(const x of [.18,.66]){
+      p(x,.27,.09,2.15,0x292e32,.175);
+      for(const z of [-1,1])p(x+z*.115,.013,.12,2.02,0xae5535,.193,.04);
+      p(x,.201,.25,.57,0x3e444a,.21,.076)
+    }
+    p(.5,.972,2.13,2.39,0x264059,.23,.085);
+  });
+  const fit788x0=parts(p=>{
+    p(.26,.49,2.1,2.37,0x466b5e,.29,.09);
+    for(const x of [.137,.365,.86]){
+      p(x,.194,.09,2.04,0x25292c,.16);
+      p(x,.1,.13,.65,0x4a5559,.207,.075);
+      for(const d of [-1,1])p(x+d*.042,.014,.52,.61,0xb2bcba,.217)
+    }
+    for(let i=0;i<4;i++)board(p,.524,.025,.42+i*.25,.21,0x9c9f9e,0x383d40,1)
+  });
+  const fit716x0=parts(p=>{
+    pane(p,.18,.205,0xa99081,0x524e40);pane(p,.452,.254,0xbdb9ac,0x364955);pane(p,.887,.16,0x548057,0x405750);
+    for(let j=0;j<6;j++)board(p,.09+.039*j,.035,.05,.61+(j%3)*.19,[0xeaceaf,0xbd663d,0x7d9466][j%3],0xeee4d1,4);
+    board(p,.357,.044,.07,1.26,0xcf3e36,0xecece8,6);
+    board(p,.751,.047,.02,1.89,0x417a4c,0xecece8,5);
+  });
+  const fit824x0=parts(p=>{
+    for(let j=0;j<5;j++)p(.04+j*.056,.025,.77+j*.16,.889+j*.16,0x45423d,.23,.072);
+    board(p,.851,.228,2.05,.29,0x242422,0xd43926,2)
+  });
+  const fit628x5=parts(p=>{
+    for(let i=1;i<80;i++)if(i<43||i>62)p(i/80,.0042,.05,3.38,0xaa754f,.33,.088);
+    for(const y of [.65,1.42,2.17,3.06])p(.28,.525,y,y+.063,0x85603e,.341)
+  });
+  const fit770x0=parts(p=>{
+    pane(p,.383,.189,0x604834,0x343637);pane(p,.63,.205,0x26262b,0x433c35);
+    for(const x of [.288,.495,.735])p(x,.018,.04,2.32,0x42292b,.23,.073);
+    for(const x of [.339,.475])board(p,x,.009,.91,.66,0xa12e27,0xe3a061,4);
+    for(let j=0;j<4;j++)board(p,.569+.041*j,.033,.15,.55+j*.1,0xae8559,0xdab695,3)
+  });
+  const fit646x4=parts((p,h)=>{
+    p(.4,.74,.035,2.58,0xcb8747,.16);
+    for(let j=0;j<22;j++)p(.4,.74,.11+.11*j,.132+.11*j,0x905635,.17);
+    p(.5,.96,2.37,2.49,0x375c41,.387,.35);
+    board(p,.8,.061,.08,2.28,0x692e2a,0xeadacc,9);
+    p(.91,.132,.15,1.11,0x633834,.236);
+  });
+  const fit4413x0=parts((p,h)=>{
+    pane(p,.34,.56,0x524638,0x252122);
+    pane(p,.83,.295,0x6c675e,0x302f2c);
+    p(.83,.3,1.09,1.15,0xe4b758,.179);
+    p(.665,.16,.04,2.5,0xba9f8b,.399,.323);
+    for(let j=0;j<5;j++)p(.602+.03*j,.013,.14,2.49,0x84695b,.408);
+    p(.666,.22,.02,.35,0x9e8573,.423,.37);
+    p(.83,.30,2.32,2.41,0x972b24,.191);
+  });
+  const fit4651x0=parts((p,h)=>{
+    for(let j=0;j<6;j++)for(let i=0;i<8;i++)p(.0625+i*.125,.12,.07+.29*j,.34+.29*j,[0x735a49,0x7c5f52,0x674f45][(j+i)%3],.183);
+    p(.5,.98,1.84,2.05,0x485832,.191,.15);
+    for(let i=0;i<3;i++)p(.12+i*.38,.078,2.08,h,0xbaa995,.14,.09);
+  });
+  const fit73x15=parts((p,h)=>{
+    pane(p,.337,.38,0x372f26,0x2a3129);
+    pane(p,.731,.30,0x191f23,0x212626);
+    board(p,.171,.04,.35,1.46,0x294732,0xebddab,5);
+    p(.634,.062,.06,2.02,0x956d4b,.197);
+    board(p,.69,.04,.23,1.66,0x1e2529,0xecdbba,8);
+    for(let j=0;j<6;j++)p(.216+.045*j,.008,2.03,2.14,0xe0b764,.185);
+    for(let j=0;j<3;j++)p(.78+j*.039,.029,.34,.85,0x141516,.2);
+  });
+  const fit1036x0=parts((p,h)=>{
+    pane(p,.495,.26,0x212328,0x363634);
+    p(.495,.257,2.11,2.52,0x2c2c2d,.213);
+    pane(p,.84,.257,0x666461,0x2d383b);
+    board(p,.922,.053,.14,1.54,0x315747,0xe5e9d5,7);
+    for(let j=0;j<4;j++)p(.755,.071,.39+j*.352,.679+j*.352,[0x9c6759,0x8caba5,0xc6c0ab,0x628b99][j],.201);
+  });
+  const fit4658x0=parts((p,h)=>{
+    pane(p,.5,.89,0x2c2b29,0x222829);
+    for(let x of [.235,.76])board(p,x,.066,.88,1.17,0xa52824,0xd4a274,5);
+    p(.5,.99,2.55,2.69,0x677a75,.67,.59);
+  });
+  const fit2586x0=parts((p,h)=>{
+    p(.5,.94,.05,2.59,0x171c1d,.162);
+    for(let i=0;i<4;i++)p(.4+i*.067,.013,.09,1.31+.21*i,0x51534d,.17);
+    for(let x of [.14,.86]){
+      pane(p,x,.195,0x959388,0x42534e);
+      board(p,x,.127,.36,1.12,0x973d36,0xd9c695,4);
+    }
+    p(.5,.96,2.43,2.58,0x244388,.293,.12);
+  });
+  const fit95x3=parts((p,h)=>{
+    pane(p,.129,.203,0x533c31,0x221f21);
+    pane(p,.502,.291,0x424846,0x283638);
+    pane(p,.828,.23,0x383b3f,0x212125);
+    for(let j=0;j<3;j++)p(.5,.217,2.19+j*.08,2.247+j*.08,[0x397652,0xd16a2b,0xb33935][j],.218);
+    for(let i=0;i<4;i++)board(p,.388+.023*i,.021,.19+.09*(i%2),.69,[0x8ab5b7,0xd2cfa4][i%2],0x5a4543,4);
+    p(.824,.15,2.52,2.65,0x667575,.38,.33);
+    for(let i=0;i<4;i++)p(.814,.174,.02+i*.09,.104+i*.09,0x7a6354,.499-i*.09,.1);
+  });
+  const fit2592x0=parts((p,h)=>{
+    p(.5,.72,.02,h-.44,0x282324,.18);
+    p(.5,.704,2.32,2.6,0x6b5b55,.21);
+    for(let j=0;j<8;j++)p(.244+j*.071,.031,2.36,2.54,0x893632,.22);
+    for(let x of [.12,.88])for(let j=0;j<3;j++)p(x,.18,.48+j*.98,.61+j*.98,0x955e4a,.234);
+  });
+  const fit1513x1=parts((p,h)=>{
+    pane(p,.50,.244,0x201916,0x44382b);
+    p(.451,.134,.11,2.16,0xb6b0a6,.183);
+    board(p,.165,.215,1.82,.50,0xb78b42,0x862e24,3);
+    p(.5,.241,2.12,2.51,0x88827b,.219);
+    for(let x of [.77,.883])for(let y of [.65,1.57])for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      p(x+.04*Math.cos(a),.011,y+.311*Math.sin(a),y+.311*Math.sin(a)+.067,0xb5964c,.223);
+    }
+  });
+  const fit3983x0=parts((p,h)=>{
+    p(.28,.424,.02,2.53,0x252527,.112);
+    for(let i=0;i<4;i++)for(let j=0;j<11;j++)p(.12+.105*i,.095,.05+j*.224,.244+j*.224,0x986034,.154,.019);
+    for(let j=0;j<4;j++)p(.505,.95,h-.65+.14*j,h-.55+.14*j,0x292a2c,.261,.12);
+  });
+  const fit2643x1=parts((p,h)=>{
+    p(.5,.94,h-1.21,h-1.06,0x27806b,.83,.65);
+    for(const u of [.44,.78]){
+      p(u,.018,.04,1.02,0x474847,.45,.056);
+      p(u,.146,1.02,1.09,0xb39872,.55,.36);
+    }
+    board(p,.577,.078,1.5,.31,0xbfa265,0x50251b,3);
+  });
+  const fit3423x0=parts((p,h)=>{
+    p(.323,.61,h-1.31,h-1.06,0xb53f40,.712,.562);
+    p(.301,.56,.06,.98,0x716963,.31,.15);
+    for(const u of [.136,.514]){
+      p(u,.061,1.51,2.08,0xd14739,.294,.097);
+      p(u,.045,2.08,2.16,0x443129,.29);
+    }
+    for(let i=0;i<3;i++)board(p,.719+i*.09,.08,1.79,.42,0x834029,0xe7c9a5,3);
+  });
+  const fit3086x3=parts((p,h)=>{
+    p(.844,.091,1.72,2.28,0xcfc6b7,.244,.132);
+    for(let i=0;i<7;i++)p(.84,.058,1.78+i*.06,1.808+i*.06,0x5e5342,.26);
+    p(.84,.113,2.35,2.41,0xc4afa4,.41,.329);
+    p(.51,.914,1.51,1.56,0xe3ceab,.13);
+  });
+  const fit2506x0=parts((p,h)=>{
+    pane(p,.47,.71,0xe7bd5c,0x213e71);
+    for(let j=0;j<8;j++)p(.5,.93,1.83+j*.062,1.888+j*.062,0xd59935,.253,.025);
+    p(.814,.145,.95,1.49,0x254f8c,.184);
+  });
+  const fit305x11=parts((p,h)=>{
+    p(.915,.014,.21,h-.05,0xb4a393,.076,.04);
+    p(.672,.075,.03,.37,0x85806c,.104,.073);
+    p(.825,.123,1.49,1.84,0x307258,.084,.02);
+  });
+  const fit2135x0=parts((p,h)=>{
+    p(.5,.92,.77,.91,0xe0ad4d,.24,.086);
+    for(const u of [.17,.49,.81]){
+      p(u,.093,.61,.932,0xc69846,.26);
+      p(u,.065,.81,.88,0x3c3124,.28);
+    }
+  });
+  const fit3428x0=parts((p,h)=>{
+    pane(p,.30,.47,0xe1d8c3,0x3f3b37);
+    p(.74,.018,.1,2.52,0xc9632b,.196,.07);
+    p(.401,.77,h-1.31,h-1.07,0x458c4f,.73,.625);
+    for (const y of [.2,1.47]){
+      p(.625,.174,y,y+.78,0xc7beb3,.265,.17);
+      for(let i=0;i<8;i++)p(.612,.12,y+.092+i*.078,y+.126+i*.078,0x545049,.28);
+    }
+    board(p,.32,.23,.88,.65,0xb78352,0x493c2b,4);
+  });
+  const fit2013x2=parts((p,h)=>{
+    for(const u of [.052,.948])p(u,.083,.02,h-.48,0xb73f37,.192,.082);
+    p(.5,.971,h-.61,h-.46,0xac372d,.289,.201);
+    p(.941,.044,1.78,1.88,0x2b8b6b,.203);
+  });
+  const fit992x2=parts((p,h)=>{
+    for (const u of [.569,.733,.897]){
+      p(u,.123,h-.97,h-.17,0xd4cdb8,.262,.141);
+      for(let j=0;j<9;j++)p(u,.088,h-.9+j*.072,h-.866+j*.072,0x56575a,.28);
+    }
+  });
+  const fit247x1=parts((p,h)=>{
+    p(.762,.319,.59,3.04,0x2d3641,.17);
+    for(let i=0;i<16;i++)p(.762,.321,.61+i*.151,.69+i*.151,0xb9bdbb,.199,.022);
+    p(.762,.008,.59,3.04,0x999e9e,.219);
+  });
+  const fit310x1=parts((p,h)=>{
+    p(.084,.035,1.35,1.98,0x847e71,.135,.1);
+    p(.266,.005,.05,2.8,0x9e9789,.105,.045);
+    board(p,.947,.042,1.91,.38,0x277362,0xe6e8dc,3);
+    p(.953,.053,.12,.78,0xe8e5dc,.081);
+  });
+  const fit3302x1=parts((p,h)=>{
+    p(.14,.047,2.62,3.13,0x80796d,.163,.119);
+    p(.15,.01,.08,2.62,0xaaa39a,.13,.05);
+    p(.94,.012,.08,2.59,0xa5aaa7,.131,.06);
+    p(.93,.033,2.64,2.8,0xeeeae2,.26,.21);
+    board(p,.26,.092,1.45,.44,0xdedac5,0xad6d46,3);
+  });
+  const fit340x7=parts((p,h)=>{
+    p(.21,.4,2.56,3.19,0x35414c,.47,.32);
+    p(.5,.056,1.1,1.56,0xa42925,.221);
+    p(.822,.34,2.52,3.28,0x2e2e33,.43,.22);
+    pane(p,.9,.16,0x212429,0x242d2e);
+    for(const x of [.30,.38,.81,.94]){
+      p(x,.037,.05,.58,0x9a8576,.62,.33);
+      p(x,.056,.54,1.03,0x516739,.66,.42);
+    }
+  });
+  const fit1739x0=parts((p,h)=>{
+    for(const x of [.13,.86]){
+      p(x,.015,.13,2.8,0x928575,.09,.05);
+      p(x,.022,2.75,2.89,0x706b62,.173,.113);
+      board(p,x+(x<.5?.071:-.071),.059,1.91,.43,0xc6958e,0x8c5651,3);
+    }
+    board(p,.67,.036,2.02,.45,0x355b96,0xeff1ee,2);
+  });
+  const fit259x0=parts((p,h)=>{
+    p(.66,.62,2.95,3.08,0x476c58,.76,.62);
+    p(.661,.616,3.08,3.28,0xc7bdb4,.79,.7);
+    p(.636,.057,3.1,3.26,0xb9785c,.812);
+    p(.56,.028,1.83,2.56,0xbdbab0,.39,.35);
+    for(let j=0;j<7;j++)p(.557,.018,1.91+j*.076,1.94+j*.076,0x605e55,.405);
+    board(p,.721,.014,1.86,.31,0x467466,0xd5d8d6,2);
+    p(.739,.009,.56,1.24,0xbf493d,.304,.18);
+  });
+  return {
+    b106F79x3:{wall:0xc4b7b0,glass:0x8db8c3,fittings:fit79x3,ground:[[1,'shutter',{ac:[.5]}],[2,'door',{rim:0x32383b,iron:0x32383b}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:6}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:8}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7}]]}},
+    b106F79x2:{wall:0xb7a39d,fittings:fit79x2,glass:0x90bac3,ground:[[1,'door',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]]}},
+    b106F4397x0:{wall:0x829fa8,glass:0x83b3ce,band:0x455866,fittings:fit4397x0,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        11:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]]}},
+    b106F1216x0:{wall:0x71818c,band:0x404d5a,glass:0x778fae,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:7,glass:0x84a7a5}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]]}},
+    b106F3473x0:{wall:0xb6a69b,base:0x806d60,glass:0x456458,ground:[[3,'shutter',{rim:0xe8e7df,iron:0xe8e7df}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'fan'}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]]}},
+    b106F1935x0:{wall:0xd5d0c3,ground:[[1,'window',{rim:0x87634b,iron:0x87634b,grill:'horizontal',hood:0xd6b058}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',hood:0x457961}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,ac:[.5]}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3241x1:{wall:0xb76d52,fittings:fit3241x1,ground:[[3,'door',{rim:0x32383b,iron:0x32383b}],[2,'door',{rim:0x87634b,iron:0x87634b}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,blinds:true}]],
+        3:[[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}]],
+        4:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F3208x3:{wall:0xb6afa3,ground:[[2,'door',{rim:0xe8e7df,iron:0xe8e7df}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'shutter',{ac:[.5]}]],
+      floors:{2:[[2,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond',ac:[.25]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}]],
+        3:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[2,'bay',{rim:0x98483d,iron:0x98483d,grill:'horizontal'}]],
+        4:[[2,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}]],
+        5:[[2,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[2,'balcony',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F3502x0:{wall:0xaaaa9e,ground:[[1,'shutter',{rim:0x32383b,iron:0x32383b,hood:0x457961}]],
+      floors:{2:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}]],
+        4:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,dry:true}]],
+        5:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df}]]}},
+    b106F3771x1:{wall:0x85868a,ground:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',ac:[.5]}],[1,'plain'],[1,'door',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',wall:0xbbc1c1}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',wall:0xbbc1c1}]]}},
+    b106F4720x0:{wall:0xae7469,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,blinds:true}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond',dry:true}]],
+        3:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75],dry:true}]],
+        4:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]],
+        5:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F3071x3:{wall:0xe3dfd3,ground:[[3,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[4,'bay',{rim:0x98483d,iron:0x98483d,grill:'vertical',dry:true}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        3:[[4,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',pot:.5}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        4:[[4,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961,dry:true}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F4573x0:{wall:0xbfb6a5,fittings:fit4573x0,ground:[[1,'acRack'],[1,'plain'],[2,'shutter',{ac:[.5]}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,glass:0x669a88}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F314x4:{wall:0xd3d1c7,ground:[[1,'gate',{rim:0x32383b,iron:0x87634b}],[2,'gate',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'fan'}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        4:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75],hood:0x457961}]]}},
+    b106F523x2:{wall:0xc2c5c4,base:0x545559,glass:0x8aa7b7,ground:[[1,'hedge'],[1,'gate',{rim:0x87634b,iron:0x87634b,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3507x3:{wall:0xaaa8a0,ground:[[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]],
+      floors:{2:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961,wall:0x9ab5bf}]],
+        4:[[1,'plain']],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F2449x0:{wall:0xd2d0c7,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'door',{rim:0x32383b,iron:0x32383b,red:true}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25],grill:'vertical'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'grid'}]]}},
+    b106F2927x1:{wall:0xc4afa0,base:0x514747,glass:0x578185,ground:[[3,'gate',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'entry',{rim:0x87634b,iron:0x87634b}]],
+      floors:{2:[[2,'window',{rim:0x87634b,iron:0x87634b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b,n:1}]],
+        3:[[2,'window',{rim:0x87634b,iron:0x87634b,n:2}],[1,'window',{rim:0x87634b,iron:0x87634b,n:1}]],
+        4:[[2,'window',{rim:0x87634b,iron:0x87634b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b,n:1}]]}},
+    b106F4456x1:{wall:0xcca39c,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+      floors:{2:[[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[3,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961}]],
+        3:[[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[3,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical',n:2}]],
+        4:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'bay',{rim:0x32383b,iron:0x32383b,ac:[.75]}]],
+        5:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]]}},
+    b106F4369x3:{wall:0xbdb9b1,fittings:fit4369x3,ground:[[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}],[1,'acRack',{wall:0xb75a41}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab,ac:[.25,.75]}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}],[1,'acRack',{wall:0xba5542}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab,ac:[.75]}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{wall:0xaf5040}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F3896x0:{wall:0xb4b4aa,ground:[[1,'hedge'],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',ac:[.75]}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]]}},
+    b106F2674x0:{wall:0x989ea9,ground:[[1,'plain',{wall:0xc3c5c5}]],
+      floors:{2:[[1,'plain',{wall:0xc2c3c4}]],
+        3:[[1,'plain'],[1,'wing']],
+        4:[[1,'plain'],[1,'wing']],
+        5:[[1,'plain'],[1,'wing']]}},
+    b106F1267x3:{wall:0xd1c6b3,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'entry',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true,wall:0x963d28}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,grill:'horizontal'}],[1,'stair',{rim:0x32383b,iron:0x32383b,wall:0x754d46}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}]],
+        3:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'stair',{rim:0x32383b,iron:0x32383b,wall:0x84544b}],[1,'bay',{rim:0x98483d,iron:0x98483d,hood:0x457961,pot:.5}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b}],[1,'stair',{rim:0x32383b,iron:0x32383b,wall:0x72493e}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,blinds:true}],[1,'stair',{rim:0x32383b,iron:0x32383b,wall:0x805850}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'fan'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F2119x0:{wall:0xc99d91,ground:[[1,'screen',{rim:0x87634b,iron:0x87634b}],[1,'gate',{rim:0x87634b,iron:0x87634b,grill:'diamond'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',wall:0x828789}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',wall:0x8b969e}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}]],
+        4:[[1,'bay',{rim:0x87634b,iron:0x87634b,n:5}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,n:4}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        6:[[1,'bay',{rim:0x87634b,iron:0x87634b,n:5}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        7:[[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F1936x3:{wall:0xcecab6,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'acRack']],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'plain']],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'plain']],
+        4:[[1,'window',{rim:0x87634b,iron:0x87634b,ac:[.25,.75]}],[1,'window',{rim:0x87634b,iron:0x87634b}],[1,'plain']],
+        5:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}],[1,'plain']]}},
+    b106F4389x1:{wall:0xb8b9b4,fittings:fit4389x1,ground:[[2,'door',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0x32383b,iron:0x32383b}]]},
+    b106F2379x0:{wall:0xcbbba6,fittings:fit2379x0,ground:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0x87634b,iron:0x87634b}]]},
+    b106F2484x3:{wall:0x805448,ground:[[1,'plain',{hood:0x457961}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x457961}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid',red:true}]],
+      floors:{2:[[3,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:2,hood:0x457961}],[1,'plain']],
+        3:[[1,'plain']],
+        4:[[1,'plain',{wall:0x885f51}]]}},
+    b106F3287x0:{wall:0xcbbda7,ground:[[1,'hedge'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'acRack'],[1,'window',{rim:0x87634b,iron:0x87634b,blinds:true}]],
+        3:[[1,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}]],
+        4:[[1,'plain'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:1}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        6:[[1,'acRack'],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        7:[[1,'plain'],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F2755x3:{wall:0xd0c9bd,ground:[[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0x32383b,iron:0x32383b,hood:0xd6b058}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.75],wall:0x96564c}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5],wall:0x955d53}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}]],
+        4:[[1,'balcony',{rim:0x32383b,iron:0x32383b,hood:0x457961,wall:0x845656}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid',wall:0x8e5956}],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.5]}],[1,'balcony',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F1114x0:{wall:0xc7bfaf,fittings:fit1114x0,ground:[[3,'door',{rim:0x32383b,iron:0x32383b}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'door',{rim:0x87634b,iron:0x87634b}],[3,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x666769}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961,grill:'grid'}],[3,'window',{rim:0x87634b,iron:0x87634b,glass:0x9fbbb1}]],
+        3:[[3,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x65656b}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}],[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x61646a}],[3,'bay',{rim:0x87634b,iron:0x87634b}],[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F576x5:{wall:0xd8917c,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[1,'acRack']],
+      floors:{2:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[2,'plain']],
+        3:[[1,'plain',{wall:0xe1c6bf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:1}],[1,'plain']],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[2,'plain']],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[2,'plain']],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']],
+        7:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']],
+        9:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']]}},
+    b106F3675x3:{wall:0x8c5042,base:0x696469,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'fan'}]],
+      floors:{2:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'balcony',{rim:0x87634b,iron:0x87634b,pot:.5}]],
+        5:[[1,'balcony',{rim:0x87634b,iron:0x87634b,pot:.5}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        6:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        7:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        8:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        9:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        10:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        11:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        12:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]]}},
+    b106F538x1:{wall:0x8c5145,base:0x696469,ground:[[1,'plain'],[1,'hedge']],
+      floors:{2:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}]],
+        3:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        4:[[1,'balcony',{rim:0x87634b,iron:0x87634b,pot:.5}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'balcony',{rim:0x87634b,iron:0x87634b,pot:.5}]],
+        6:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}]],
+        7:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        8:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        9:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        10:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        11:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}]],
+        12:[[1,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F2914x0:{wall:0x955449,fittings:fit2914x0,ground:[[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'bay',{rim:0x32383b,iron:0x32383b,ac:[.25]}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'grid'}]],
+        5:[[1,'bay',{rim:0x87634b,iron:0x87634b,glass:0x66a399}]],
+        6:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}]],
+        7:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}]]}},
+    b106F287x7:{wall:0xd6d5d1,base:0xbc8774,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'door',{rim:0x87634b,iron:0x87634b}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'fan'}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5],wall:0xb98677}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'window',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        4:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}]],
+        6:[[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0x87634b,iron:0x87634b}]],
+        7:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        8:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        9:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F744x1:{wall:0xd7d4c7,fittings:fit744x1,ground:[[3,'door',{rim:0x87634b,iron:0x87634b}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}],[2,'door',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'acRack'],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        3:[[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'acRack'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}]],
+        4:[[3,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,pot:.5}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[3,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F1218x0:{wall:0xbcaea4,base:0x3d3937,glass:0x6696a2,ground:[[1,'hedge'],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2,blinds:true}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2,blinds:true}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2,blinds:true}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2,blinds:true}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]]}},
+    b106F1014x0:{wall:0xc7c5be,band:0xb45d43,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',pot:.5}],[1,'gate',{rim:0x98483d,iron:0x98483d,grill:'vertical'}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',ac:[.25]}],[1,'stair',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25]}],[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961,pot:.5}],[1,'stair',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'balcony',{rim:0x32383b,iron:0x32383b,ac:[.5],dry:true}],[1,'stair',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x8eb4ab}],[1,'bay',{rim:0x32383b,iron:0x32383b,n:5}],[1,'stair',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3151x0:{wall:0xad906e,ground:[[1,'shutter',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,dry:true}]],
+        4:[[1,'bay',{rim:0x98483d,iron:0x98483d,grill:'horizontal'}]],
+        5:[[1,'plain']]}},
+    b106F925x0:{wall:0xc88b79,glass:0x7ea49b,ground:[[1,'gate',{rim:0x98483d,iron:0x98483d,hood:0x457961}],[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'hedge']],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,blinds:true}],[2,'window',{rim:0xe8e7df,iron:0xe8e7df,wall:0xdbc8b2}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,blinds:true}],[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,blinds:true}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0xd1d2ca}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'plain'],[1,'plain']]}},
+    b106F782x0:{wall:0xb69870,fittings:fit782x0,glass:0x51788f,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'grid'}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,arch:true}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,pot:.5}],[1,'window',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x8eb4ab}]]}},
+    b106F2002x1:{wall:0x994e3c,glass:0x638482,ground:[[1,'shutter',{rim:0x87634b,iron:0x87634b}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F1030x0:{wall:0x354958,base:0xb8a283,glass:0x345671,band:0x869698,ground:[[1,'hedge'],[1,'plain'],[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4,wall:0xc2ac91}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:8}]]}},
+    b106F3479x0:{wall:0x35485c,glass:0x53738a,band:0x253346,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'entry',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5,blinds:true}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        11:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]]}},
+    b106F917x0:{wall:0xbc9585,base:0x9d7157,glass:0x8daeb0,ground:[[1,'plain'],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'shutter',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]],
+        4:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        6:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        7:[[1,'plain'],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        8:[[1,'plain'],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']]}},
+    b106F658x1:{wall:0xc1bfbb,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain']],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'window',{rim:0x32383b,iron:0x32383b,arch:true,wall:0x989d9f}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,arch:true,glass:0x75acbf}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,glass:0x6598af}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,glass:0x759ca8}]]}},
+    b106F2114x1:{wall:0xd4d3cd,glass:0x789b9f,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'hedge']],
+      floors:{2:[[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,blinds:true}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,blinds:true}]],
+        3:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}]],
+        4:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'fan'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'fan'}]],
+        5:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        6:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        7:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        8:[[1,'stair',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}]],
+        9:[[1,'stair',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']]}},
+    b106F3881x1:{wall:0x805f53,fittings:fit3881x1,base:0x9f9b92,ground:[[1,'acRack'],[3,'plain']],
+      floors:{2:[[1,'plain',{wall:0x73594c}],[1,'plain',{wall:0x77554a}],[1,'plain',{wall:0x79594e}],[1,'plain',{wall:0x735348}]]}},
+    b106F2244x0:{wall:0xab9089,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:6}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        5:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        6:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        7:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        8:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        9:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        10:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        11:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        12:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F866x1:{wall:0xa85d5d,ground:[[1,'gate',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'gate',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',ac:[.5]}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond',hood:0x457961,wall:0xd3c6bb}]],
+        3:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical'}],[1,'bay',{rim:0x32383b,iron:0x32383b,wall:0xd3c6bc}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,wall:0xd4cbc1}]],
+        5:[[1,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F788x3:{wall:0xc2c0b1,fittings:fit788x3,ground:[[2,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'door',{rim:0x32383b,iron:0x32383b}],[1,'shutter',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.75]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25]}]],
+        4:[[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5,dry:true}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        5:[[1,'bay',{rim:0x87634b,iron:0x87634b,n:5}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F1220x0:{wall:0x818892,glass:0x70949c,ground:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'entry',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0x87634b,iron:0x87634b}]],
+      floors:{2:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xc4ada1}]],
+        3:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xc3b2a5}]],
+        4:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xbba99a}]],
+        5:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xb4a8a1}]],
+        6:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xc3b2a1}]],
+        7:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xc3b2a1}]]}},
+    b106F788x0:{wall:0xbdbab0,fittings:fit788x0,ground:[[2,'door',{rim:0x32383b,iron:0x32383b}],[2,'door',{rim:0x32383b,iron:0x32383b}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25],grill:'horizontal',pot:.5}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.75]}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[2,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,blinds:true}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'bay',{rim:0x87634b,iron:0x87634b}]],
+        5:[[1,'window',{rim:0x87634b,iron:0x87634b}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'bay',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F803x0:{wall:0xbcb9ae,ground:[[1,'screen',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]]}},
+    b106F804x1:{wall:0x5b5d62,base:0xd2cfc9,ground:[[1,'plain'],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0x87634b,iron:0x87634b}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0x32383b,iron:0x32383b,ac:[.5]}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xcfcecb}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F716x0:{wall:0xbdaea3,fittings:fit716x0,base:0x916558,ground:[[1,'door',{rim:0x87634b,iron:0x87634b}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:6}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid',n:4}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        7:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,blinds:true}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        10:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]]}},
+    b106F824x0:{wall:0xc67550,fittings:fit824x0,base:0xc2b4a3,ground:[[1,'plain'],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'plain'],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        3:[[1,'plain'],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        4:[[1,'plain'],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        5:[[1,'plain'],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'plain']]}},
+    b106F933x0:{wall:0xd1cdc2,ground:[[1,'plain'],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25]}],[1,'bay',{rim:0x32383b,iron:0x32383b,n:5}],[1,'plain']],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961,n:4}],[1,'plain']]}},
+    b106F1479x0:{wall:0xbeac98,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'hedge']],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]],
+        4:[[1,'window',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0x87634b,iron:0x87634b}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]]}},
+    b106F1939x0:{wall:0xd5c5b8,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,hood:0x457961}],[1,'plain'],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0x87634b,iron:0x87634b,ac:[.75]}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}]],
+        3:[[1,'balcony',{rim:0x98483d,iron:0x98483d,pot:.5}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[1,'balcony',{rim:0x98483d,iron:0x98483d}],[1,'plain'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}]]}},
+    b106F628x5:{wall:0x89857f,fittings:fit628x5,ground:[[2,'screen',{rim:0x87634b,iron:0x87634b}],[1,'shutter',{rim:0x87634b,iron:0x87634b}],[1,'screen',{rim:0x87634b,iron:0x87634b}]],
+      floors:{2:[[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'vertical'}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'vertical'}]],
+        4:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'vertical'}]],
+        5:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'vertical'}]]}},
+    b106F770x0:{wall:0xbdb39a,base:0x4b3331,fittings:fit770x0,ground:[[1,'shutter',{rim:0xe8e7df,iron:0xe8e7df}],[1,'door',{rim:0x87634b,iron:0x87634b}],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25]}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25]}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F646x4:{wall:0xbfb7aa,fittings:fit646x4,ground:[[3,'shutter',{iron:0xd09049}],[1,'door',{rim:0x87634b,iron:0x87634b}]],
+      floors:{2:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}]],
+        3:[[2,'bay',{rim:0x32383b,iron:0x32383b,grill:'grid'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[2,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}]],
+        5:[[2,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}]]}},
+    b106F4653x0:{wall:0xc0ab9e,glass:0x588689,ground:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:2,blinds:true}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:2}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        11:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        12:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        13:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        14:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]],
+        15:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}]]}},
+    b106F1238x0:{wall:0xb69f94,glass:0x68a3a6,ground:[[1,'plain']],
+      floors:{2:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,n:2}]],
+        3:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        6:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        7:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        8:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        9:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        10:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        11:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        12:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        13:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F1230x0:{wall:0xc0ac9f,glass:0x477777,ground:[[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']],
+      floors:{2:[[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']],
+        3:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        6:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        7:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        8:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        9:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        10:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        11:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        12:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        13:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        14:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        15:[[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F4413x0:{wall:0xb89e91,glass:0x72a4a3,fittings:fit4413x0,ground:[[3,'door',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0x87634b,iron:0x87634b,n:2}],[1,'window',{rim:0x87634b,iron:0x87634b,n:2}]],
+        3:[[1,'window',{rim:0x87634b,iron:0x87634b,arch:true,n:2}],[1,'window',{rim:0x87634b,iron:0x87634b,arch:true,n:2}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        9:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]]}},
+    b106F1091x0:{wall:0xc7c7c2,base:0x302f2e,glass:0x466962,ground:[[2,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F4651x0:{wall:0xb8a997,base:0x785548,fittings:fit4651x0,ground:[[1,'plain'],[1,'hedge'],[1,'plain']],
+      floors:{2:[[1,'plain'],[1,'plain',{wall:0xb8a28b}],[1,'plain']],
+        3:[[1,'plain'],[2,'plain',{wall:0xab9888}],[1,'plain']],
+        4:[[1,'plain'],[2,'plain',{wall:0xab9888}],[1,'plain']]}},
+    b106F4313x3:{wall:0xb9a894,base:0x775546,fittings:fit4651x0,ground:[[1,'plain'],[1,'hedge'],[1,'hedge']],
+      floors:{2:[[1,'plain'],[2,'plain',{wall:0xbda893}],[1,'plain']],
+        3:[[1,'plain'],[2,'plain',{wall:0xac9989}],[1,'plain']],
+        4:[[1,'plain'],[2,'plain',{wall:0xac9989}],[1,'plain']]}},
+    b106F73x15:{wall:0x68747f,glass:0x869eb3,band:0x434e5a,fittings:fit73x15,ground:[[1,'plain'],[4,'door',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[4,'door',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+      floors:{2:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        3:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        4:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        5:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        6:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        7:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        8:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        9:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        10:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        11:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        12:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        13:[[5,'window',{rim:0x32383b,iron:0x32383b,n:8}],[1,'plain',{wall:0x374b62}],[5,'window',{rim:0x32383b,iron:0x32383b,n:8}]]}},
+    b106F911x0:{wall:0xd0ceca,glass:0x35404c,ground:[[1,'screen',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x436a8b}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'grid'}],[1,'hedge']],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        7:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'plain'],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        8:[[1,'plain'],[1,'plain',{wall:0x666574}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        9:[[1,'plain'],[1,'plain',{wall:0x666574}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3896x3:{wall:0xbbb9b3,ground:[[1,'gate',{rim:0x87634b,iron:0x87634b}],[1,'plain'],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]]}},
+    b106F218x7:{wall:0x7792a3,glass:0x6893ae,band:0xa5acaf,ground:[[1,'plain',{wall:0xc9b68e}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5,pot:.5}]],
+      floors:{2:[[1,'plain',{wall:0xc9b68e}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5,glass:0x386685}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]]}},
+    b106F4251x1:{wall:0xdcd6cb,base:0x8a5545,ground:[[2,'gate',{rim:0x32383b,iron:0x32383b,hood:0x8eb4ab}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+      floors:{2:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x457961,ac:[.25,.75]}],[1,'stair',{wall:0xc58b79}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x457961}]],
+        3:[[2,'balcony',{rim:0xe8e7df,iron:0xe8e7df}],[1,'stair',{wall:0xc58b79}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,pot:.5}]],
+        4:[[2,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'stair',{wall:0xc58b79}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x457961}]]}},
+    b106F4140x0:{wall:0xb6684b,ground:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical',ac:[.25,.75]}],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'grid'}]],
+      floors:{2:[[2,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        3:[[2,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        4:[[2,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        5:[[2,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]]}},
+    b106F3552x0:{wall:0x838892,ground:[[1,'plain',{wall:0x744937}],[1,'gate',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+      floors:{2:[[1,'plain'],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x715844}]],
+        3:[[1,'plain'],[1,'plain',{wall:0xd2cbb7}],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0xd2cbb7}]]}},
+    b106F3811x0:{wall:0xe2e2de,base:0x39383d,glass:0x464955,ground:[[3,'screen',{rim:0x32383b,iron:0x32383b}],[1,'shutter',{rim:0x87634b,iron:0x87634b}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b}],[3,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:3}],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:2}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[3,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:3,pot:.5}],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:2}]],
+        4:[[2,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'grid',n:3}]]}},
+    b106F3806x0:{wall:0xaaa79f,base:0x595556,ground:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]],
+      floors:{2:[[2,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'plain'],[2,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,glass:0x53949b}]]}},
+    b106F1036x0:{wall:0x91aebe,base:0x656262,glass:0x85b1c3,band:0x526375,fittings:fit1036x0,ground:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        3:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        4:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        5:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        6:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        7:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        8:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        9:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        10:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        11:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]],
+        12:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b,n:4}]]}},
+    b106F4658x0:{wall:0xb4b3ae,glass:0x83b2af,fittings:fit4658x0,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:6,blinds:true}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]]}},
+    b106F1039x1:{wall:0x999f9f,glass:0x4c7176,ground:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0x32383b,iron:0x32383b,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0x32383b,iron:0x32383b,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0x32383b,iron:0x32383b,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0x32383b,iron:0x32383b,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        7:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0x32383b,iron:0x32383b,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        8:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0x32383b,iron:0x32383b,n:5}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        9:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F2872x0:{wall:0xb99d8c,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}]],
+      floors:{2:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}]]}},
+    b106F4142x0:{wall:0x895e59,ground:[[1,'hedge'],[1,'shutter',{iron:0xc8b095}]],
+      floors:{2:[[1,'plain']],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain']]}},
+    b106F4251x0:{wall:0xd4c9b3,base:0x664336,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,ac:[.25]}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',pot:.5}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961,pot:.5}]]}},
+    b106F4472x0:{wall:0xb09e83,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,ac:[.5]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,ac:[.25,.75]}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',ac:[.75]}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',ac:[.25]}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.75]}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x436a8b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x436a8b}]],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0xd6b058}],[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0xd6b058}]],
+        7:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]]}},
+    b106F2586x0:{wall:0xc1b29b,fittings:fit2586x0,ground:[[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'gate',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.5]}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',hood:0x457961,dry:true}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]]}},
+    b106F445x0:{wall:0xc3ad97,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75],dry:true}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical',pot:.5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical',pot:.5}],[2,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical'}],[2,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,ac:[.25,.75]}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25,.75]}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',dry:true}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]]}},
+    b106F95x3:{wall:0xbdb8af,base:0x7c5045,glass:0x649599,fittings:fit95x3,ground:[[3,'door',{rim:0x32383b,iron:0x32383b}],[1,'hedge'],[4,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[4,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        5:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        6:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        7:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        8:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]]}},
+    b106F4648x0:{wall:0x898786,ground:[[1,'hedge'],[1,'plain']],
+      floors:{2:[[1,'plain']],
+        3:[[1,'plain']],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}]]}},
+    b106F4164x0:{wall:0xb1aaa1,ground:[[1,'plain'],[1,'hedge']],
+      floors:{2:[[1,'plain'],[1,'window',{rim:0x87634b,iron:0x87634b}]],
+        3:[[1,'balcony',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'plain']],
+        4:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}],[1,'plain']]}},
+    b106F4167x0:{wall:0x82837e,ground:[[1,'hedge'],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'balcony',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'balcony',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'balcony',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F2932x0:{wall:0xccc7bb,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,arch:true,ac:[.5]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}]],
+        3:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,arch:true}]]}},
+    b106F1251x2:{wall:0xb68163,base:0x45443e,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[2,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x457961,ac:[.75]}]],
+        3:[[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[1,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        5:[[1,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0x32383b,iron:0x32383b,n:2}]]}},
+    b106F2784x0:{wall:0xa16659,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'shutter',{hood:0x457961}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        5:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}]]}},
+    b106F734x2:{wall:0xc7c3bc,ground:[[3,'plain'],[1,'plain'],[4,'plain']],
+      floors:{2:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[4,'plain']],
+        3:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[4,'plain']],
+        4:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[4,'plain']],
+        5:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[4,'plain']]}},
+    b106F2592x0:{wall:0xc9b8aa,base:0x886357,fittings:fit2592x0,ground:[[1,'plain'],[4,'gate',{rim:0x32383b,iron:0x32383b}],[1,'plain']],
+      floors:{2:[[3,'balcony',{rim:0x87634b,iron:0x87634b}],[1,'plain']],
+        3:[[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'plain']]}},
+    b106F1513x1:{wall:0xa0837a,fittings:fit1513x1,ground:[[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'gate',{rim:0x87634b,iron:0x87634b,arch:true}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[2,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'bay',{hood:0x457961,grill:'diamond'}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,pot:.5}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        6:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        7:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        8:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        9:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        10:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        11:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        12:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        13:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F2602x0:{wall:0xa79a92,ground:[[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]]}},
+    b106F272x6:{wall:0xb8a18d,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x457961}],[1,'gate',{rim:0x87634b,iron:0x87634b}],[1,'door',{hood:0x457961}],[1,'window',{grill:'vertical',hood:0x457961}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',n:5}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.25,.75],n:5}]],
+        3:[[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'diamond',dry:true,pot:.5}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond',ac:[.75]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,pot:.5}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'fan',pot:.5,dry:true}],[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'fan',pot:.5}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0x87634b,iron:0x87634b}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961}]],
+        6:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}]],
+        7:[[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}],[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F268x11:{wall:0xcfbda6,ground:[[1,'gate',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical',hood:0x457961}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',ac:[.75]}],[1,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.25]}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond',hood:0x457961}],[1,'plain'],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x457961}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'plain'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'plain'],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}]]}},
+    b106F329x11:{wall:0xbcb1a1,ground:[[1,'hedge'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}],[1,'hedge'],[1,'gate',{rim:0xe8e7df,iron:0xe8e7df,arch:true}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'balcony',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        6:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',ac:[.75]}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}]],
+        7:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}]]}},
+    b106F331x11:{wall:0xc6b8a0,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}],[1,'gate',{rim:0x32383b,iron:0x32383b}],[1,'shutter',{hood:0x436a8b}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'plain']],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'plain']],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'plain']],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'plain']],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'fan'}],[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,glass:0x89b9c4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0x32383b,iron:0x32383b,ac:[.25]}],[1,'plain']],
+        7:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'plain']]}},
+    b106F336x17:{wall:0xbfa89b,ground:[[1,'plain'],[1,'gate',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'grid'}],[1,'plain'],[1,'hedge'],[1,'gate',{rim:0x32383b,iron:0x32383b,hood:0x457961}]],
+      floors:{2:[[1,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        3:[[1,'plain'],[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.25]}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        4:[[1,'plain'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        5:[[1,'plain'],[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0x87634b,iron:0x87634b}],[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        6:[[1,'plain'],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        7:[[1,'plain'],[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]]}},
+    b106F2062x0:{wall:0xbfc2be,glass:0x809698,band:0xa3aba6,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4,glass:0x868976}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4,glass:0x91a0a4}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4,glass:0x91a0a4}]],
+        9:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]],
+        10:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4,glass:0x91a0a4}]],
+        11:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]]}},
+    b106F314x5:{wall:0xc7c7c4,ground:[[1,'window',{rim:0x87634b,iron:0x87634b,grill:'grid',ac:[.75]}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'grid'}],[2,'plain']],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[2,'plain']],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:2}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']]}},
+    b106F3798x0:{wall:0xb5aa94,base:0x928f80,ground:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'fan',ac:[.25,.75]}]],
+      floors:{2:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'balcony',{rim:0x98483d,iron:0x98483d,blinds:true,n:3}]],
+        3:[[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[1,'balcony',{rim:0x98483d,iron:0x98483d,blinds:true,n:3}]]}},
+    b106F2747x0:{wall:0xd6cdbc,glass:0x7d9190,ground:[[1,'plain'],[2,'entry',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'plain'],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]]}},
+    b106F546x3:{wall:0x969798,glass:0x426c80,band:0x303c48,base:0x575451,ground:[[1,'window',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'plain'],[3,'gate',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,arch:true}],[1,'plain'],[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'window',{rim:0x32383b,iron:0x32383b,n:5}]]}},
+    b106F3793x2:{wall:0x918e85,ground:[[1,'hedge']],
+      floors:{2:[[1,'plain'],[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}]]}},
+    b106F3984x0:{wall:0xb4aca5,base:0x928981,ground:[[1,'door',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',ac:[.75]}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,n:5,band:0x9b5347}]]}},
+    b106F3989x0:{wall:0xcccbc5,ground:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'hedge'],[1,'door',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7,blinds:true}]]}},
+    b106F3983x0:{wall:0x727272,base:0x2f2d2e,fittings:fit3983x0,ground:[[1,'gate',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'shutter',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3,wall:0xc0c1bd}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,blinds:true}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3531x0:{wall:0xb7a77d,base:0x93886c,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'gate',{iron:0x5e7e6e}],[2,'hedge']]},
+    b106F4259x0:{wall:0xb4a997,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,hood:0x457961}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+      floors:{2:[[1,'bay',{rim:0x32383b,iron:0x32383b,n:4}],[1,'stair',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}],[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'stair',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F2643x1:{wall:0xc1b4a7,fittings:fit2643x1,base:0x868480,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}],[1,'plain']],
+        3:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}]],
+        4:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        5:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        6:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]]}},
+    b106F3423x0:{wall:0xc9bca7,fittings:fit3423x0,ground:[[2,'door',{rim:0x32383b,iron:0x32383b}],[1,'shutter',{iron:0x39555c}]],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'window',{rim:0x87634b,iron:0x87634b}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F4180x0:{wall:0xc3c1bb,band:0x828f9c,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.5]}],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'plain']],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}]],
+        6:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0x32383b,iron:0x32383b,ac:[.75]}]]}},
+    b106F4181x0:{wall:0xc3c1bb,band:0x828f9c,ground:[[1,'window',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'plain']],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'window',{rim:0x87634b,iron:0x87634b}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'window',{rim:0x32383b,iron:0x32383b,hood:0x457961}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',pot:.5}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}]],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,ac:[.75]}],[1,'window',{rim:0x32383b,iron:0x32383b,hood:0x457961}]]}},
+    b106F4103x0:{wall:0xb2a497,base:0xd6c8b7,ground:[[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical',hood:0x457961}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[1,'plain']]}},
+    b106F4101x0:{wall:0xb0a395,base:0xd6c8b7,ground:[[1,'plain'],[2,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'plain'],[2,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical',ac:[.25]}]],
+        3:[[1,'plain'],[2,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}]],
+        4:[[1,'plain'],[2,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'plain'],[1,'plain']]}},
+    b106F3086x3:{wall:0xc59162,band:0x706155,fittings:fit3086x3,ground:[[1,'plain']],
+      floors:{2:[[1,'plain']],
+        3:[[1,'plain']]}},
+    b106F1745x0:{wall:0xcbbba3,ground:[[1,'hedge'],[1,'gate',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',dry:true}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',pot:.5}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.75]}],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.75]}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.75]}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}]],
+        7:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}]]}},
+    b106F2506x0:{wall:0xb9ae9e,fittings:fit2506x0,ground:[[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:5}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        6:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]]}},
+    b106F305x11:{wall:0xc9bca4,fittings:fit305x11,ground:[[1,'plain']],
+      floors:{2:[[6,'plain'],[1,'acRack',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+        3:[[6,'plain'],[1,'plain',{wall:0xbfa684}]],
+        4:[[1,'plain']],
+        5:[[6,'plain'],[1,'plain',{wall:0x918474}]]}},
+    b106F4091x0:{wall:0xb48d80,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.25,.75]}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}]],
+      floors:{2:[[1,'balcony',{grill:'vertical',iron:0x366564}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',pot:.5,ac:[.75]}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]]}},
+    b106F4264x0:{wall:0xb4b6b4,base:0x716e6a,ground:[[2,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[2,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]],
+      floors:{2:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab}]],
+        3:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab,ac:[.75]}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x457961}]],
+        4:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab}],[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab}]]}},
+    b106F1654x0:{wall:0xe1cdb9,band:0xc8b39c,ground:[[1,'hedge'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}],[2,'plain']],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,n:3}],[2,'plain']],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b}],[2,'plain']]}},
+    b106F4205x1:{wall:0xa05d4f,ground:[[1,'gate',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}],[1,'hedge']],
+      floors:{2:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        3:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[3,'balcony',{rim:0x32383b,iron:0x32383b,ac:[.25]}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.25]}]],
+        4:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[3,'balcony',{rim:0x32383b,iron:0x32383b,grill:'fan',pot:.5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        5:[[1,'stair',{rim:0x32383b,iron:0x32383b}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]]}},
+    b106F2135x0:{wall:0xccb8ac,fittings:fit2135x0,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75],pot:.5,blinds:true}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25],pot:.5}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75],pot:.5}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,ac:[.75]}]]}},
+    b106F305x9:{wall:0xc4b9a2,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'bay',{rim:0x32383b,iron:0x32383b,grill:'horizontal',hood:0x8eb4ab}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0x32383b,iron:0x32383b,ac:[.5]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        5:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]]}},
+    b106F2141x3:{wall:0xc4c0b8,ground:[[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0xd6b058}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0xd6b058}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond',dry:true}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:4}]]}},
+    b106F4209x3:{wall:0xa45448,ground:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.25]}],[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x8eb4ab}],[1,'balcony',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',hood:0x8eb4ab}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',hood:0x8eb4ab}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]]}},
+    b106F1718x1:{wall:0xb27067,base:0xc2bfba,ground:[[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',ac:[.5]}]],
+        3:[[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',hood:0x8eb4ab}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical',hood:0x8eb4ab}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        5:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x457961}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,hood:0x8eb4ab}]]}},
+    b106F3428x0:{wall:0xcac6ba,fittings:fit3428x0,ground:[[3,'door',{rim:0x87634b,iron:0x87634b}],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0x836b66}]],
+        3:[[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,pot:.5}],[1,'window',{rim:0x32383b,iron:0x32383b,wall:0x766266}]],
+        4:[[3,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',wall:0x856565}]],
+        5:[[3,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',dry:true}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',wall:0x805b58}]],
+        6:[[3,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0xd6b058}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',wall:0x7f6960}]]}},
+    b106F2007x2:{wall:0xcac8bf,ground:[[1,'plain'],[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[1,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,hood:0x457961}]],
+        3:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}]],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}]],
+        5:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]]}},
+    b106F2151x0:{wall:0xc5bda9,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25]}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}]],
+        4:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}]]}},
+    b106F2013x2:{wall:0xd3cfc4,fittings:fit2013x2,ground:[[1,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}]],
+      floors:{2:[[3,'window',{rim:0x32383b,iron:0x32383b,n:4}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        3:[[3,'window',{rim:0x32383b,iron:0x32383b,n:4}],[1,'stair',{rim:0x32383b,iron:0x32383b}]],
+        4:[[3,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5,ac:[.25]}],[1,'stair',{rim:0x32383b,iron:0x32383b}]],
+        5:[[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'stair',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F2010x2:{wall:0xcdc9bb,ground:[[3,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[3,'bay',{rim:0x87634b,iron:0x87634b,grill:'horizontal'}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        3:[[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.25]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        4:[[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x8eb4ab}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        5:[[3,'bay',{rim:0x32383b,iron:0x32383b,glass:0x91bcba}],[1,'stair',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F292x3:{wall:0xb3a893,ground:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,glass:0x9bc5c4}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical',ac:[.25,.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}]],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.5]}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.5]}]],
+        7:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan'}]]}},
+    b106F2069x0:{wall:0xc9c6c0,ground:[[1,'shutter',{rim:0x32383b,iron:0x32383b}],[1,'gate',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond',pot:.5}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond',ac:[.75]}]],
+        3:[[1,'bay',{rim:0x87634b,iron:0x87634b,n:3}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:3}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75]}]],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F4234x0:{wall:0xc9c2b2,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'vertical',hood:0x924a3d}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical',pot:.5,flowers:true}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x8eb4ab}]]}},
+    b106F2267x3:{wall:0xaaaead,glass:0x476272,band:0xd0d1ca,ground:[[4,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:7}],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:7}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b,n:8}]],
+        6:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8,glass:0x718798}]],
+        7:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        8:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8,glass:0x92a5aa}]],
+        9:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8}]],
+        10:[[1,'window',{rim:0x32383b,iron:0x32383b,n:7}]],
+        11:[[1,'window',{rim:0x32383b,iron:0x32383b,n:6}]]}},
+    b106F992x2:{wall:0xc3c0b5,fittings:fit992x2,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'gate',{rim:0x98483d,iron:0x98483d}],[2,'shutter',{iron:0x426b70}]],
+      floors:{2:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical',dry:true}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab,ac:[.25]}],[1,'balcony',{rim:0xe8e7df,iron:0xe8e7df,hood:0x8eb4ab}],[1,'window',{rim:0x32383b,iron:0x32383b,hood:0x8eb4ab,ac:[.25,.75]}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',ac:[.5]}]],
+        4:[[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'vertical',pot:.5}],[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961}]]}},
+    b106F3293x0:{wall:0xb8aa92,ground:[[1,'hedge'],[1,'gate',{rim:0x32383b,iron:0x32383b,arch:true}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',hood:0x8eb4ab}]],
+        3:[[1,'bay',{grill:'fan',pot:.5,iron:0x396760}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.75]}]],
+        5:[[1,'bay',{rim:0x32383b,iron:0x32383b,ac:[.5]}]],
+        6:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4,ac:[.75]}]],
+        7:[[1,'balcony',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F4495x2:{wall:0xb9b6af,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain']],
+        3:[[1,'balcony',{rim:0x32383b,iron:0x32383b,dry:true}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x8eb4ab}]],
+        6:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}]],
+        7:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]]}},
+    b106F247x1:{wall:0x9b9fa2,band:0x969ba1,glass:0x42515a,fittings:fit247x1,ground:[[1,'hedge'],[1,'plain']],
+      floors:{2:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        3:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        4:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        5:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        6:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        7:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        8:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        9:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        10:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        11:[[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]],
+        12:[[1,'balcony',{rim:0x32383b,iron:0x32383b}],[2,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F310x1:{wall:0xcdc2af,fittings:fit310x1,base:0xd1c9b8,ground:[[1,'plain']],
+      floors:{2:[[1,'plain']],
+        3:[[1,'plain']],
+        4:[[1,'plain']],
+        5:[[1,'plain',{wall:0xcfc6b9}]],
+        6:[[1,'plain']],
+        7:[[1,'plain',{wall:0xd2c9bc}]]}},
+    b106F1784x3:{wall:0xc8c6bf,ground:[[2,'plain'],[1,'plain'],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.75],hood:0x995145}]],
+      floors:{2:[[1,'stair',{rim:0xe8e7df,iron:0xe8e7df}],[1,'plain'],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}]],
+        3:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[1,'bay',{rim:0x98483d,iron:0x98483d,grill:'vertical',hood:0x974d36}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'vertical',hood:0x8e543e}]],
+        4:[[2,'plain'],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.25,.75],hood:0x7a473c}]]}},
+    b106F4495x1:{wall:0xbcb7ac,ground:[[1,'door',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0xd4d1cb}],[2,'plain']],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'plain']],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x457961}],[2,'plain']],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.5]}],[2,'plain']],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x457961}],[2,'plain']],
+        6:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'horizontal'}],[2,'plain']],
+        7:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']]}},
+    b106F538x0:{wall:0x874e42,base:0x6c6561,ground:[[1,'plain'],[1,'screen',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[2,'plain']],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',n:4}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:4}],[2,'plain']],
+        3:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'stair',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',n:4}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:4}],[2,'plain']],
+        4:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'plain'],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',n:4}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:4}],[2,'plain']],
+        5:[[1,'hedge'],[2,'window',{rim:0xe8e7df,iron:0xe8e7df,n:4,pot:.5}],[2,'plain']],
+        6:[[1,'plain'],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:6}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        7:[[1,'plain'],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:6}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        8:[[1,'plain'],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:6}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        9:[[1,'plain'],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:6}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        10:[[1,'plain'],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid',n:6}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        11:[[1,'plain'],[3,'window',{rim:0xe8e7df,iron:0xe8e7df,n:6}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain']],
+        12:[[1,'plain'],[3,'window',{rim:0x32383b,iron:0x32383b,n:5}],[2,'plain']]}},
+    b106F3302x1:{wall:0xcdbfa8,fittings:fit3302x1,base:0xddd8ce,ground:[[1,'plain']],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}],[2,'plain']],
+        3:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']],
+        4:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']],
+        5:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'plain']],
+        6:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[2,'plain']],
+        7:[[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[2,'plain']]}},
+    b106F340x7:{wall:0xc8c4b6,fittings:fit340x7,ground:[[4,'door',{rim:0x32383b,iron:0x32383b}],[2,'door',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'window',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[4,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x839174}],[3,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical',pot:.5}],[1,'bay',{rim:0x32383b,iron:0x32383b}]],
+        3:[[4,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x859177}],[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.25,.75],glass:0x629a92}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[4,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x849174}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'grid'}],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}]],
+        5:[[4,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x849174}],[3,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical'}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical'}]]}},
+    b106F3234x1:{wall:0xd4cfc4,ground:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5}],[1,'entry',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0xd6b058}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0xd6b058,pot:.5}]],
+        3:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',base:0x338466}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',base:0x994539}]],
+        4:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5}]]}},
+    b106F4103x3:{wall:0xb9aea0,base:0xcbc6b7,ground:[[2,'window',{rim:0x32383b,iron:0x32383b}],[2,'door',{rim:0x32383b,iron:0x32383b,hood:0x37474d}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'door',{rim:0xb7bfbf,iron:0xb7bfbf,red:true}]],
+      floors:{2:[[4,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:7,ac:[.25]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x826457}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal',blinds:true}]],
+        3:[[4,'window',{rim:0xe8e7df,iron:0xe8e7df,n:7,ac:[.75]}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x826457}],[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',pot:.5}]],
+        4:[[4,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,n:6,blinds:true}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x79584a}],[3,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:5}]],
+        5:[[4,'plain'],[1,'stair',{rim:0x32383b,iron:0x32383b,wall:0x805e4b}],[3,'balcony',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3600x0:{wall:0xa77369,base:0x624a43,ground:[[3,'shutter',{rim:0x87634b,iron:0x87634b}],[1,'door',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',pot:.5,base:0xdeded9}]],
+        3:[[1,'balcony',{rim:0x87634b,iron:0x87634b,pot:.5,hood:0xd4c6a3}]],
+        4:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        5:[[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}]]}},
+    b106F3594x0:{wall:0xb4756c,base:0x985454,ground:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}]],
+      floors:{2:[[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical',ac:[.5]}]],
+        3:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.5]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',ac:[.5]}]],
+        4:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961,ac:[.5]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}]],
+        5:[[1,'window',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0x32383b,iron:0x32383b}]]}},
+    b106F3616x0:{wall:0xa96c65,base:0x9daea4,ground:[[1,'plain'],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain']],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:5}]],
+        3:[[1,'balcony',{rim:0x98483d,iron:0x98483d,pot:.5,grill:'horizontal'}]],
+        4:[[1,'balcony',{rim:0x32383b,iron:0x32383b,ac:[.5],dry:true}]],
+        5:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:5,grill:'horizontal'}]]}},
+    b106F3619x0:{wall:0xa77169,base:0x777372,ground:[[1,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',hood:0xaaa9a2}]],
+      floors:{2:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:5,ac:[.75]}]],
+        3:[[1,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5,blinds:true,glass:0x3d7965}]],
+        4:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.75]}]],
+        5:[[1,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}]]}},
+    b106F4275x0:{wall:0x999c9c,base:0x787d80,ground:[[1,'shutter',{rim:0x32383b,iron:0x32383b}],[1,'shutter',{rim:0x32383b,iron:0x32383b}]],
+      floors:{2:[[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'vertical',hood:0x8eb4ab}],[1,'plain']]}},
+    b106F1739x0:{wall:0xd3c7b6,fittings:fit1739x0,ground:[[3,'plain'],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'door',{rim:0x87634b,iron:0x87634b}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x457961}],[3,'plain']],
+      floors:{2:[[3,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'bay',{rim:0x87634b,iron:0x87634b,grill:'diamond'}],[3,'plain']],
+        3:[[3,'plain'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[3,'plain']],
+        4:[[3,'plain'],[1,'bay',{rim:0xe8e7df,iron:0xe8e7df}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x457961}],[3,'plain']],
+        5:[[3,'plain'],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0x457961}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'bay',{rim:0x32383b,iron:0x32383b,hood:0x457961}],[3,'plain']],
+        6:[[3,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,n:3}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[3,'plain']],
+        7:[[3,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b}],[1,'plain'],[1,'bay',{rim:0x32383b,iron:0x32383b}],[3,'plain']]}},
+    b106F259x0:{wall:0xc5c0b4,fittings:fit259x0,base:0xc9c9be,ground:[[1,'gate',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[2,'plain'],[1,'plain'],[1,'door',{rim:0xe8e7df,iron:0xe8e7df,red:true}],[1,'plain'],[1,'hedge'],[1,'plain']],
+      floors:{2:[[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf}],[1,'plain'],[2,'plain'],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5}],[1,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}],[1,'plain'],[1,'plain']]}},
+    b106F299x1:{wall:0xc5bba8,base:0xced1c7,ground:[[3,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[1,'window',{rim:0x87634b,iron:0x87634b}],[2,'gate',{rim:0x32383b,iron:0x32383b}],[2,'door',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x477763}]],
+      floors:{2:[[2,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond'}],[3,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',pot:.5}],[1,'stair',{rim:0x32383b,iron:0x32383b,grill:'vertical',ac:[.5]}],[4,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',ac:[.5]}]],
+        3:[[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[1,'stair',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[4,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',hood:0x457961,ac:[.5]}]],
+        4:[[5,'window',{rim:0xb7bfbf,iron:0xb7bfbf,n:8,ac:[.25,.75]}],[1,'stair',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[4,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.25,.75]}]],
+        5:[[5,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x8eb4ab}],[1,'stair',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[4,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,pot:.5,ac:[.75]}]]}},
+    b106F4209x0:{wall:0xc2b9a7,ground:[[2,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond',ac:[.25]}],[1,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond'}],[2,'window',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+      floors:{2:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x8eb4ab}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x8eb4ab}]],
+        3:[[2,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',hood:0x8eb4ab,ac:[.25]}],[1,'stair',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[2,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond',hood:0x8eb4ab}]],
+        4:[[2,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',hood:0x8eb4ab,ac:[.25]}],[1,'stair',{rim:0x32383b,iron:0x32383b}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}]],
+        5:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}],[1,'stair',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x8eb4ab}]]}},
+    b106F4243x0:{wall:0xa95649,ground:[[1,'gate',{rim:0x87634b,iron:0x87634b,grill:'fan'}],[1,'shutter',{rim:0xe8e7df,iron:0xe8e7df}]],
+      floors:{2:[[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}],[1,'window',{rim:0xe8e7df,iron:0xe8e7df,grill:'horizontal'}]],
+        3:[[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[1,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]],
+        4:[[1,'window',{rim:0x87634b,iron:0x87634b,hood:0x457961}],[1,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,ac:[.5]}]],
+        5:[[1,'balcony',{rim:0x32383b,iron:0x32383b,grill:'diamond'}]]}},
+    b106F318x4:{wall:0xc5bdb0,base:0xb5aba0,ground:[[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[5,'window',{rim:0x32383b,iron:0x32383b,grill:'vertical',hood:0xadafaa,base:0x944b3d}],[5,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x448370}],[2,'door',{rim:0x32383b,iron:0x32383b}],[5,'window',{rim:0x32383b,iron:0x32383b,grill:'horizontal',ac:[.75]}],[2,'gate',{rim:0x98483d,iron:0x98483d,hood:0xcd945a}],[3,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',hood:0xc69451}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0xb65f55}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[3,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[5,'shutter',{rim:0xb7bfbf,iron:0xb7bfbf,hood:0x6a95cc}],[2,'gate',{rim:0xb7bfbf,iron:0xb7bfbf}],[5,'gate',{grill:'vertical',iron:0x35648a,hood:0xb9584f}]],
+      floors:{2:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x8d7773}],[5,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',ac:[.25,.75]}],[5,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',hood:0x8eb4ab,ac:[.5]}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',wall:0x987772}],[5,'balcony',{rim:0xe8e7df,iron:0xe8e7df,pot:.5}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x886969}],[5,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'fan',ac:[.5]}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,pot:.5}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',wall:0x856964}],[5,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical'}]],
+        3:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',wall:0x89716d}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'diamond',ac:[.25,.75]}],[5,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',wall:0x907770}],[5,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',hood:0x457961,ac:[.75]}],[5,'balcony',{rim:0xe8e7df,iron:0xe8e7df,grill:'fan',dry:true,pot:.5}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,ac:[.75],wall:0x8a766e}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4,ac:[.25],glass:0x849cae}],[5,'balcony',{rim:0x32383b,iron:0x32383b,grill:'vertical'}],[2,'stair',{rim:0x87634b,iron:0x87634b,grill:'vertical',wall:0x856964}],[5,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',dry:true}]],
+        4:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'vertical',wall:0x95736e}],[5,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5,hood:0x457961}],[5,'bay',{rim:0x32383b,iron:0x32383b,grill:'diamond'}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x927976}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,grill:'vertical'}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:5,ac:[.75]}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'diamond',wall:0x806867}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4,ac:[.25]}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,n:4}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x876861}],[3,'bay',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal',glass:0x3c5a72}],[2,'balcony',{rim:0x32383b,iron:0x32383b,glass:0x7797ad}]],
+        5:[[2,'window',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x927873}],[5,'balcony',{rim:0x32383b,iron:0x32383b,pot:.5}],[5,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x816960}],[5,'balcony',{rim:0xe8e7df,iron:0xe8e7df}],[5,'balcony',{rim:0xb7bfbf,iron:0xb7bfbf,grill:'horizontal'}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x8a776f}],[5,'bay',{rim:0xe8e7df,iron:0xe8e7df,ac:[.75]}],[5,'window',{rim:0xe8e7df,iron:0xe8e7df}],[2,'stair',{rim:0xb7bfbf,iron:0xb7bfbf,wall:0x907569}],[5,'balcony',{rim:0xb7bfbf,iron:0x436b56,pot:.5}]]}}
+  };
+}
+function nhLaneC106Plans() {
+  const drug=(G,h)=>{
+    const board=(x,z,w,a,b,c)=>G.face((1-x)*G.L,z,w*G.L,a,b,[c>>16&255,c>>8&255,c&255]);
+    board(.22,.265,.25,.04,1.65,0x27333b);
+    board(.81,.269,.21,.05,1.48,0xc7b89d);
+    const colors=[0xf2b943,0xbb493e,0x2873aa,0xc7d6a7,0xf1e8d8];
+    for(const [u,d] of [[.22,.087],[.81,.069]]){
+      for(let j=0;j<4;j++){
+        let a=.13+j*.31;
+        board(u,.288,2.84*d,a,a+.054,0xf9eddf);
+        for(let k=-1;k<=1;k++)board(u+d*k,.281,.75*d,a+.058,a+.284-(j+k+2)%3*.031,colors[(j*2+k+1)%5]);
+      }
+    }
+    board(.06,.303,.078,.02,1.82,0x89479a);
+    for(let j=0;j<4;j++)board(.06,.31,.042,1.56-j*.28,1.71-j*.28,0xffde74);
+    board(.485,.272,.15,1.33,1.78,0xf4ebcd);
+    board(.485,.276,.128,1.48,1.62,0xb8322a);
+  };
+  const tickets=(G,h)=>{
+    const card=(x,z,w,a,b,c)=>G.face((1-x)*G.L,z,w*G.L,a,b,[c>>16&255,c>>8&255,c&255]);
+    card(.55,.246,.057,.39,1.76,0xa6251a);
+    card(.782,.253,.33,.28,1.12,0xe39f24);
+    card(.785,.265,.326,.91,1.05,0x236e61);
+    for(let i=0;i<4;i++){
+      card(.681+i*.07,.261,.060,.40,.74,0xffedb5);
+      card(.681+i*.07,.266,.043,.56,.66,0xb82924);
+    }
+  };
+  const milk=(G,h)=>{
+    const box=(x,z,w,a,b,c)=>G.face((1-x)*G.L,z,w*G.L,a,b,[c>>16&255,c>>8&255,c&255]);
+    box(.48,.283,.32,.21,1.92,0x233350);
+    for(let i=0;i<5;i++)for(let j=0;j<[2,3,4,3,3][i];j++){
+      box(.31+i*.075,.34,.071,.06+j*.23,.268+j*.23,[0x96512a,0x275195,0x18816e,0xe5a639][(j+2*i)%4]);
+      box(.31+i*.075,.346,.026,.18+j*.23,.22+j*.23,0x262d32);
+    }
+  };
+  const listings=(G,h)=>{
+    const panel=(x,z,w,a,b,c)=>G.face((1-x)*G.L,z,w*G.L,a,b,[c>>16&255,c>>8&255,c&255]);
+    panel(.898,.301,.18,.1,2.26,0xad4929);
+    for(let i=0;i<5;i++)for(let j=0;j<4;j++){
+      const x=.834+.032*i,y=.37+.395*j;
+      panel(x,.312,.028,y,y+.343,0xf6efdc);
+      panel(x,.316,.023,y+.165,y+.311,[0xb5bdc0,0x768585,0xb69776][(i+j)%3]);
+      panel(x,.316,.018,y+.046,y+.091,0x633736);
+    }
+    panel(.167,.31,.282,.06,.98,0x854a3c);
+    panel(.167,.315,.3,.98,1.08,0x342b28);
+    for(let i=0;i<6;i++)panel(.07+i*.039,.323,.028,1.08,1.28+i%2*.14,0xeadab9);
+  };
+  const goose=(G,h)=>{
+    G.box(.5*G.L,.32,.97*G.L,.54,2.36,2.47,[146,150,146]);
+    const tray=(x,z,w,a,b,c)=>G.face((1-x)*G.L,z,w*G.L,a,b,[c>>16&255,c>>8&255,c&255]);
+    tray(.226,.285,.405,.05,.94,0x9ba39d);
+    tray(.226,.299,.421,.94,1.03,0xe3e0cf);
+    tray(.226,.28,.405,1.03,1.72,0x414744);
+    for(let i=0;i<4;i++){
+      tray(.077+.1*i,.315,.09,1.04,1.12,0xefe1cc);
+      tray(.077+.1*i,.321,.063,1.12,1.19+i%2*.08,0xbd7950);
+    }
+    for(const x of [.03,.218,.419])tray(x,.328,.009,1,1.73,0xb4bcbf);
+    tray(.226,.328,.41,1.73,1.79,0xddddce);
+  };
+  const garage=(G,h)=>G.box(.5*G.L,.28,.78*G.L,.43,2.31,2.44,[192,64,43]);
+  const stripes=(G,h)=>{
+    for (let i=0;i<3;i++) G.face(G.L/6,.216,.268*G.L,.14+i*.78,.91+i*.78,[[225,181,60],[164,52,62],[37,73,119]][i]);
+  };
+  const beans=(G,h)=>{
+    const box=(x,z,w,a,b,c)=>G.face((1-x)*G.L,z,w*G.L,a,b,[c>>16&255,c>>8&255,c&255]);
+    box(.68,.258,.47,.03,.76,0x573f33);
+    for(let i=0;i<4;i++){
+      box(.51+i*.111,.27,.088,.761,1.06+(i%2)*.09,[0xac7444,0xe1cca3,0x8e4541,0xb9a58e][i]);
+      box(.51+i*.111,.277,.062,.877,.941,0xece2cf);
+    }
+    box(.69,.28,.31,1.4,1.62,0xe5d3b1);
+    box(.69,.29,.25,1.46,1.54,0x29645a);
+  };
+  const tin=(G,h)=>G.box(G.L*.615,.299,G.L*.72,.31,h-.756,h-.381,[182,189,190]);
+  const simpo=(G,h)=>{
+    const b=(u,z,w,a,c,r)=>G.face((1-u)*G.L,z,w*G.L,a,c,[r>>16&255,r>>8&255,r&255]);
+    b(.748,.357,.486,h-.999,h-.104,0xb62b6d);
+    const font={S:[15,16,16,14,1,1,30],I:[14,4,4,4,4,4,14],M:[17,27,21,21,17,17,17],P:[30,17,17,30,16,16,16],O:[14,17,17,17,17,17,14],A:[14,17,17,31,17,17,17],R:[30,17,17,30,20,18,17],T:[31,4,4,4,4,4,4]};
+    [...'SIMPO MART'].forEach((ch,k)=>font[ch]?.forEach((v,j)=>{
+      for(let i=0;i<5;i++)if(v&(16>>i)){
+        const a=h-.28-.09*j;
+        b(.559+.039*k+.0065*i,.365,.0064,a,a+.089,0xf4eff1);
+      }
+    }));
+    for(let j=0;j<6;j++){
+      b(.55+.049*j,.262,.045,1.57,1.991,[0xf1be37,0xe6d6b4,0xa9b666][j%3]);
+      b(.55+.049*j,.267,.03,1.72,1.791,0xc53b24);
+    }
+    b(.77,.272,.08,.02,.731,0x997655);
+    b(.772,.277,.059,.385,.6,0xe2c88e);
+  };
+  const shAuto=(G,h)=>{
+    const b=(u,z,w,a,c,r)=>G.face((1-u)*G.L,z,w*G.L,a,c,[r>>16&255,r>>8&255,r&255]);
+    b(.414,.357,.31,h-1.165,h-.103,0xd9d9d0);
+    const font={S:[15,16,16,14,1,1,30],H:[17,17,17,31,17,17,17],A:[14,17,17,31,17,17,17],U:[17,17,17,17,17,17,14],T:[31,4,4,4,4,4,4],O:[14,17,17,17,17,17,14]};
+    [...'SH AUTO'].forEach((ch,k)=>font[ch]?.forEach((v,j)=>{
+      for(let i=0;i<5;i++)if(v&(16>>i)){
+        const a=h-.393-.096*j;
+        b(.279+.04*k+.0063*i,.364,.0062,a,a+.095,0x2d7188);
+      }
+    }));
+    b(.421,.283,.012,.015,h-1.17,0x8a8d88);
+    b(.561,.293,.011,.016,1.028,0xc4b13e);
+    b(.278,.297,.011,.016,1.028,0xc4b13e);
+  };
+  const fuel=(G,h)=>{
+    const b=(u,z,w,a,c,r)=>G.box((1-u)*G.L,z,w*G.L,.084,a,c,[r>>16&255,r>>8&255,r&255]);
+    b(.5,.387,.998,h-.705,h-.28,0x275092);
+    b(.5,.387,.998,h-.28,h-.139,0xe7e5da);
+    b(.5,.387,.998,h-.139,h-.006,0xb73a3c);
+    for(const x of [2.5,6.5,10.5]){
+      b(x/13,.346,.056,.015,h-.706,0xd3d1cb);
+      b(x/13,.405,.097,.008,.132,0xe1a12a);
+      b((x+.52)/13,.397,.038,.133,1.646,0x333741);
+      b((x+.52)/13,.453,.033,1.05,1.529,0xced6d2);
+      b((x+.52)/13,.498,.023,1.258,1.416,0x363939);
+      b((x+.52)/13,.457,.03,.212,.84,0x274a86);
+    }
+  };
+  const detailBay=(G,h)=>{
+    const b=(u,z,w,a,c,r)=>G.face((1-u)*G.L,z,w*G.L,a,c,[r>>16&255,r>>8&255,r&255]);
+    b(.36,.328,.64,h-1.294,h-1.108,0x282d32);
+    b(.356,.372,.289,.03,h-.937,0xf0ede5);
+    b(.356,.378,.278,h-1.455,h-1.364,0x4a5152);
+    b(.591,.374,.133,.06,h-.985,0x7d393b);
+    for(let i=0;i<4;i++)b(.59,.382,.089,.629+i*.308,.692+i*.308,0xd4ccb2);
+  };
+  const shelves=(G,h)=>{
+    for(let i=0;i<6;i++){
+      let x=G.L*(.82-.093*i);
+      G.box(x,.283,.092*G.L,.248,.016,1.93,[102,83,68]);
+      for(let j=0;j<4;j++)G.face(x,.415,.084*G.L,.12+j*.449,.523+j*.449,[58,51,44]);
+    }
+  };
+  const guard=(G,h)=>{
+    const w=G.L;
+    G.box(.5*w,.274,.996*w,.488,h-.787,h-.011,[164,164,162]);
+    G.box(.5*w,.517,.992*w,.041,h-.781,h-.731,[88,89,90]);
+    G.box(.856*w,.331,.234*w,.614,.006,.424,[121,121,112]);
+    for(let j=0;j<5;j++)G.box((.765+.045*j)*w,.338,.0447*w,.52,.425,.612+.024*(j%3),[83,112+j*5,46]);
+    G.face(.486*w,.271,.086*w,1.217,1.413,[234,231,221]);
+    G.face(.486*w,.28,.078*w,1.276,1.333,[47,75,108]);
+  };
+  return {
+    c106F4670x0:{wall:0xbbaa96,ground:[[6,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[4,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[6,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[4,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[6,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[4,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30,pipe:'right',pale:true}]],4:[[6,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,ac:[0.245,0.755]}],[4,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}]],5:[[6,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[4,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}]],6:[[6,'window',{rim:0xe7e7df,iron:0xe7e7df,sill:0.405,head:0.653,ac:[0.245,0.755]}],[4,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]]}},
+    c106F1006x0:{wall:0xc6b6a0,ground:[[5,'shutter',{rim:0xe7e7df,iron:0xe7e7df}],[4,'gate',{rim:0x865e46,iron:0x865e46}]],floors:{2:[[5,'balcony',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[4,'bay',{rim:0x40775a,iron:0x40775a,grill:'grid',hood:0x40775a,head:0.71}]],3:[[5,'balcony',{rim:0x333939,iron:0x333939,archedMesh:true,pot:0.245}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,ac:[0.755]}]],4:[[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71,ac:[0.245,0.755]}]],5:[[5,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[4,'bay',{rim:0x40775a,iron:0x40775a,grill:'vertical',hood:0x40775a,head:0.71}]],6:[[5,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[4,'balcony',{rim:0x865e46,iron:0x865e46,hood:0xb9c0bf,head:0.71,cap:true}]]}},
+    c106F4641x0:{wall:0x645449,base:0xe2dfd9,ground:[[3,'plain'],[1,'gate',{rim:0x865e46,iron:0x865e46}],[2,'plain']],floors:{2:[[2,'hedge'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[2,'balcony',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,ac:[0.245]}]],4:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,ac:[0.755]}],[2,'balcony',{rim:0x865e46,iron:0x865e46}]],5:[[2,'balcony',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597,ac:[0.245]}]],6:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'balcony',{rim:0x865e46,iron:0x865e46,pot:0.5}]],7:[[1,'window',{wall:0x878783,rim:0x686a65,iron:0x686a65,grill:'vertical',sill:0.405,head:0.653,cap:true}]]}},
+    c106F806x0:{wall:0x5b504b,base:0xe4e2dc,ground:[[2,'gate',{rim:0x333939,iron:0x333939}],[4,'plain'],[1,'gate',{rim:0x865e46,iron:0x865e46}],[3,'plain'],[1,'gate',{rim:0x865e46,iron:0x865e46}]],floors:{2:[[1,'window',{rim:0x333939,iron:0x333939}],[3,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'balcony',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'balcony',{rim:0x865e46,iron:0x865e46}]],4:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[3,'balcony',{rim:0x865e46,iron:0x865e46,pot:0.245}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}]],5:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'balcony',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'balcony',{rim:0x865e46,iron:0x865e46}]],6:[[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[3,'balcony',{rim:0x865e46,iron:0x865e46}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245]}]],7:[[1,'plain'],[5,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',sill:0.405,head:0.653}],[1,'plain'],[3,'window',{rim:0x686a65,iron:0x686a65,grill:'vertical',sill:0.405,head:0.653,cap:true}]]}},
+    c106F2154x0:{wall:0xc97d6f,ground:[[2,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[4,'plain',{hood:0x40775a,head:0.71,pipe:'left',pale:true}]],floors:{2:[[5,'plain',{wire:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],3:[[5,'plain',{pipe:'right',pale:true}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],4:[[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[1,'machine']]}},
+    c106F3743x1:{wall:0xd5d1c4,band:0x745346,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,blinds:true}],[2,'door',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{2:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,blinds:true}],[3,'window',{wall:0xc05b4b,rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]]}},
+    c106F2144x2:{wall:0xc9c8c4,base:0x696b72,ground:[[2,'door',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71,red:true}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}]],floors:{2:[[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',ac:[0.755],wire:true}]],3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',ac:[0.5],hood:0xb9c0bf,head:0.71}]],4:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597,ac:[0.245,0.755],cap:true}]]}},
+    c106F649x8:{wall:0xa9abad,band:0x44454a,ground:[[1,'hedge'],[1,'plain']],floors:{2:[[2,'plain'],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[2,'plain'],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[2,'plain'],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],5:[[2,'plain'],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],6:[[2,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}]],7:[[2,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}]],8:[[2,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}]],9:[[2,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}]],10:[[2,'plain'],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],11:[[2,'plain'],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],12:[[2,'plain'],[1,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],13:[[2,'plain'],[1,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}]]}},
+    c106F649x6:{wall:0x48494e,ground:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0xd8d8d6}],[2,'hedge']],floors:{2:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0xd8dad7}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],3:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],4:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],5:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939,dry:true}]],6:[[4,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],7:[[4,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],8:[[4,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],9:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],10:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],11:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],12:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]],13:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'plain',{wall:0xd8dad7}],[2,'balcony',{rim:0x333939,iron:0x333939}]]}},
+    c106F2144x1:{wall:0x999691,base:0x777b82,ground:[[7,'plain',{pipe:'right',pale:true}],[2,'plain',{wall:0xafb1b4}]],floors:{2:[[7,'plain'],[2,'bay',{wall:0xcccac4,rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}]],3:[[7,'plain',{wire:true}],[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]],4:[[5,'plain'],[2,'plain',{wall:0xbfbbb7}],[2,'plain',{cap:true}]]}},
+    c106F25x3:{wall:0xb5ae9f,band:0x383d40,ground:[[2,'plain'],[3,'hedge']],floors:{2:[[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}]]}},
+    c106F25x1:{wall:0x485659,band:0x35393a,ground:[[2,'hedge'],[1,'plain',{wall:0xb2ad9f}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'hedge'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}]],floors:{2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:3}],[1,'plain',{wall:0xb6b2ab}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:3}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}]]}},
+    c106F1032x0:{wall:0x405c70,band:0x293c4d,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain'],[2,'hedge']],floors:{2:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:4}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,n:5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:3}]],3:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:6}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:5}]],4:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:6}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:6}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}]],6:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:4}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:3}]],7:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:4}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:3}]],8:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:6}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}]],9:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:6}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:3}]],10:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:4}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:3}]],11:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:4}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:5}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:3}]],12:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:6}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:5}]],13:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:6}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:5}]],14:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,n:6}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x305165,cap:true,n:5}]]}},
+    c106F2472x2:{wall:0x826354,base:0x566578,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pipe:'left',pale:true}],[1,'machine'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'machine'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{2:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5],pipe:'left',pale:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',sill:0.405,head:0.653}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.5]}]],3:[[3,'window',{rim:0xae955e,iron:0xae955e,grill:'vertical',pipe:'left',pale:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'window',{rim:0xae955e,iron:0xae955e,grill:'vertical'}]],4:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245],pipe:'left',pale:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F2302x2:{wall:0xe2dfd7,ground:[[3,'hedge'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'hedge']],floors:{2:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],3:[[1,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5,cap:true}]]}},
+    c106F2758x1:{wall:0x946d68,ground:[[3,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71,arch:true}],[2,'door',{rim:0x865e46,iron:0x865e46}],[3,'hedge']],floors:{2:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[5,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[5,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,pot:0.755}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[5,'bay',{rim:0x686a65,iron:0x686a65,glass:0x839597,grill:'horizontal'}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}]]}},
+    c106F2290x2:{wall:0xd3c6b4,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[5,'hedge']],floors:{2:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],3:[[1,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F3743x2:{wall:0xd4d4cb,band:0x785046,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597,pipe:'left',pale:true}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'hedge'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653,pipe:'right',pale:true}]]}},
+    c106F2341x3:{wall:0xd9d0bb,ground:[[1,'plain',{wall:0x76716c}],[4,'plain'],[1,'machine'],[2,'door',{rim:0x865e46,iron:0x865e46}]],floors:{2:[[1,'machine'],[3,'window',{rim:0x865e46,iron:0x865e46,blinds:true}],[1,'stair',{rim:0x865e46,iron:0x865e46,sill:0.405,head:0.653}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'machine']]}},
+    c106F4405x0:{wall:0x555859,ground:[[3,'gate',{rim:0x333939,iron:0x333939}],[1,'plain']],floors:{2:[[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'plain',{wall:0xe6e6de}]],3:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,grill:'vertical'}],[1,'plain',{wall:0xd6d6cf}]],4:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,grill:'vertical'}],[1,'plain',{wall:0xd6d6cf}]],5:[[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'plain',{wall:0xdbded9}]],6:[[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'plain',{wall:0xdbded9}]],7:[[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'plain',{wall:0xdbded9}]],8:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[1,'plain']]}},
+    c106F4514x0:{wall:0xa36a58,base:0x48484b,ground:[[1,'plain'],[6,'shutter',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain']],floors:{2:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'plain',{wall:0xbbb4af}]],3:[[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,arch:true,ac:[0.245]}],[3,'bay',{wall:0xaa9692,rim:0x333939,iron:0x333939,grill:'fan'}]],4:[[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',cap:true}],[3,'plain',{cap:true}]]}},
+    c106F1214x0:{wall:0xc6a994,ground:[[3,'window',{rim:0x333939,iron:0x333939,arch:true,glass:0x282d30}],[3,'door',{rim:0x333939,iron:0x333939,arch:true}],[3,'window',{rim:0x333939,iron:0x333939,arch:true,glass:0x282d30}]],floors:{2:[[3,'balcony',{rim:0x865e46,iron:0x865e46,arch:true}],[3,'balcony',{rim:0x865e46,iron:0x865e46,arch:true}],[3,'balcony',{rim:0x865e46,iron:0x865e46,arch:true,cap:true}]]}},
+    c106F4595x1:{wall:0xc4c8c7,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'hedge'],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{2:[[5,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[3,'plain']],3:[[5,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}],[3,'plain']],4:[[4,'plain',{wire:true}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[4,'plain']],5:[[4,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[4,'plain',{cap:true}]]}},
+    c106F3314x0:{wall:0xb46951,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[3,'door',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],floors:{2:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[2,'balcony',{rim:0x865e46,iron:0x865e46}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,ac:[0.245]}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0x865e46,iron:0x865e46}]],4:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}],[2,'balcony',{rim:0x865e46,iron:0x865e46}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,ac:[0.245,0.755]}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'balcony',{rim:0x865e46,iron:0x865e46}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0x865e46,iron:0x865e46}]],7:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0x865e46,iron:0x865e46,cap:true}]]},fittings:drug},
+    c106F2229x0:{wall:0xb76c50,base:0x777e80,ground:[[3,'plain'],[1,'machine'],[2,'gate',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[1,'plain',{wall:0xe7cbb1}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245]}],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'plain']],3:[[1,'plain',{wall:0xe7cbb1}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'plain']],4:[[1,'plain',{wall:0xe7cbb1}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'plain',{cap:true}]]}},
+    c106F2380x0:{wall:0xc7c1ad,ground:[[2,'door',{rim:0x865e46,iron:0x865e46,red:true}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{}},
+    c106F4687x0:{wall:0xded7c2,ground:[[1,'stair',{rim:0x40775a,iron:0x40775a}],[4,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[3,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],floors:{2:[[1,'stair',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}],[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0xb9c0bf,head:0.71}]],3:[[1,'stair',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}],[5,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],4:[[1,'plain'],[5,'balcony',{rim:0xe7e7df,iron:0xe7e7df,archedMesh:true,grill:'diamond'}]],5:[[1,'plain'],[5,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',cap:true}]]}},
+    c106F2719x0:{wall:0xbfc1bd,ground:[[2,'plain',{wall:0x777671}],[3,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[1,'plain',{wall:0xcfbfa3}],[5,'plain',{pipe:'left',pale:true}]],3:[[1,'plain',{wall:0xcfbfa3}],[5,'plain']],4:[[1,'plain'],[5,'plain',{wall:0x979896}]],5:[[2,'plain',{wall:0x646668}],[2,'plain'],[1,'stair',{rim:0xa44737,iron:0xa44737}]]}},
+    c106F2185x0:{wall:0xc7b5ae,base:0xb9988c,ground:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain',{wall:0x915c50}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],3:[[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],4:[[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0xe7e7df,iron:0xe7e7df,sill:0.405,head:0.653}]],5:[[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],6:[[2,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],7:[[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],8:[[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],9:[[2,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'plain',{wall:0x504a46}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653,cap:true}]]}},
+    c106F2687x0:{wall:0xc9c3b4,ground:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x438285,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'machine'],[2,'stair',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]],3:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain'],[2,'stair',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]],4:[[4,'bay',{rim:0x686a65,iron:0x686a65,grill:'grid'}],[1,'machine'],[2,'stair',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]],5:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}],[1,'plain'],[2,'stair',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]]}},
+    c106F2116x0:{wall:0xc9bfa7,ground:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[2,'door',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],floors:{2:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',wire:true}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}]],3:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',dry:true,hood:0x438285,head:0.71}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],4:[[4,'balcony',{rim:0x333939,iron:0x333939,grill:'fan',ac:[0.245,0.755]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],5:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[2,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical'}]],6:[[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}]],7:[[4,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}],[2,'plain',{wall:0x474343}]]}},
+    c106F3349x0:{wall:0xd8cfc4,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],floors:{2:[[1,'stair',{wall:0x9d7a74,rim:0x333939,iron:0x333939,grill:'horizontal'}],[5,'balcony',{rim:0x686a65,iron:0x686a65,grill:'diamond',pot:0.245}]],3:[[1,'stair',{wall:0x9d7a74,rim:0x333939,iron:0x333939,grill:'horizontal'}],[5,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',pot:0.5,hood:0xb9c0bf,head:0.71}]],4:[[1,'stair',{wall:0x9d7a74,rim:0x333939,iron:0x333939,grill:'horizontal'}],[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71}]],5:[[1,'stair',{wall:0x9d7a74,rim:0x333939,iron:0x333939,grill:'horizontal'}],[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}]]}},
+    c106F2544x0:{wall:0xa67253,ground:[[1,'hedge'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[2,'plain'],[2,'hedge']],floors:{}},
+    c106F2462x0:{wall:0xd1ceca,ground:[[2,'shutter',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[2,'door',{rim:0x333939,iron:0x333939,red:true}]],floors:{2:[[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'diamond'}],[2,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}]],3:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}]],4:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'stair',{rim:0x333939,iron:0x333939}]],5:[[2,'balcony',{rim:0x40775a,iron:0x40775a,grill:'horizontal',pot:0.5}],[2,'stair',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    c106F2811x0:{wall:0xae6959,ground:[[1,'machine'],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xb9c0bf,head:0.71}],[1,'machine']],floors:{2:[[2,'plain',{wire:true}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597,ac:[0.245]}]],3:[[2,'plain'],[3,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]],4:[[2,'plain'],[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}]],5:[[2,'plain'],[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical',cap:true}]]}},
+    c106F3217x0:{wall:0xada99d,base:0x796b60,ground:[[3,'gate',{rim:0x333939,iron:0x333939}],[1,'hedge'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],floors:{2:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[4,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],5:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],6:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],7:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],8:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}]],9:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],10:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245]}]],11:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],12:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],13:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],14:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],15:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]]}},
+    c106F3215x0:{wall:0xdeded1,base:0x8d8374,ground:[[2,'hedge'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain']],3:[[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'plain']],4:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],5:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.245}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],6:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],7:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],8:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],9:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.245}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],10:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],11:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,flowers:true}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],12:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],13:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.245}],[1,'machine'],[1,'stair',{rim:0x333939,iron:0x333939}]],14:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}]],15:[[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,cap:true}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}]]}},
+    c106F3505x0:{wall:0xc3c1af,ground:[[3,'shutter',{rim:0x40648a,iron:0x40648a}],[3,'shutter',{rim:0x40648a,iron:0x40648a}]],floors:{2:[[3,'window',{rim:0x865e46,iron:0x865e46,pot:0.755}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}]],4:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}]],5:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}]],6:[[2,'balcony',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',cap:true}]]}},
+    c106F4711x0:{wall:0xc5c1bc,base:0x755341,ground:[[1,'plain',{wall:0x92583b}],[3,'door',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0x805136}]],floors:{2:[[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,wire:true}]],3:[[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653,ac:[0.245]}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],4:[[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,ac:[0.245]}]],5:[[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F2763x0:{wall:0xa2675a,ground:[[1,'hedge'],[2,'door',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245]}],[2,'balcony',{rim:0x40775a,iron:0x40775a,grill:'vertical'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],4:[[1,'plain'],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'plain']],5:[[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}]]}},
+    c106F2664x0:{wall:0xd5c4a9,ground:[[1,'door',{rim:0xa44737,iron:0xa44737}],[4,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[5,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x40775a,head:0.71}]],3:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755],hood:0x40775a,head:0.71}]],4:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71}]],5:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71,cap:true}]]}},
+    c106F2604x0:{wall:0xa38d83,ground:[[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'stair',{rim:0x333939,iron:0x333939}]],floors:{2:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],3:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[1,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}]]}},
+    c106F3545x0:{wall:0x969593,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'plain',{pipe:'right',pale:true}],[1,'stair',{rim:0x333939,iron:0x333939}]],floors:{}},
+    c106F4405x3:{wall:0xbbbdbd,ground:[[3,'screen',{rim:0x333939,iron:0x333939}],[2,'gate',{rim:0x333939,iron:0x333939}],[1,'machine']],floors:{2:[[2,'plain',{wall:0x949393}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x52565b}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[2,'plain',{wall:0x97989a}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x52565b}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],4:[[2,'plain',{wall:0x9b9b9a}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x52565b}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],5:[[2,'plain',{wall:0x999999}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x52565b}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],6:[[2,'plain',{wall:0x999999}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain',{wall:0x52565b}],[1,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],7:[[2,'plain',{wall:0x9f9f9f}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x52565b}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],8:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}],[1,'plain'],[1,'plain',{wall:0x52565b}],[1,'balcony',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    c106F1085x3:{wall:0xc3c6c6,ground:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[6,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,sill:0.405,head:0.653}]],3:[[6,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,sill:0.405,head:0.653,cap:true}]]}},
+    c106F1085x0:{wall:0xc3c6c6,ground:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'hedge']],floors:{2:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,sill:0.405,head:0.653}],[1,'plain']],3:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,sill:0.405,head:0.653}],[1,'plain',{cap:true}]]}},
+    c106F2873x0:{wall:0xd8c8b7,ground:[[2,'door',{rim:0x865e46,iron:0x865e46,hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[6,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'diamond',pot:0.245,ac:[0.5]}],[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'diamond',ac:[0.245,0.755]}]],3:[[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,archedMesh:true,grill:'diamond'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x40775a,head:0.71}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],5:[[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[6,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',cap:true}]]}},
+    c106F132x19:{wall:0xd3d1cb,ground:[[2,'hedge'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[4,'door',{rim:0x333939,iron:0x333939}],[2,'hedge'],[3,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],4:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],5:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],6:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],7:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],8:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],9:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],10:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],11:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],12:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],13:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],14:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],15:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],16:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],17:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],18:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',cap:true}]]}},
+    c106F1222x0:{wall:0xd2d4d3,ground:[[3,'hedge'],[3,'gate',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'hedge']],floors:{2:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],3:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],5:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],6:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],7:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],8:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],9:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],10:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],11:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],12:[[2,'plain',{wall:0x5c6061}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],13:[[2,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,grill:'grid'}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}]]}},
+    c106F132x15:{wall:0xd3d1cb,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[4,'door',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'hedge']],floors:{2:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'plain']],3:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'plain']],4:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],5:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],6:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],7:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],8:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],9:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],10:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],11:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],12:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],13:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],14:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],15:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],16:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],17:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],18:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',cap:true}]]}},
+    c106F2270x0:{wall:0xd2cec2,ground:[[6,'shutter',{rim:0x438285,iron:0x438285,hood:0xa44737,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[5,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],floors:{2:[[6,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',ac:[0.245,0.755]}],[6,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],3:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',hood:0x40775a,head:0.71}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[6,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',ac:[0.5],pot:0.5}]],4:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],5:[[6,'bay',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[6,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]]},fittings:tickets},
+    c106F3373x1:{wall:0x676473,ground:[[2,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[4,'plain'],[1,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],3:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],4:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],5:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],6:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],7:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],8:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}]]}},
+    c106F3373x0:{wall:0x676473,ground:[[5,'plain'],[1,'door',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],3:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245]}]],4:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]],7:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]],8:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,cap:true}]]}},
+    c106F649x10:{wall:0xb5b4b1,band:0x41474c,ground:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,pot:0.755}],[1,'plain'],[2,'door',{rim:0x333939,iron:0x333939}],[1,'hedge']],floors:{2:[[5,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}]],3:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],5:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],6:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],7:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],8:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],9:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],10:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],11:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],12:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],13:[[5,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x686a65,iron:0x686a65,glass:0x839597,cap:true}]]}},
+    c106F1003x0:{wall:0x837e77,base:0x56524e,ground:[[3,'shutter',{rim:0xe7e7df,iron:0xe7e7df}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'plain',{wall:0xcec6bd}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x686a65,iron:0x686a65}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],3:[[2,'plain',{wall:0xcec6bd}],[1,'plain'],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],4:[[2,'plain',{wall:0xcec6bd}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,arch:true}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}],[1,'plain'],[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]}},
+    c106F822x0:{wall:0xc6bda8,ground:[[2,'plain',{wall:0x747264}],[2,'gate',{rim:0x686a65,iron:0x686a65}],[3,'screen',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'grid'}],[1,'door',{rim:0x865e46,iron:0x865e46}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'grid'}]],floors:{}},
+    c106F927x0:{wall:0xaaa699,ground:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[4,'door',{rim:0x865e46,iron:0x865e46,glass:0x282d30}],[1,'hedge'],[3,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[2,'plain']],floors:{2:[[2,'plain'],[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[1,'plain'],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}]]}},
+    c106F1058x0:{wall:0xb77959,ground:[[1,'gate',{rim:0x686a65,iron:0x686a65}],[3,'window',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[3,'window',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[2,'plain']],floors:{2:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,blinds:true}],[4,'bay',{rim:0x333939,iron:0x333939,pot:0.5}],[2,'plain']],3:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',pot:0.5}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[2,'plain']],4:[[1,'stair',{rim:0x333939,iron:0x333939,ac:[0.245]}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,ac:[0.245,0.755]}],[2,'plain']],5:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid',pot:0.5}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'bay',{rim:0x333939,iron:0x333939}],[2,'plain']],6:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[4,'bay',{rim:0x333939,iron:0x333939}],[2,'plain']],7:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'plain']],8:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71}],[2,'plain']],9:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[4,'bay',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}],[2,'plain']],10:[[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[4,'bay',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}],[2,'plain']]}},
+    c106F918x0:{wall:0xc7bca0,ground:[[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[4,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'hedge'],[4,'plain'],[2,'gate',{rim:0x438285,iron:0x438285}]],floors:{2:[[1,'plain'],[3,'bay',{rim:0x333939,iron:0x333939}],[1,'plain'],[6,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain']],3:[[4,'window',{rim:0x686a65,iron:0x686a65,blinds:true}],[1,'plain'],[6,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'plain',{cap:true}]]}},
+    c106F4029x0:{wall:0xb9bfbe,ground:[[1,'plain'],[3,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'plain']],floors:{2:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[4,'window',{rim:0x865e46,iron:0x865e46,blinds:true}],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]]}},
+    c106F1040x0:{wall:0xbbbebb,ground:[[2,'hedge'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'door',{rim:0x438285,iron:0x438285}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'hedge']],floors:{2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],4:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],7:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],8:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],9:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',cap:true}]]}},
+    c106F4656x0:{wall:0xc5cbcc,ground:[[1,'plain'],[3,'gate',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],floors:{2:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],3:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],4:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],5:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],6:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],7:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],8:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],9:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],10:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],11:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F2108x3:{wall:0xa15047,ground:[[2,'door',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0xa44737,head:0.71}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0xa44737,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[4,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],floors:{2:[[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'diamond',ac:[0.245,0.755]}],[2,'plain',{wall:0xd9d6cb}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}]],3:[[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.755]}],[2,'plain',{wall:0xd9d6cb}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],4:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0xa44737,head:0.71}],[2,'plain',{wall:0xd9d6cb}],[1,'stair',{rim:0x333939,iron:0x333939}],[4,'balcony',{rim:0x333939,iron:0x333939,pot:0.5}]],5:[[3,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'plain',{wall:0xd9d6cb}],[1,'stair',{rim:0x333939,iron:0x333939}],[4,'balcony',{rim:0x333939,iron:0x333939,pot:0.755,cap:true}]]}},
+    c106F147x5:{wall:0xc7a28e,ground:[[2,'plain'],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'screen',{rim:0x865e46,iron:0x865e46}],[2,'plain']],floors:{2:[[2,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'plain',{wall:0xab8670}],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain',{wall:0xab8670}]],3:[[2,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain',{cap:true}]]}},
+    c106F4487x3:{wall:0xc9bfb4,ground:[[2,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'plain']],floors:{2:[[1,'stair',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[2,'plain'],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[2,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[2,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[2,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],7:[[2,'window',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],8:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],9:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]},fittings:milk},
+    c106F4582x0:{wall:0xd7c6b0,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'machine']],floors:{2:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{hood:0x40775a,head:0.71,ac:[0.755]}]],3:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],4:[[4,'window',{rim:0xe7e7df,iron:0xe7e7df,blinds:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],5:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',cap:true}]]}},
+    c106F1013x2:{wall:0xa5b0b7,ground:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}],[1,'plain']],floors:{2:[[4,'bay',{rim:0x865e46,iron:0x865e46,grill:'fan'}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],3:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],4:[[4,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'plain']],5:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[2,'plain'],[3,'plain',{cap:true}],[1,'plain']]}},
+    c106F1237x0:{wall:0xd2bead,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],floors:{2:[[3,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[3,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],3:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],4:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],5:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],6:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],7:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],8:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],9:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],10:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,cap:true}]]}},
+    c106F1677x2:{wall:0xd8d6cf,base:0x9d5143,ground:[[2,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[2,'bay',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],3:[[2,'bay',{rim:0x40775a,iron:0x40775a,grill:'vertical',ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}]],4:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'balcony',{rim:0x333939,iron:0x333939,pot:0.5,flowers:true}]],5:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}]]}},
+    c106F942x0:{wall:0xd8d5ce,ground:[[2,'hedge'],[2,'window',{rim:0x333939,iron:0x333939}],[2,'door',{rim:0x333939,iron:0x333939,red:true}],[2,'window',{rim:0x333939,iron:0x333939}],[2,'machine'],[2,'gate',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[6,'plain',{wire:true}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain'],[1,'plain',{wall:0x939a9c}]],3:[[6,'plain',{wall:0xceb9ab}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain'],[1,'plain',{wall:0x939a9c}]],4:[[6,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain'],[1,'plain',{wall:0x939a9c}]],5:[[3,'window',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain',{cap:true}]]}},
+    c106F4643x0:{wall:0xbcbec1,ground:[[1,'plain'],[3,'door',{rim:0x333939,iron:0x333939}]],floors:{2:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],6:[[4,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}]],7:[[4,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],8:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],9:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F652x2:{wall:0xbdb8af,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'door',{rim:0xae955e,iron:0xae955e}]],floors:{2:[[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'fan',ac:[0.755]}],[4,'bay',{rim:0x865e46,iron:0x865e46,grill:'fan',pot:0.5,hood:0x438285,head:0.71}]],3:[[2,'bay',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[2,'bay',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],4:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}]],5:[[3,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[3,'window',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]]}},
+    c106F4427x0:{wall:0xe2dfd9,ground:[[1,'plain'],[3,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{2:[[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}],[3,'balcony',{rim:0x333939,iron:0x333939,glass:0x282d30}]],3:[[3,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}]],4:[[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],5:[[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}],[3,'balcony',{rim:0x333939,iron:0x333939}]],6:[[3,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65,grill:'vertical'}]],7:[[3,'balcony',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical'}]],8:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain',{cap:true}]]}},
+    c106F4654x0:{wall:0x92969b,ground:[[1,'plain',{wall:0x454849}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],floors:{2:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],3:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],4:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],6:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],7:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}]],8:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],9:[[1,'plain',{wall:0x776f63}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]}},
+    c106F4438x0:{wall:0xbe998f,ground:[[2,'hedge'],[1,'gate',{rim:0x40648a,iron:0x40648a}]],floors:{2:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],4:[[2,'window',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],5:[[2,'window',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],7:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],8:[[2,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],9:[[2,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0xae955e,iron:0xae955e,glass:0x305165}]],10:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[1,'bay',{rim:0xae955e,iron:0xae955e,glass:0x305165,cap:true}]]}},
+    c106F942x1:{wall:0xaba9a6,ground:[[3,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'door',{rim:0x333939,iron:0x333939}],[3,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[5,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',dry:true,hood:0xb9c0bf,head:0.71}],[2,'stair',{rim:0x333939,iron:0x333939}],[5,'bay',{rim:0xe7e7df,iron:0xe7e7df,archedMesh:true,pot:0.5}]],3:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'plain'],[5,'bay',{rim:0x865e46,iron:0x865e46,grill:'vertical',hood:0x333939,head:0.71}]],4:[[5,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'stair',{rim:0x333939,iron:0x333939,ac:[0.755]}],[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}]],5:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'plain'],[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F1234x0:{wall:0xd3c1b2,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],3:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],4:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],5:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],6:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],7:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],8:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],9:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],10:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x305165,cap:true}]]}},
+    c106F1930x0:{wall:0xd9d8d6,band:0xb47765,ground:[[2,'hedge'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'plain',{wall:0xb26a55}]],floors:{2:[[2,'plain'],[3,'bay',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0x865e46,iron:0x865e46,glass:0x839597,cap:true}]]}},
+    c106F1512x0:{wall:0xb99c9b,ground:[[3,'window',{rim:0x333939,iron:0x333939}],[3,'door',{rim:0x333939,iron:0x333939}],[2,'plain'],[3,'window',{rim:0x438285,iron:0x438285}],[2,'door',{rim:0x333939,iron:0x333939}],[3,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[3,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[3,'plain']],3:[[3,'plain'],[2,'stair',{rim:0x333939,iron:0x333939,ac:[0.5]}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true}],[3,'plain']],4:[[3,'plain'],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[2,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[3,'plain']],5:[[3,'plain'],[2,'balcony',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'plain']],6:[[3,'plain'],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'balcony',{rim:0x333939,iron:0x333939}],[3,'plain']],7:[[3,'plain'],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df}],[3,'plain',{cap:true}]]},fittings:listings},
+    c106F2246x0:{wall:0xac8986,ground:[[1,'door',{rim:0x333939,iron:0x333939}],[2,'door',{rim:0xae955e,iron:0xae955e,arch:true}],[1,'machine'],[2,'door',{rim:0x865e46,iron:0x865e46}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond'}]],4:[[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.755,hood:0x40775a,head:0.71}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],6:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],7:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],8:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],9:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],10:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]}},
+    c106F221x1:{wall:0x949698,ground:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[3,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[1,'window',{rim:0x686a65,iron:0x686a65,pot:0.5}]],floors:{2:[[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[2,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}]],3:[[2,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],4:[[3,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x333939,iron:0x333939,ac:[0.5]}],[2,'balcony',{rim:0x686a65,iron:0x686a65}]],5:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],6:[[2,'balcony',{rim:0x686a65,iron:0x686a65}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.5]}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],7:[[2,'balcony',{rim:0x686a65,iron:0x686a65}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[2,'balcony',{rim:0x686a65,iron:0x686a65}]],8:[[2,'balcony',{rim:0x686a65,iron:0x686a65}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.5]}],[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}]],9:[[2,'balcony',{rim:0x686a65,iron:0x686a65}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[2,'balcony',{rim:0x686a65,iron:0x686a65,cap:true}]]}},
+    c106F1780x0:{wall:0xc1ae99,ground:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xe8b54d,head:0.71}],[1,'plain'],[3,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'hedge']],floors:{2:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',ac:[0.755],pot:0.755}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],3:[[2,'stair',{rim:0x333939,iron:0x333939,ac:[0.245]}],[3,'balcony',{rim:0x333939,iron:0x333939,pot:0.245}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',pot:0.5,ac:[0.755]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}]],4:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'balcony',{rim:0x333939,iron:0x333939,pot:0.755,ac:[0.755]}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}]],5:[[2,'stair',{rim:0x686a65,iron:0x686a65}],[3,'balcony',{rim:0x333939,iron:0x333939,hood:0x438285,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',hood:0x438285,head:0.71}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',cap:true}]]}},
+    c106F316x2:{wall:0xc5bbaa,ground:[[2,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',sill:0.405,head:0.653}],[3,'plain']],floors:{2:[[2,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[3,'plain']],3:[[2,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[3,'plain']],4:[[2,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',sill:0.405,head:0.653}],[3,'plain']],5:[[6,'plain',{wall:0xb7ac9f}]],6:[[2,'plain'],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[3,'plain']],7:[[2,'plain',{wall:0xd9d0bd}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[3,'plain',{wall:0xd9d0bd,cap:true}]]}},
+    c106F163x1:{wall:0x747e89,band:0xd9dad9,ground:[[2,'door',{rim:0x686a65,iron:0x686a65}],[3,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}],[2,'door',{rim:0x438285,iron:0x438285}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}],[2,'door',{rim:0x438285,iron:0x438285}],[3,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],3:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165}]],5:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],6:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],7:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],8:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],9:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],10:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],11:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],12:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165,cap:true}]]}},
+    c106F2263x0:{wall:0x77838c,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0x252932}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{2:[[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[3,'bay',{rim:0x686a65,iron:0x686a65,glass:0x305165}]],3:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal'}]],4:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],5:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],6:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],7:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],8:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],9:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],10:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],11:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}]]}},
+    c106F4178x0:{wall:0xd2cfca,band:0x73809a,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71}],[1,'machine']],floors:{2:[[3,'bay',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical'}]],3:[[3,'bay',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],4:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]],5:[[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[1,'stair',{rim:0x333939,iron:0x333939}]],6:[[3,'bay',{rim:0xae955e,iron:0xae955e,glass:0x305165}],[1,'window',{rim:0x40775a,iron:0x40775a,hood:0x40775a,head:0.71}]],7:[[3,'balcony',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653,cap:true}]]}},
+    c106F232x1:{wall:0xbcbaba,band:0x486976,ground:[[2,'plain'],[3,'plain',{wall:0x5a463c}],[2,'door',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'window',{rim:0x438285,iron:0x438285}]],3:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x438285,iron:0x438285}]],4:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x438285,iron:0x438285}]],5:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x438285,iron:0x438285,glass:0x839597}]],6:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x438285,iron:0x438285,glass:0x839597}]],7:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x438285,iron:0x438285,glass:0x839597}]],8:[[2,'plain'],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[3,'bay',{rim:0x438285,iron:0x438285,glass:0x839597,cap:true}]]}},
+    c106F540x3:{wall:0xaba39a,base:0x85847b,ground:[[2,'plain'],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'horizontal',sill:0.405,head:0.653}],[1,'machine'],[4,'plain']],floors:{2:[[2,'plain',{wall:0x8b8b80}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',hood:0x40775a,head:0.71}],[1,'plain',{pipe:'right',pale:true}],[4,'plain',{wall:0x8b8b80}]],3:[[4,'balcony',{rim:0x333939,iron:0x333939}],[1,'plain',{pipe:'right',pale:true}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]],4:[[2,'plain'],[2,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'plain',{pipe:'right',pale:true}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],5:[[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'plain',{pipe:'right',pale:true}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],6:[[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'plain',{pipe:'right',pale:true}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],7:[[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'plain',{pipe:'right',pale:true}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],8:[[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'plain',{pipe:'right',pale:true}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],9:[[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'plain',{pipe:'right',pale:true}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597,cap:true}]]}},
+    c106F4182x0:{wall:0xd5d0c8,band:0x859096,ground:[[2,'hedge'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],floors:{2:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[2,'bay',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[3,'balcony',{rim:0x333939,iron:0x333939}]],4:[[2,'bay',{rim:0x333939,iron:0x333939,pot:0.755}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[2,'bay',{rim:0x333939,iron:0x333939,ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],6:[[2,'window',{rim:0x686a65,iron:0x686a65,ac:[0.245,0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F1942x2:{wall:0xd8d3cd,base:0x9eb7ac,ground:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],floors:{2:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',dry:true}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.755]}]],3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.245}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.5}],[3,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],4:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],5:[[6,'plain',{wall:0x9e573b,cap:true}],[5,'plain',{wall:0x9e573b,cap:true}]]}},
+    c106F564x2:{wall:0xcfc7b7,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',hood:0x40775a,head:0.71}],[2,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xe8b54d,head:0.71}],[3,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0xe8b54d,head:0.71}]],floors:{2:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[2,'plain'],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}]],3:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[2,'plain'],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}]],4:[[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[2,'plain'],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',cap:true}]]}},
+    c106F4282x0:{wall:0xc8bca6,base:0x969395,ground:[[2,'machine'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}]],floors:{2:[[2,'plain',{wire:true}],[2,'bay',{wall:0x745042,rim:0xe7e7df,iron:0xe7e7df,grill:'fan',pot:0.5,hood:0x438285,head:0.71}]],3:[[2,'plain',{wire:true}],[2,'bay',{wall:0x755549,rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],4:[[2,'plain'],[2,'bay',{wall:0x745042,rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',cap:true}]]}},
+    c106F566x0:{wall:0xb58f81,ground:[[2,'door',{rim:0xe7e7df,iron:0xe7e7df,hood:0x333939,head:0.71}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true,hood:0x438285,head:0.71}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[1,'machine']],floors:{2:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],5:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],6:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],7:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],8:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],9:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x4f7b77}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F4178x1:{wall:0xd2cfca,band:0x73809a,ground:[[3,'gate',{rim:0x333939,iron:0x333939,grill:'fan'}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'machine']],floors:{2:[[2,'plain'],[3,'bay',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}]],3:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x4f7b77}],[3,'bay',{rim:0xae955e,iron:0xae955e,glass:0x4f7b77}],[1,'stair',{rim:0x333939,iron:0x333939,ac:[0.755]}]],4:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x686a65,iron:0x686a65}]],5:[[2,'plain'],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[1,'stair',{rim:0x333939,iron:0x333939}]],6:[[2,'bay',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[3,'bay',{rim:0xae955e,iron:0xae955e,glass:0x305165}],[1,'stair',{rim:0x686a65,iron:0x686a65}]],7:[[2,'plain'],[3,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    c106F2136x0:{wall:0xc0aea2,ground:[[4,'hedge'],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid'}],[4,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,pot:0.755}]],3:[[4,'balcony',{rim:0x686a65,iron:0x686a65,pot:0.245,hood:0x40775a,head:0.71}],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'balcony',{rim:0x686a65,iron:0x686a65}]],4:[[4,'bay',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'balcony',{rim:0x686a65,iron:0x686a65,pot:0.5}]],5:[[4,'balcony',{rim:0x686a65,iron:0x686a65}],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,cap:true}]]}},
+    c106F669x4:{wall:0xd4c6b2,ground:[[4,'plain'],[1,'machine'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,ac:[0.5]}]],floors:{2:[[4,'plain'],[2,'stair',{rim:0x686a65,iron:0x686a65,ac:[0.245]}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[4,'plain'],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[4,'plain'],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],5:[[4,'plain'],[2,'stair',{rim:0x686a65,iron:0x686a65}],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F2925x0:{wall:0xb7987c,base:0x857868,ground:[[2,'gate',{rim:0x333939,iron:0x333939}],[2,'hedge'],[2,'hedge'],[2,'screen',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df}],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.5}],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.245}],[2,'balcony',{rim:0x333939,iron:0x333939}]],3:[[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],4:[[2,'stair',{rim:0x333939,iron:0x333939}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}]],5:[[2,'stair',{rim:0x333939,iron:0x333939}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597,cap:true}]]}},
+    c106F4182x1:{wall:0xd5d0c8,band:0x859096,ground:[[3,'hedge'],[2,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],floors:{2:[[3,'bay',{rim:0x865e46,iron:0x865e46,grill:'diamond',pot:0.5}],[2,'stair',{rim:0x686a65,iron:0x686a65,grill:'diamond'}]],3:[[3,'bay',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}],[2,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,pot:0.5}],[2,'stair',{rim:0x686a65,iron:0x686a65}]],5:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'stair',{rim:0x686a65,iron:0x686a65,ac:[0.755]}]],6:[[3,'window',{rim:0xe7e7df,iron:0xe7e7df}],[2,'plain',{cap:true}]]}},
+    c106F2112x3:{wall:0xa8544b,ground:[[3,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x40775a,head:0.71}],[3,'window',{rim:0x40775a,iron:0x40775a,grill:'vertical',hood:0x40775a,head:0.71}],[1,'plain'],[3,'window',{rim:0x40775a,iron:0x40775a,grill:'vertical',hood:0x40775a,head:0.71}]],floors:{2:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'stair',{rim:0x40775a,iron:0x40775a,ac:[0.755]}],[2,'plain'],[3,'window',{rim:0x333939,iron:0x333939,grill:'grid'}]],3:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'stair',{rim:0x686a65,iron:0x686a65}],[2,'plain'],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.5]}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'stair',{rim:0x686a65,iron:0x686a65}],[2,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'window',{rim:0x40775a,iron:0x40775a,glass:0x4f7b77}]],5:[[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,pot:0.245}],[2,'plain'],[2,'plain'],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',pot:0.755,cap:true}]]}},
+    c106F3053x0:{wall:0xb37464,ground:[[5,'plain'],[4,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain']],floors:{2:[[4,'plain',{wire:true}],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain']],3:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[4,'plain']],4:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain']],5:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain']],6:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain']],7:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain']],8:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain']],9:[[4,'plain'],[1,'stair',{wall:0x865545,rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[4,'plain',{cap:true}]]}},
+    c106F930x2:{wall:0xc59a85,ground:[[2,'hedge'],[4,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0x40775a,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}]],floors:{2:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0x40775a,head:0.71}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'grid',hood:0x40775a,head:0.71,cap:true}]]}},
+    c106F1756x0:{wall:0xb7a59a,base:0xd5bfad,ground:[[3,'plain'],[2,'plain'],[2,'gate',{rim:0x40775a,iron:0x40775a,hood:0x438285,head:0.71}]],floors:{2:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[2,'plain'],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'plain',{cap:true}]]}},
+    c106F3286x1:{wall:0xcfbc9f,ground:[[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x333939,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'hedge']],floors:{2:[[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'horizontal',pot:0.5}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'horizontal',ac:[0.245]}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,pot:0.5}]],4:[[3,'bay',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}]],5:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal',cap:true}]]}},
+    c106F610x2:{wall:0x857c79,ground:[[2,'machine'],[2,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'door',{rim:0x333939,iron:0x333939}],[1,'plain']],floors:{2:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'plain']],3:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],4:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],5:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],6:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],7:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],8:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],9:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],10:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],11:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],12:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain']],13:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'balcony',{rim:0x333939,iron:0x333939}],[2,'plain',{cap:true}]]}},
+    c106F4321x0:{wall:0xe1dacc,ground:[[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939}],[1,'door',{rim:0x333939,iron:0x333939}]],floors:{2:[[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]},fittings:garage},
+    c106F994x2:{wall:0xd2cbbd,ground:[[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,red:true}],[2,'door',{rim:0x333939,iron:0x333939}],[4,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{2:[[3,'bay',{rim:0x40775a,iron:0x40775a,grill:'vertical',ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],3:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'grid'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'grid'}],[3,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}]],5:[[3,'plain'],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0xb9c0bf,head:0.71}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0xb9c0bf,head:0.71,cap:true}]]}},
+    c106F3425x0:{wall:0xac5747,ground:[[3,'window',{rim:0x333939,iron:0x333939}],[2,'door',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],3:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[1,'stair',{rim:0x333939,iron:0x333939}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],4:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x333939,iron:0x333939}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],5:[[2,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain'],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}]]},fittings:goose},
+    c106F1746x0:{wall:0xcdc2b1,ground:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df}],[3,'gate',{rim:0xa44737,iron:0xa44737,hood:0x333939,head:0.71}],[1,'hedge']],floors:{2:[[1,'stair',{rim:0x333939,iron:0x333939}],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,dry:true,ac:[0.245]}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],3:[[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',blinds:true}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],4:[[1,'stair',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],5:[[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[4,'balcony',{rim:0x333939,iron:0x333939,grill:'fan',ac:[0.5]}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],6:[[1,'stair',{rim:0x333939,iron:0x333939}],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',hood:0xb9c0bf,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],7:[[1,'stair',{rim:0x333939,iron:0x333939}],[2,'plain'],[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653,cap:true}]]}},
+    c106F2588x1:{wall:0xbcb6ae,ground:[[3,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[3,'plain'],[2,'machine']],floors:{2:[[3,'plain'],[1,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[3,'plain'],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],3:[[9,'plain',{wire:true}]],4:[[9,'plain',{wall:0x96948e}]],5:[[9,'plain',{wall:0xa09d93,cap:true}]]}},
+    c106F2588x0:{wall:0xbdb6a9,ground:[[1,'door',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',archedMesh:true}]],3:[[1,'stair',{rim:0x333939,iron:0x333939}],[3,'balcony',{rim:0x333939,iron:0x333939,ac:[0.755]}]],4:[[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0x40775a,iron:0x40775a,grill:'vertical'}]],5:[[1,'stair',{rim:0x333939,iron:0x333939}],[3,'balcony',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    c106F3426x0:{wall:0xd1ceca,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[5,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],3:[[5,'bay',{rim:0x438285,iron:0x438285,grill:'vertical',ac:[0.245,0.755],dry:true}]],4:[[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}]],5:[[5,'balcony',{rim:0x333939,iron:0x333939,grill:'vertical',pot:0.5,cap:true}]]},fittings:drug},
+    c106F2693x3:{wall:0xc3bcb0,ground:[[3,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'door',{rim:0xae955e,iron:0xae955e,red:true}],[3,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'machine']],floors:{2:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x40775a,head:0.71}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x40775a,head:0.71}],[2,'acRack',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}]],3:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,hood:0x40775a,head:0.71}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],4:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}]],5:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'plain',{cap:true}]]}},
+    c106F3296x0:{wall:0xd1c5b2,ground:[[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xa44737,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[4,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x438285,head:0.71}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x438285,head:0.71}]],floors:{2:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[4,'bay',{rim:0x40775a,iron:0x40775a,grill:'fan'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}]],3:[[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'vertical',ac:[0.755]}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',ac:[0.5]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}]],4:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',dry:true,hood:0x40775a,head:0.71}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}]],5:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245],hood:0x40775a,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],6:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],7:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[4,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F4265x1:{wall:0xb6aba0,ground:[[2,'window',{rim:0x333939,iron:0x333939}],[5,'plain'],[1,'plain',{pipe:'right',pale:true}],[1,'plain']],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71,ac:[0.755]}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x333939,head:0.71}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x333939,head:0.71}],[1,'plain'],[2,'acRack',{rim:0x40775a,iron:0x40775a}]],3:[[3,'plain'],[1,'plain',{pipe:'right',pale:true}],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}]]}},
+    c106F2427x3:{wall:0xc9c4bb,ground:[[3,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597,hood:0xb9c0bf,head:0.71}],[2,'door',{rim:0x865e46,iron:0x865e46}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597,hood:0x438285,head:0.71}]],floors:{2:[[3,'bay',{rim:0xa44737,iron:0xa44737,grill:'diamond',pot:0.755}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x438285,head:0.71}]],3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71,cap:true}]]}},
+    c106F2849x3:{wall:0xe0ddda,ground:[[1,'plain',{wall:0x18745d}],[1,'plain',{pipe:'right',pale:true}],[4,'plain',{wire:true}]],floors:{2:[[6,'plain',{wire:true}]],3:[[6,'plain',{wall:0x858895}]],4:[[6,'plain',{wall:0x858895,cap:true}]]}},
+    c106F2070x2:{wall:0xb6a796,ground:[[3,'shutter',{rim:0x40648a,iron:0x40648a,hood:0xb9c0bf,head:0.71}],[1,'plain',{pipe:'right',pale:true}],[3,'shutter',{rim:0x40648a,iron:0x40648a,hood:0xb9c0bf,head:0.71}]],floors:{2:[[3,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',ac:[0.5]}],[1,'plain',{pipe:'right',pale:true}],[3,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',hood:0x438285,head:0.71}]]}},
+    c106F2279x0:{wall:0x9e9f9c,ground:[[1,'hedge'],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'hedge'],[2,'door',{rim:0x865e46,iron:0x865e46,red:true}]],floors:{2:[[1,'plain'],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,cap:true}],[1,'plain'],[2,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',cap:true}]]}},
+    c106F1780x1:{wall:0xc3ad91,ground:[[3,'plain'],[2,'gate',{rim:0x333939,iron:0x333939}],[2,'hedge']],floors:{2:[[2,'window',{rim:0x686a65,iron:0x686a65}],[1,'plain'],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939}]],3:[[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x333939,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}],[1,'window',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x333939,head:0.71}]],4:[[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],5:[[2,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',cap:true}]]}},
+    c106F2608x3:{wall:0xa28c83,ground:[[2,'window',{rim:0x865e46,iron:0x865e46,glass:0x305165}],[1,'plain'],[3,'plain'],[3,'plain']],floors:{2:[[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'plain']],3:[[4,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'plain']],4:[[4,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[2,'plain'],[1,'stair',{rim:0x865e46,iron:0x865e46,glass:0x839597}],[1,'plain',{cap:true}]]}},
+    c106F291x23:{wall:0xc6bca9,ground:[[5,'hedge'],[3,'plain'],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',sill:0.405,head:0.653}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',sill:0.405,head:0.653}],[2,'plain']],floors:{2:[[8,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[2,'plain']],3:[[8,'plain',{wire:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[2,'plain']],4:[[8,'plain'],[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'plain']],5:[[8,'plain',{wire:true}],[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[2,'plain']],6:[[8,'plain'],[1,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[1,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}],[2,'plain']],7:[[8,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[2,'plain',{cap:true}]]}},
+    c106F24x0:{wall:0x91acb5,base:0x676766,band:0x516773,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x305165,n:4}],[2,'door',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,n:4}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'door',{rim:0x438285,iron:0x438285}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77,n:4}]],floors:{2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,n:4}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],4:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],7:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],8:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],9:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],10:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:4}]],11:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}]],12:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,n:4}]]}},
+    c106F4438x3:{wall:0xc19a8a,ground:[[2,'hedge'],[1,'plain']],floors:{2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[1,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,hood:0x40775a,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}]],5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,hood:0x40775a,head:0.71}],[1,'window',{rim:0x686a65,iron:0x686a65,hood:0x40775a,head:0.71}]],6:[[1,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x686a65,iron:0x686a65}]],8:[[1,'window',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}],[1,'window',{rim:0x333939,iron:0x333939}]],9:[[1,'balcony',{rim:0x686a65,iron:0x686a65}],[1,'window',{rim:0x333939,iron:0x333939}]],10:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}]]}},
+    c106F1004x3:{wall:0xc7c5bd,ground:[[2,'window',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[2,'window',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[1,'door',{rim:0x333939,iron:0x333939}],[3,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],floors:{2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'plain'],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',hood:0x333939,head:0.71}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',wire:true}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[1,'plain'],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',hood:0x333939,head:0.71}]],4:[[2,'window',{rim:0x686a65,iron:0x686a65}],[2,'window',{rim:0x686a65,iron:0x686a65}],[1,'plain'],[3,'plain',{wall:0xa6a59e,cap:true}]]}},
+    c106F1948x0:{wall:0xc19880,ground:[[2,'door',{rim:0xe7e7df,iron:0xe7e7df}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'plain',{wall:0x2d5990}]],floors:{2:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}]],3:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],5:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],6:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],7:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],8:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],9:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],10:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}]],11:[[2,'window',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x686a65,iron:0x686a65}]],12:[[2,'plain'],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'window',{rim:0x686a65,iron:0x686a65}]],13:[[2,'balcony',{rim:0x686a65,iron:0x686a65,pot:0.5}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,cap:true}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]},fittings:stripes},
+    c106F573x5:{wall:0xc7c7bd,ground:[[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'gate',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{2:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],3:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain'],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],4:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain'],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain'],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}]],6:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]}},
+    c106F4252x0:{wall:0xc49d8e,ground:[[2,'shutter',{rim:0x40648a,iron:0x40648a,hood:0x438285,head:0.71}],[1,'hedge'],[2,'gate',{rim:0x865e46,iron:0x865e46,hood:0x438285,head:0.71}],[2,'shutter',{rim:0x686a65,iron:0x686a65,hood:0x438285,head:0.71}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',ac:[0.755]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71,ac:[0.245,0.755]}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71}]],3:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan'}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],4:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',cap:true}],[3,'plain',{cap:true}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,cap:true}]]}},
+    c106F4168x0:{wall:0xc2bcb4,ground:[[3,'plain'],[2,'gate',{rim:0xe7e7df,iron:0xe7e7df}]],floors:{2:[[3,'hedge'],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.245,hood:0x333939,head:0.71}]],3:[[2,'window',{rim:0x686a65,iron:0x686a65}],[2,'balcony',{rim:0x686a65,iron:0x686a65,ac:[0.755]}],[1,'plain']],4:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x4f7b77}],[2,'balcony',{rim:0x333939,iron:0x333939,ac:[0.755]}],[1,'plain']],5:[[2,'plain'],[2,'balcony',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]}},
+    c106F2063x0:{wall:0x9ba9a4,band:0xaeb8b9,ground:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,span:0.814,n:3}]],floors:{2:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x282d30,span:0.814,n:3}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],4:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],5:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],6:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],7:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],8:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],9:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}]],10:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,span:0.814,n:3}]],11:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x305165,span:0.814,n:3}]],12:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814,n:3,cap:true}]]}},
+    c106F333x13:{wall:0xc2b8a8,ground:[[2,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'door',{rim:0x333939,iron:0x333939,hood:0x40648a,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40648a,head:0.71}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[2,'hedge'],[2,'gate',{rim:0x333939,iron:0x333939,grill:'vertical'}],[2,'hedge'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[2,'hedge'],[2,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'stair',{rim:0x686a65,iron:0x686a65}],[2,'plain'],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain',{pipe:'right',pale:true}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'grid'}],[3,'window',{rim:0x686a65,iron:0x686a65}]],3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,ac:[0.755]}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'plain'],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.245,0.755]}],[1,'plain',{pipe:'right',pale:true}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}],[3,'balcony',{rim:0x333939,iron:0x333939,dry:true}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'plain'],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.5]}],[1,'plain',{pipe:'right',pale:true}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],5:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}],[2,'plain'],[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755]}],[1,'plain',{pipe:'right',pale:true}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal',hood:0x40775a,head:0.71}]],6:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'bay',{rim:0x333939,iron:0x333939,grill:'grid'}],[2,'plain'],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal',ac:[0.755]}],[1,'plain',{pipe:'right',pale:true}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}]],7:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'stair',{rim:0x333939,iron:0x333939,grill:'grid'}],[2,'plain'],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain',{pipe:'right',pale:true}],[3,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71,cap:true}]]}},
+    c106F603x0:{wall:0xc6b9af,ground:[[4,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x333939,head:0.71}],[2,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[1,'door',{rim:0x40648a,iron:0x40648a,red:true}],[2,'shutter',{rim:0x438285,iron:0x438285}],[1,'plain',{wall:0xa16c56}],[2,'shutter',{rim:0x438285,iron:0x438285}]],floors:{2:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.755}],[2,'stair',{rim:0x333939,iron:0x333939,wire:true}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',ac:[0.5]}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],3:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'stair',{rim:0x333939,iron:0x333939,grill:'horizontal',wire:true}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.245}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.755}]],4:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[2,'stair',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',hood:0x40775a,head:0.71}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}]],5:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',cap:true}],[2,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71,cap:true}]]}},
+    c106F317x2:{wall:0xb4a4a1,ground:[[3,'shutter',{rim:0x40648a,iron:0x40648a,hood:0xb9c0bf,head:0.71}],[2,'shutter',{rim:0x40648a,iron:0x40648a}],[3,'shutter',{rim:0x686a65,iron:0x686a65,hood:0xa44737,head:0.71}],[3,'shutter',{rim:0x686a65,iron:0x686a65,hood:0xa44737,head:0.71}],[1,'gate',{rim:0x333939,iron:0x333939}],[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[4,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}]],floors:{2:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',ac:[0.245]}],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[3,'balcony',{rim:0x333939,iron:0x333939,ac:[0.245,0.755],hood:0x438285,head:0.71}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x438285,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939,glass:0x839597}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245,0.755]}],[1,'stair',{rim:0x333939,iron:0x333939}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',pot:0.755}]],3:[[3,'bay',{rim:0xa44737,iron:0xa44737,grill:'vertical'}],[2,'bay',{rim:0xa44737,iron:0xa44737,grill:'vertical'}],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',dry:true}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',dry:true}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0x40648a,iron:0x40648a,grill:'vertical',pot:0.755}],[1,'plain'],[4,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',hood:0x40775a,head:0.71}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.5]}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.245]}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0xe7e7df,iron:0xe7e7df}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain'],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',cap:true}]],5:[[3,'plain',{cap:true}],[2,'plain',{cap:true}],[3,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',cap:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'plain',{cap:true}],[1,'plain'],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71,cap:true}]]}},
+    c106F4431x0:{wall:0xbdb09a,ground:[[1,'door',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}]],floors:{2:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf}]],3:[[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[1,'plain']],4:[[1,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal',ac:[0.5]}],[1,'plain']],5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain']],6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[1,'plain']],7:[[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical',cap:true}],[1,'plain']]},fittings:beans},
+    c106F312x2:{wall:0xc6c5c0,ground:[[1,'door',{rim:0x865e46,iron:0x865e46}],[5,'window',{rim:0x865e46,iron:0x865e46,glass:0x839597,hood:0x40775a,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',pot:0.755}]],3:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.5]}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}]],4:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x40775a,head:0.71}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x40775a,head:0.71}]],5:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,hood:0x438285,head:0.71,ac:[0.245]}],[3,'window',{rim:0x333939,iron:0x333939,ac:[0.755],cap:true}]]}},
+    c106F1938x2:{wall:0xd1d0c9,ground:[[3,'gate',{rim:0x333939,iron:0x333939}],[3,'plain'],[3,'hedge'],[3,'hedge']],floors:{2:[[3,'window',{rim:0x686a65,iron:0x686a65,grill:'grid'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[3,'window',{rim:0x686a65,iron:0x686a65}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'stair',{rim:0x686a65,iron:0x686a65,sill:0.405,head:0.653}]],3:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],4:[[3,'window',{rim:0x333939,iron:0x333939}],[3,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[3,'bay',{rim:0x865e46,iron:0x865e46}],[2,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],5:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.755]}],[1,'plain',{cap:true}]]}},
+    c106F1001x0:{wall:0x98938a,ground:[[2,'plain'],[3,'hedge'],[2,'gate',{rim:0x333939,iron:0x333939}],[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[2,'hedge'],[3,'window',{rim:0x686a65,iron:0x686a65}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'window',{rim:0x333939,iron:0x333939,hood:0xa44737,head:0.71}]],3:[[2,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'window',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[3,'plain',{cap:true}]],4:[[2,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[5,'plain',{wall:0x88827d}]],5:[[2,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.245,0.755]}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[5,'plain',{wall:0x898782}]],6:[[2,'plain'],[3,'balcony',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[2,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}],[5,'plain',{wall:0x898782}]]}},
+    c106F3860x2:{wall:0x896453,ground:[[2,'gate',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}],[3,'hedge']],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}]],3:[[2,'plain'],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'horizontal',hood:0x438285,head:0.71,cap:true}]]}},
+    c106F544x3:{wall:0xd2ccbf,ground:[[1,'plain',{wall:0x954c43}],[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[2,'door',{rim:0x333939,iron:0x333939,hood:0xb9c0bf,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[2,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[1,'plain',{wall:0x954c43}],[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',pot:0.755}],[2,'stair',{rim:0x333939,iron:0x333939}],[1,'plain',{wall:0xc58e79}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}]],3:[[1,'plain',{wall:0x954c43}],[5,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.245]}],[2,'stair',{rim:0x333939,iron:0x333939}],[1,'stair',{wall:0xc58e79,rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[3,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}]],4:[[1,'plain',{wall:0x954c43}],[5,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[2,'stair',{rim:0x333939,iron:0x333939}],[1,'stair',{wall:0xc58e79,rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],5:[[1,'plain',{wall:0x954c43}],[5,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x438285,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[1,'stair',{wall:0xc58e79,rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',cap:true}]]}},
+    c106F2899x0:{wall:0xc6c3b9,base:0x999e9e,ground:[[2,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',sill:0.405,head:0.653}],[2,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',sill:0.405,head:0.653}],[2,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'horizontal',sill:0.405,head:0.653}],[2,'plain']],floors:{2:[[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[2,'plain'],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],3:[[1,'plain',{wall:0x996e59}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'window',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}]],4:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],5:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],6:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],7:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],8:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],9:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],10:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],11:[[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,cap:true}],[1,'plain',{wall:0x996e59}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,cap:true}]]}},
+    c106F1263x0:{wall:0xbcb19c,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'hedge'],[3,'gate',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'hedge']],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],3:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],4:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],5:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],6:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],7:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],8:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939}]],9:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939,arch:true}],[1,'plain'],[2,'window',{rim:0x333939,iron:0x333939,cap:true}]]}},
+    c106F29x1:{wall:0xbba8a1,ground:[[1,'plain'],[2,'door',{rim:0x333939,iron:0x333939}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain']],floors:{2:[[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],3:[[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,arch:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,arch:true}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,arch:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,arch:true}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,arch:true}]],4:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],5:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],6:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],7:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],8:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}]],9:[[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[1,'plain'],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597,span:0.814}],[1,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77,cap:true}]]}},
+    c106F1305x0:{wall:0xc9b699,ground:[[3,'gate',{rim:0x333939,iron:0x333939,hood:0xa44737,head:0.71}],[1,'plain'],[3,'shutter',{rim:0x40648a,iron:0x40648a,hood:0xa44737,head:0.71}],[3,'shutter',{rim:0x40648a,iron:0x40648a,hood:0xa44737,head:0.71}]],floors:{2:[[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'vertical'}],[1,'stair',{rim:0xa44737,iron:0xa44737}],[7,'plain',{wire:true}]],3:[[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[1,'stair',{rim:0x865e46,iron:0x865e46}],[7,'plain']],4:[[2,'bay',{rim:0x333939,iron:0x333939,ac:[0.755]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[3,'plain'],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[3,'plain']],5:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}],[7,'plain',{wall:0xe0d7c0}]],6:[[3,'window',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[5,'plain',{cap:true}]]}},
+    c106F1612x1:{wall:0xc1b9ac,ground:[[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[2,'door',{rim:0x333939,iron:0x333939}],[1,'shutter',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x40775a,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,ac:[0.755]}],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,span:0.814}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,span:0.814}]],3:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x40775a,head:0.71}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',pot:0.755}],[1,'stair',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.755,hood:0x40775a,head:0.71}]],4:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x40775a,head:0.71}],[2,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,dry:true,ac:[0.5]}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}]],5:[[3,'balcony',{rim:0x686a65,iron:0x686a65,cap:true}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df}],[3,'balcony',{rim:0xe7e7df,iron:0xe7e7df,cap:true}]]},fittings:simpo},
+    c106F4668x0:{wall:0xa29991,base:0x44494a,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain']],floors:{2:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[1,'plain']],3:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],4:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],5:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],6:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],7:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],8:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],9:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],10:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],11:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x305165}],[1,'plain',{wall:0xbbbcc1}]],12:[[3,'window',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[1,'plain',{cap:true}]]},fittings:tin},
+    c106F1322x0:{wall:0xc9b7a6,ground:[[2,'window',{rim:0x865e46,iron:0x865e46,grill:'vertical',hood:0xa44737,head:0.71}],[2,'door',{rim:0xae955e,iron:0xae955e}],[2,'gate',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'fan',hood:0x40775a,head:0.71}],[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'grid',hood:0x40775a,head:0.71,ac:[0.245]}],[2,'stair',{wall:0x977e77,rim:0x333939,iron:0x333939}]],3:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x438285,head:0.71}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.5],pot:0.755,hood:0x438285,head:0.71}],[2,'stair',{wall:0x977e77,rim:0x333939,iron:0x333939}]],4:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'vertical',ac:[0.5]}],[2,'bay',{rim:0x333939,iron:0x333939,glass:0x305165}],[2,'stair',{wall:0x977e77,rim:0x333939,iron:0x333939}]],5:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'bay',{rim:0x686a65,iron:0x686a65,glass:0x839597}],[2,'stair',{wall:0x977e77,rim:0x333939,iron:0x333939}]]}},
+    c106F2003x1:{wall:0xbcb5ac,ground:[[3,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[3,'door',{rim:0xb9c0bf,iron:0xb9c0bf,wire:true}],[1,'plain'],[4,'gate',{rim:0xb9c0bf,iron:0xb9c0bf,red:true,hood:0xb9c0bf,head:0.71}]],floors:{2:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x40775a,head:0.71}],[3,'stair',{wall:0x885e57,rim:0x333939,iron:0x333939,pipe:'right',pale:true}],[1,'plain'],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',hood:0x40775a,head:0.71,dry:true}]],3:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[3,'stair',{wall:0x956d65,rim:0x333939,iron:0x333939,pipe:'right',pale:true}],[1,'plain'],[4,'window',{rim:0xb9c0bf,iron:0xb9c0bf,n:5}]],4:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[3,'stair',{wall:0x98776e,rim:0x333939,iron:0x333939,pipe:'right',pale:true}],[1,'plain'],[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',pot:0.755,cap:true}]]}},
+    c106F939x0:{wall:0xd3c8ac,ground:[[5,'shutter',{rim:0x333939,iron:0x333939}],[3,'gate',{rim:0x333939,iron:0x333939}],[3,'gate',{rim:0x686a65,iron:0x686a65}],[2,'door',{rim:0xa44737,iron:0xa44737}],[3,'gate',{rim:0x333939,iron:0x333939}],[3,'shutter',{rim:0x686a65,iron:0x686a65}]],floors:{2:[[5,'plain'],[6,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[2,'stair',{rim:0x865e46,iron:0x865e46,ac:[0.755]}],[6,'bay',{rim:0x686a65,iron:0x686a65,ac:[0.755]}]],3:[[5,'plain'],[6,'balcony',{rim:0xa44737,iron:0xa44737,ac:[0.5]}],[2,'stair',{rim:0x865e46,iron:0x865e46}],[6,'balcony',{rim:0xa44737,iron:0xa44737,ac:[0.245],hood:0x40775a,head:0.71}]],4:[[5,'plain',{cap:true}],[6,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'stair',{rim:0x865e46,iron:0x865e46}],[6,'balcony',{rim:0xa44737,iron:0xa44737,dry:true,ac:[0.755],cap:true}]]},fittings:shAuto},
+    c106F4548x1:{wall:0x908d89,ground:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',sill:0.405,head:0.653}],[3,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf,wire:true}],[1,'plain']],floors:{2:[[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'diamond'}],[3,'plain',{wire:true}],[1,'plain']],3:[[4,'plain',{wall:0x74737a,wire:true}],[1,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}]],4:[[4,'plain',{wall:0x797982}],[1,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',cap:true}]]}},
+    c106F4102x3:{wall:0xb9b3ab,ground:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0xb9c0bf,head:0.71}],[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0xb9c0bf,head:0.71}],[1,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,blinds:true}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',pot:0.245,ac:[0.245]}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',ac:[0.755]}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]],3:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.245]}],[2,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.755}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]],4:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[1,'stair',{rim:0xe7e7df,iron:0xe7e7df}]]}},
+    c106F4317x3:{wall:0x77797d,ground:[[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}],[1,'plain',{wall:0xe2e0d3}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0xe2e0d3}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain',{wall:0xe2e0d3}],[2,'window',{rim:0x686a65,iron:0x686a65,glass:0x282d30}]],floors:{},fittings:fuel},
+    c106F4090x0:{wall:0xb7aba1,ground:[[2,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'gate',{rim:0x865e46,iron:0x865e46,hood:0xa44737,head:0.71}]],floors:{2:[[3,'bay',{rim:0x40775a,iron:0x40775a,grill:'vertical',pot:0.245}],[1,'stair',{wall:0x82584d,rim:0x333939,iron:0x333939}]],3:[[3,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.755]}],[1,'stair',{wall:0x835855,rim:0xe7e7df,iron:0xe7e7df}]],4:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond',cap:true}],[1,'stair',{wall:0x835855,rim:0xe7e7df,iron:0xe7e7df}]]}},
+    c106F4125x0:{wall:0xcbc6ba,ground:[[2,'door',{rim:0xa44737,iron:0xa44737}],[4,'window',{rim:0x40648a,iron:0x40648a,grill:'vertical',hood:0x40648a,head:0.71}]],floors:{2:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x438285,head:0.71,dry:true}]],3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,blinds:true,grill:'horizontal'}]],4:[[3,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}],[3,'balcony',{rim:0x333939,iron:0x333939,pot:0.5,cap:true}]]}},
+    c106F4170x0:{wall:0xb78e80,ground:[[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}],[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'grid'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond',ac:[0.245]}]],3:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan'}]],4:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'grid'}],[4,'balcony',{rim:0x333939,iron:0x333939,pot:0.5,flowers:true}]],5:[[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71}],[4,'bay',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0x438285,head:0.71,cap:true}]]}},
+    c106F4321x3:{wall:0xd9d7ce,ground:[[2,'shutter',{rim:0x686a65,iron:0x686a65}],[3,'shutter',{rim:0xe7e7df,iron:0xe7e7df}],[2,'shutter',{rim:0x686a65,iron:0x686a65}],[3,'window',{rim:0x333939,iron:0x333939,glass:0x4f7b77}]],floors:{2:[[4,'plain',{wall:0xdbd2bb}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x4f7b77}],[5,'plain',{cap:true}]]},fittings:detailBay},
+    c106F4122x0:{wall:0xb2a79f,ground:[[3,'window',{rim:0x333939,iron:0x333939,pot:0.5}],[2,'door',{rim:0xa44737,iron:0xa44737}],[1,'gate',{rim:0x333939,iron:0x333939}]],floors:{2:[[5,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',ac:[0.755]}],[1,'stair',{rim:0x333939,iron:0x333939}]],3:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,glass:0x839597}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755],hood:0x40775a,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939}]],4:[[5,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal',pot:0.5,cap:true}],[1,'stair',{rim:0x333939,iron:0x333939}]]}},
+    c106F4119x0:{wall:0xcac7be,ground:[[2,'door',{rim:0xa44737,iron:0xa44737}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[3,'window',{rim:0x333939,iron:0x333939,hood:0x40648a,head:0.71,pot:0.755}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939}],[1,'stair',{wall:0x70545c,rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',pot:0.755}]],3:[[2,'window',{rim:0x686a65,iron:0x686a65}],[1,'stair',{wall:0x775861,rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[4,'balcony',{rim:0xe7e7df,iron:0xe7e7df,ac:[0.245,0.755]}]],4:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,hood:0x40775a,head:0.71}],[1,'stair',{wall:0x745762,rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'bay',{rim:0x333939,iron:0x333939,glass:0x839597}],[2,'bay',{rim:0x40648a,iron:0x40648a,grill:'vertical'}]]}},
+    c106F4730x3:{wall:0xb18d8d,ground:[[5,'shutter',{rim:0x686a65,iron:0x686a65,hood:0xb9c0bf,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical',hood:0xb9c0bf,head:0.71,ac:[0.245]}]],floors:{2:[[3,'plain',{wire:true}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal'}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',sill:0.405,head:0.653}]],3:[[3,'plain',{wire:true}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'diamond'}],[2,'window',{rim:0x686a65,iron:0x686a65,grill:'diamond',sill:0.405,head:0.653}]],4:[[3,'plain'],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[2,'window',{rim:0x333939,iron:0x333939,sill:0.405,head:0.653}]],5:[[3,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}],[2,'plain',{cap:true}]]}},
+    c106F691x3:{wall:0x988f87,base:0xd6d2c7,ground:[[2,'window',{rim:0x333939,iron:0x333939}],[2,'window',{rim:0x686a65,iron:0x686a65}],[3,'plain'],[2,'door',{rim:0x865e46,iron:0x865e46,red:true}],[1,'window',{rim:0x333939,iron:0x333939}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal'}],[1,'plain'],[2,'bay',{rim:0x333939,iron:0x333939,grill:'horizontal'}]],3:[[3,'plain',{wire:true}],[2,'bay',{rim:0x686a65,iron:0x686a65,grill:'vertical'}],[2,'bay',{rim:0x40775a,iron:0x40775a,ac:[0.755]}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],4:[[3,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]],5:[[3,'plain',{cap:true}],[2,'window',{rim:0x333939,iron:0x333939}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical'}],[1,'plain'],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,sill:0.405,head:0.653}]]},fittings:shelves},
+    c106F4096x0:{wall:0xcbbfae,ground:[[3,'door',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71,red:true}],[3,'window',{rim:0x438285,iron:0x438285,grill:'vertical'}],[2,'acRack',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[1,'stair',{wall:0x7e6458,rim:0xb9c0bf,iron:0xb9c0bf}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',pot:0.245,hood:0x40648a,head:0.71}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'fan',ac:[0.755],hood:0x40648a,head:0.71}]],3:[[1,'stair',{wall:0x76615d,rim:0xb9c0bf,iron:0xb9c0bf}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}],[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'fan',hood:0x40775a,head:0.71}]],4:[[1,'stair',{wall:0x7c6258,rim:0xb9c0bf,iron:0xb9c0bf}],[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',hood:0x438285,head:0.71}],[3,'balcony',{rim:0xb9c0bf,iron:0xb9c0bf,ac:[0.755],hood:0x438285,head:0.71}]]}},
+    c106F535x2:{wall:0xaaa59f,ground:[[2,'gate',{rim:0x865e46,iron:0x865e46}],[1,'door',{rim:0x865e46,iron:0x865e46}],[3,'plain'],[1,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],floors:{2:[[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'plain'],[2,'window',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,ac:[0.755]}]],3:[[4,'balcony',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71,cap:true}]]}},
+    c106F3617x0:{wall:0x985e54,ground:[[4,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0xb9c0bf,head:0.71}],[2,'door',{rim:0x333939,iron:0x333939}]],floors:{2:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[2,'stair',{wall:0x98534e,rim:0x333939,iron:0x333939}]],3:[[4,'balcony',{rim:0x865e46,iron:0x865e46,grill:'horizontal',pot:0.755}],[2,'stair',{wall:0x99554e,rim:0x333939,iron:0x333939}]],4:[[4,'balcony',{rim:0x333939,iron:0x333939,ac:[0.755],dry:true}],[2,'stair',{wall:0x99554e,rim:0x333939,iron:0x333939}]],5:[[4,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',cap:true}],[2,'stair',{wall:0x99554e,rim:0xe7e7df,iron:0xe7e7df}]]}},
+    c106F3596x0:{wall:0xa06f68,ground:[[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'plain',{wall:0xcbc9c1}]],floors:{2:[[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}],[1,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',sill:0.405,head:0.653}],[2,'window',{rim:0x333939,iron:0x333939,grill:'vertical'}]],3:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}],[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',ac:[0.245]}]],4:[[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,ac:[0.245]}],[2,'window',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71,ac:[0.245]}]],5:[[2,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}],[2,'bay',{rim:0x333939,iron:0x333939,glass:0x282d30,cap:true}]]}},
+    c106F3620x0:{wall:0x9f685f,ground:[[3,'shutter',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'diamond'}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf,red:true}],[1,'plain']],floors:{2:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597,ac:[0.755]}],[2,'plain'],[1,'stair',{rim:0x333939,iron:0x333939}]],3:[[3,'bay',{rim:0x40775a,iron:0x40775a,grill:'horizontal',pot:0.5}],[2,'plain',{wire:true}],[1,'stair',{rim:0x333939,iron:0x333939}]],4:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.755]}],[2,'plain',{wire:true}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}]],5:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'plain'],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf,cap:true}]]}},
+    c106F3640x0:{wall:0xb9a99f,ground:[[2,'window',{rim:0x333939,iron:0x333939,glass:0x282d30,hood:0x333939,head:0.71}],[3,'shutter',{rim:0x333939,iron:0x333939,hood:0x333939,head:0.71}],[2,'door',{rim:0xb9c0bf,iron:0xb9c0bf}]],floors:{2:[[4,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal',hood:0x40775a,head:0.71}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],3:[[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[2,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.245,0.755]}],[3,'window',{rim:0x333939,iron:0x333939}]],4:[[2,'bay',{rim:0x865e46,iron:0x865e46,grill:'horizontal'}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[3,'balcony',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5,hood:0x333939,head:0.71}]],5:[[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical'}],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'horizontal'}]],6:[[2,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'vertical',hood:0x40775a,head:0.71}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df}],[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',cap:true}]]}},
+    c106F3644x0:{wall:0xbaafa3,ground:[[3,'window',{rim:0xb9c0bf,iron:0xb9c0bf,grill:'horizontal',dry:true,hood:0xa44737,head:0.71}],[1,'stair',{rim:0x333939,iron:0x333939}],[2,'gate',{rim:0x333939,iron:0x333939,hood:0x40775a,head:0.71}]],floors:{2:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.5}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'window',{rim:0x333939,iron:0x333939,grill:'diamond',ac:[0.755]}]],3:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond',pot:0.755,hood:0x333939,head:0.71}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,grill:'vertical',hood:0x40775a,head:0.71,ac:[0.245]}]],4:[[3,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'bay',{rim:0xe7e7df,iron:0xe7e7df,glass:0x839597}]],5:[[3,'bay',{rim:0x333939,iron:0x333939,grill:'diamond'}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'balcony',{rim:0x333939,iron:0x333939,pot:0.755}]],6:[[3,'bay',{rim:0xb9c0bf,iron:0xb9c0bf,hood:0x40775a,head:0.71}],[1,'stair',{rim:0xb9c0bf,iron:0xb9c0bf}],[2,'balcony',{rim:0xe7e7df,iron:0xe7e7df,hood:0x40775a,head:0.71,cap:true}]]}},
+    c106F170x2:{wall:0xb6b6ae,ground:[[1,'plain'],[3,'window',{rim:0x333939,iron:0x333939,glass:0x282d30}],[1,'plain'],[2,'door',{rim:0x333939,iron:0x333939}],[1,'plain']],floors:{},fittings:guard}
   };
 }
