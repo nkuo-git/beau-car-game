@@ -1,0 +1,28 @@
+Daytona-SP3.glb
+Daytona SP3   /   vecarz · supercarmodels
+https://github.com/MaskedCM/daytona-sp3-experience/blob/ddc0f6f833367cbb570db2349b05f754a2409cfd/public/models/daytona-sp3-web.glb
+author   supercarmodels (https://sketchfab.com/supercarmodels)
+license   CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+source   https://sketchfab.com/3d-models/2022-cavallo-diamond-gt-29ba4beba44f461a8234143fd092d24a
+title   2022 Cavallo Diamond GT
+attributionUrl   https://sketchfab.com/3d-models/ferrari-daytona-sp3-2022-wwwvecarzcom-ce0844ab396143f69628188fc39fa8bf
+Ferrari Daytona SP3 2022 | www.vecarz.com by vecarz / Sketchfab, CC BY 4.0. Regrouped for exploded-view animation.
+
+原始檔的 copyright 與專案文件署名為 vecarz，extras 署名為 supercarmodels，兩處均標示 CC BY 4.0。以下保留兩組記載。
+Credits from repository
+# Ferrari Daytona SP3 model & environment credits
+
+## 3D Vehicle Model
+"Ferrari Daytona SP3 2022 | www.vecarz.com" by vecarz.
+
+- Model: https://sketchfab.com/3d-models/ferrari-daytona-sp3-2022-wwwvecarzcom-ce0844ab396143f69628188fc39fa8bf
+- Creator: https://sketchfab.com/heynic
+- License shown on the download page: Creative Commons Attribution 4.0 (CC BY 4.0)
+- License link: https://creativecommons.org/licenses/by/4.0/
+
+`daytona-sp3.glb` was extracted from the creator's original-format download without modification. `daytona-sp3-explodable.glb` regroups connected pieces into 19 presentation assemblies while retaining the original triangle geometry. `daytona-sp3-web.glb` additionally uses meshopt compression and geometry quantization for web delivery. These presentation assemblies are not verified engineering assemblies.
+
+
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+試玩版車身改作，依軸距調整比例，重組外板、燈具與玻璃，移除原輪組及貼圖，改用遊戲材質、車輪與座艙。分三種網格精度。
+Adaptation for the trial game. Reoriented, scaled, regrouped and simplified the exterior into three levels of detail. Replaced original materials, lights, wheels and cabin. No endorsement implied.

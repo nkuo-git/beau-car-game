@@ -433,7 +433,8 @@ const TRIAL_BODIES = false;
 const TRIAL_MODELS = {
   supra:['supra-a80','Martin Trafas'], aventador:['av12','freekadelka'],
   gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007'],
-  ae86:['ae86','Martin Trafas']
+  ae86:['ae86','Martin Trafas'], chiron:['chiron','Res1n',105],
+  jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105]
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
@@ -635,6 +636,23 @@ async function loadCar(key, look = CARS[key].state) {
   const detailed = look === C.state && (trial || customRim || ['chiron','jesko','sp3','gc8'].includes(key));
   const spec = detailed ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
   if (detailed && key==='ae86' && trial) spec.wheels.style=trial86Wheel;
+  if (trial && ['chiron','jesko','sp3'].includes(key) && detailed) {
+    // 保留車庫能切換的賽道套件。新模型已有鏡殼及原廠空力套件，卸下時才復原舊件。
+    spec.mirror=(...args)=>{
+      const mirror=C.spec.mirror(...args);
+      mirror.userData.originalTrim=true;
+      return mirror;
+    };
+    spec.build=(body,...args)=>{
+      const first=body.children.length;
+      const kit=C.spec.build(body,...args);
+      for (const part of body.children.slice(first)) {
+        if(part.visible) part.userData.originalTrim=true;
+        else part.name='hyper-track';
+      }
+      return kit;
+    };
+  }
   const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
@@ -657,7 +675,7 @@ async function loadCar(key, look = CARS[key].state) {
       if (trial) {
         // 只下載選到的精度。同一畫質共用進行中的請求，快速切換不裝回過期的車身。
         if (!pending.has(level)) {
-          const file = trial[0] + ['-normal','-high',''][level] + '.glb?v=' + (key==='ae86' ? 104 : 102);
+          const file = trial[0] + ['-normal','-high',''][level] + '.glb?v=' + (trial[2] ?? (key==='ae86' ? 104 : 102));
           pending.set(level, new GLTFLoader().loadAsync(file).finally(() => pending.delete(level)));
         }
         try { model = (await pending.get(level)).scene; }

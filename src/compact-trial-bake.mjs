@@ -1,5 +1,8 @@
 // node src/compact-trial-bake.mjs <含各車原始 GLB 的資料夾>，再跑 trial-lod-bake.mjs。
 // 車源、署名與改作紀錄見 docs/try/{gc8,gtr,yaris,ae86}-credits.txt。
+import {hypercars} from './hyper-trial.mjs';
+import {simplifyPrimitive,weldPrimitive} from '@gltf-transform/functions';
+import {MeshoptSimplifier} from 'meshoptimizer';
 import {NodeIO,Document} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder} from 'meshoptimizer';
@@ -9,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // 用相連的三角形分出跳燈，保留燈罩與葉子板相接處的完整邊線。
-function lampParts(vertices,indices) {
+function partGroups(vertices,indices) {
   const ids=vertices.map((_,i)=>i);
   function root(i) {
     while(ids[i]!==i) { ids[i]=ids[ids[i]]; i=ids[i]; }
@@ -20,6 +23,10 @@ function lampParts(vertices,indices) {
     ids[root(indices[i+1])]=a;
     ids[root(indices[i+2])]=a;
   }
+  return root;
+}
+function lampParts(vertices,indices) {
+  const root=partGroups(vertices,indices);
   const fixed=new Set();
   vertices.forEach(({x,z,y},i)=>{
     if(x<1.854 || Math.abs(z)>.671 || Math.abs(z)<.37 || y<.54) fixed.add(root(i));
@@ -27,7 +34,26 @@ function lampParts(vertices,indices) {
   return i=>!fixed.has(root(i));
 }
 
+// Chiron 原檔把整片後葉子板與擴散器都標成碳纖維。連續曲面整片分開，
+// 讓選回單色時後葉子板也能換漆，保留機艙、底盤和引擎進風口的碳纖維。
+function chironPanels(vertices,indices) {
+  const group=partGroups(vertices,indices), bounds=new Map();
+  vertices.forEach(({x,y,z},i)=>{
+    const id=group(i);
+    if(!bounds.has(id)) bounds.set(id,{front:-Infinity,back:Infinity,top:0,width:0});
+    const b=bounds.get(id);
+    b.front=Math.max(x,b.front); b.back=Math.min(x,b.back);
+    b.top=Math.max(y,b.top); b.width=Math.max(Math.abs(z),b.width);
+  });
+  return i=>{
+    const {front,back,top,width}=bounds.get(group(i));
+    return (back<-1.6 && width>.75 && top>.68) ||
+      (back<-1.3 && width>.995 && top>.42) || (top>1.135 && front>0);
+  };
+}
+
 const models={
+  ...hypercars,
   ae86:{
     file:'AE86',hash:'537a8a6a83f78cddc681704365e2bcb9e18d96246bcd46985983f7b3fd61f0ef',
     scale:1,x:.105,y:-.01,z:0,forwardX:true,
@@ -82,7 +108,7 @@ const models={
     }
   }
 };
-await MeshoptDecoder.ready;
+await Promise.all([MeshoptDecoder.ready,MeshoptSimplifier.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
 for(const [key,model] of Object.entries(models)){
   if(process.argv[3] && key!==process.argv[3]) continue;
@@ -96,14 +122,22 @@ for(const [key,model] of Object.entries(models)){
     if(!model.parts[i]) continue;
     for(const [piece,prim] of node.getMesh().listPrimitives().entries()) {
       const pos=prim.getAttribute('POSITION'), norm=prim.getAttribute('NORMAL');
-      const fit=(model.forwardX ? new Matrix4().makeTranslation(x,y,z) : new Matrix4().set(0,0,-s,x, 0,Math.abs(s),0,y, s,0,0,z, 0,0,0,1))
+      const fit=(model.fit?.clone() ?? (model.forwardX ? new Matrix4().makeTranslation(x,y,z) : new Matrix4().set(0,0,-s,x, 0,Math.abs(s),0,y, s,0,0,z, 0,0,0,1)))
         .multiply(new Matrix4().fromArray(node.getWorldMatrix()));
       const normal=new Matrix3().getNormalMatrix(fit), flip=fit.determinant()<0;
       const P=Array.from({length:pos.getCount()},(_,j)=>new Vector3().fromArray(pos.getElement(j,[])).applyMatrix4(fit));
       const ix=prim.getIndices().getArray(), c=new Vector3();
-      const moving=key==='ae86' && (i===2 || i===3) ? lampParts(P,ix) : null;
+      // SP3 把每一面再反向畫一次。壓面之前先去掉重疊面，以免簡化時把兩面一起消掉。
+      const twin=key==='sp3' ? new Set() : null;
+      const moving=key==='ae86' && (i===2 || i===3) ? lampParts(P,ix) :
+        key==='chiron' && i===12 ? chironPanels(P,ix) : null;
       for(let j=0;j<ix.length;j+=3) {
         const ids=[ix[j],ix[j+(flip?2:1)],ix[j+(flip?1:2)]];
+        if(twin) {
+          const face=ids.map(k=>P[k].toArray().join(',')).sort().join('/');
+          if(twin.has(face)) continue;
+          twin.add(face);
+        }
         c.copy(P[ids[0]]).add(P[ids[1]]).add(P[ids[2]]).multiplyScalar(1/3);
         const name=model.slot(i,c,model.parts[i],moving?.(ids[0]));
         if(!name) continue;
@@ -124,8 +158,19 @@ for(const [key,model] of Object.entries(models)){
     const attr=(type,data)=>doc.createAccessor().setType(type).setArray(data).setBuffer(buf);
     const mesh=doc.createPrimitive().setAttribute('POSITION',attr('VEC3',new Float32Array(p)))
       .setAttribute('NORMAL',attr('VEC3',new Float32Array(n))).setIndices(attr('SCALAR',p.length/3>65535?new Uint32Array(f):new Uint16Array(f)));
+    // 密集蜂巢、燈罩內襯及底盤有數十萬細小三角面，車漆和窗戶保留原面。
+    if(model.fit && f.length>30000 && !['paint','glass'].includes(name)){
+      weldPrimitive(mesh);
+      const screen=name==='grille';
+      const dense=key==='sp3' || name==='housing' || screen;
+      const simplify=(...args)=>{ args[5]=['Permissive']; return MeshoptSimplifier.simplify(...args); };
+      simplifyPrimitive(mesh,{simplifier:dense ? {simplify} : MeshoptSimplifier,
+        ratio:screen ? .045 : dense ? .29 : .53, error:screen ? .006 : dense ? .0015 : .0006});
+    }
     scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(mesh)));
   }
+  const copyright=source.getRoot().getAsset().copyright;
+  if(copyright) doc.getRoot().getAsset().copyright=copyright;
   doc.getRoot().getAsset().extras={...source.getRoot().getAsset().extras,
     modifications:'Realigned, exterior remeshed by material, replaced wheels, cabin, badges and lighting. See '+key+'-credits.txt.'};
   await io.write(path.join(import.meta.dirname,'../docs/try',key+'.glb'),doc);
