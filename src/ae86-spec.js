@@ -70,7 +70,7 @@ export const AE86_AERO = {
 export const AE86_SPEC = {
   look: AE86_LOOK, paint: '#f1f2ee', metal: 0.05, seat: 0x1c1d20,
   wheels: { xf: 1.3025, xr: -1.0975, R: 0.289, rim: 0.1778, trackF: 0.6775, trackR: 0.6725, wF: 0.185, wR: 0.185, style: AE86_wheel },
-  mirror: (paint, mats, s) => { const m = mirrorR34(mats.gloss, mats, s); m.position.set(0.56, 0.985, s * 0.69); m.scale.set(0.95, 1.0, 0.9); return m; },
+  mirror: (paint, mats, s) => { const m = mirrorR34(mats.gloss, mats, s); m.name = 'ae86-mirror'; m.position.set(0.56, 0.985, s * 0.69); m.scale.set(0.95, 1.0, 0.9); return m; },
   wings: {
     stock: (paint) => AE86_roofSpoiler(paint),
     none: () => new THREE.Group(),

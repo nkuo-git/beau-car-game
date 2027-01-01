@@ -5,7 +5,7 @@ function mountTrialBody(car, root, key, level) {
   const ultra = level === 2;
   const {body, paint, mats, tex, cabin, wings, glass, setKit, setFinish} = car;
   const aero = av && body.getObjectByName('av12-aero');
-  const old = body.children.filter(o => o.userData.av12Trim || o.name.startsWith('bk:') || ['mirrorGlass','yaris-mirror','yaris-pipe'].includes(o.name) || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
+  const old = body.children.filter(o => o.userData.av12Trim || o.name.startsWith('bk:') || ['mirrorGlass','yaris-mirror','yaris-pipe','ae86-mirror'].includes(o.name) || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
   const factory = wings[key==='gc8' ? 'sti' : 'stock'];
   const stock = factory.children.slice();
   // 車庫白牆容易蓋掉車色。三檔共用同一套光色，低兩檔縮小貼圖，不另畫接地陰影。
@@ -43,6 +43,7 @@ function mountTrialBody(car, root, key, level) {
       engine:metal(0x313338,.58,.31), pipe:metal(0x514742,.85,.23)
     });
   }
+  if(key==='ae86') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
   car.trialRoot=root;
   root.traverse(o=>{
@@ -80,7 +81,7 @@ function mountTrialBody(car, root, key, level) {
   }
   body.add(root);
   if(av) body.userData.doorSection=[[-.55,.257],[.765,.257],[.765,.743],[.62,.918],[.265,1.054],[-.347,1.054]];
-  else body.userData.doorEdge={supra:-.73,gtr:-.58,gc8:-.49,yaris:-.48}[key];
+  else body.userData.doorEdge={supra:-.73,gtr:-.58,gc8:-.49,yaris:-.48,ae86:-.562}[key];
   car.glass=windowMat;
   const maskKeys=['tSide','tFront','tTop','tRear','uUnderY','uWell','uWellR'];
   const saved=maskKeys.map(k=>tex.U[k].value);
@@ -108,6 +109,7 @@ function mountTrialBody(car, root, key, level) {
   const box=(x,y,z,l,h,w)=>new THREE.BoxGeometry(l,h,w).translate(x,y,z);
   const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
     supra ? fitTrialSupra({level,car,root,materials,metal,add,box}) :
+    key==='ae86' ? fitTrial86({level,car,root,materials,metal,add,box}) :
     fitTrialCompact({key,level,car,root,materials,metal,add,box});
   for(const [parent,batch] of groups) for(const [mat,geos] of batch) {
     const mesh=new THREE.Mesh(rimMerge(geos),mat);
@@ -465,3 +467,112 @@ function fitTrialCompact({key,level,car,root,materials,metal,add,box}) {
     }
   }
 }
+
+// AE86 的左右燈蓋、燈框、玻璃及反光杯以同一根橫軸掀起。
+// 沿用出門時開燈、熄火的控制器，換畫質時保留開度。
+function fitTrial86({level,car,root,materials,metal,add,box}) {
+  const {dark,chrome}=materials;
+  for(const x of [1.3025,-1.0975]) for(const side of [-1,1]) {
+    // 內輪拱蓋住輪胎上方的小縫，底部留出路面間隙。
+    add(dark,new THREE.CircleGeometry(.34,26,0,Math.PI).translate(x,.289,side*.55));
+  }
+  car.cabin.scale.set(.98,.918,.938);
+  const lamp=car.body.getObjectByName('popup'), pop=lamp.userData.pop;
+  const pivot=new THREE.Group();
+  pivot.name='trueno-lamps';
+  pivot.position.set(1.86,.717,0);
+  root.add(pivot);
+  for(const name of ['popCover','popFrame','popGlass','reflector']) {
+    const part=root.getObjectByName(name);
+    part.position.copy(pivot.position).negate();
+    pivot.add(part);
+  }
+  const visible=lamp.material.visible, set=pop.set, step=pop.step;
+  lamp.material.visible=false;
+  const sync=()=>{
+    pivot.rotation.z=-.975*(1-pop.t*pop.t*(3-2*pop.t));
+    materials.reflector.emissive.setRGB(1,.92,.74).multiplyScalar(pop.glow*.79);
+  };
+  pop.set=(...args)=>{set(...args);sync();};
+  pop.step=dt=>{const changed=step(dt);if(changed)sync();return changed;};
+  sync();
+  add(dark,box(.04,.203,0,1.93,.035,1.38));
+  const gold=metal(0xffc429,.18,.19,[2.1,1.52,.18]);
+  const flute=metal(0xf8ae16,.52,.29,[1.82,1.17,.1]);
+  // 保桿內的黃霧燈，向外依次是圓角燈座、金屬圈與直紋燈罩。
+  function fog(w,h,r,d,x,z) {
+    const sh=new THREE.Shape();
+    sh.moveTo(-w+r,-h); sh.lineTo(w-r,-h); sh.quadraticCurveTo(w,-h,w,-h+r);
+    sh.lineTo(w,h-r); sh.quadraticCurveTo(w,h,w-r,h); sh.lineTo(-w+r,h);
+    sh.quadraticCurveTo(-w,h,-w,h-r); sh.lineTo(-w,-h+r); sh.quadraticCurveTo(-w,-h,-w+r,-h);
+    return new THREE.ExtrudeGeometry(sh,{depth:d,curveSegments:level?4:2,bevelSize:.002,bevelThickness:.002,bevelSegments:1})
+      .rotateY(Math.PI/2).translate(x-d,.326,z);
+  }
+  for(const s of [-1,1]) {
+    const z=s*.37;
+    add(dark,fog(.098,.06,.016,.095,2.128,z));
+    add(chrome,fog(.087,.05,.013,.006,2.133,z));
+    add(gold,fog(.081,.045,.009,.004,2.137,z));
+    if(level) {
+      for(let j=-5;j<=5;j++) add(flute,box(2.14,.326,z+j*.013,.003,.084,.004));
+      for(let j=0;j<3;j++) add(chrome,box(2.072,.59+.009*j,s*.18,.004,.002,.327));
+    }
+    if(level===2) for(let j=-8;j<=8;j++) {
+      const ridge=box(.193,-.03,s*.516+j*.0105,.003,.116,.0015);
+      add(chrome,ridge,pivot);
+    }
+  }
+  const plate=metal(0xf5f3e8,.03,.55);
+  add(dark,box(2.111,.326,0,.08,.168,.339));
+  add(plate,box(2.155,.326,0,.009,.153,.327));
+  const ink=metal(0x153932,.12,.46);
+  // 遊戲自訂車號 86-86。
+  const digitsGeo=[];
+  const digits=[.1,.043,-.043,-.1];
+  for(const [i,z] of digits.entries()) {
+    for(const y of [.274,.309,.344]) digitsGeo.push(box(2.161,y,z,.004,.007,.037));
+    for(const y of [.29,.327]) for(const s of [-1,1])
+      if(i%2===0 || s===1 || y<.31) digitsGeo.push(box(2.161,y,z+s*.018,.004,.03,.007));
+  }
+  digitsGeo.push(box(2.161,.309,0,.004,.007,.021));
+  for(const s of [-1,1]) add(chrome,box(2.161,.383,s*.11,.004,.01,.01));
+  for(const g of digitsGeo) add(ink,g);
+  const rear=new THREE.Group();
+  rear.rotation.y=Math.PI;
+  rear.position.set(.16,.342,0);
+  root.add(rear);
+  add(plate,box(2.155,.326,0,.009,.153,.327),rear);
+  for(const g of digitsGeo) add(ink,g.clone(),rear);
+  const spoiler=car.wings.stock, old=spoiler.position.clone();
+  spoiler.position.set(.074,-.097,0);
+  return ()=>{spoiler.position.copy(old);lamp.material.visible=visible;Object.assign(pop,{set,step});};
+}
+
+// 深色八輻圈。四顆輪螺帽在輻條之間，輪唇比中心高三公分。
+function trial86Wheel(rim,w,mats) {
+  const z=w/2, r=rim-.011, spokes=[], bolts=[];
+  const lip=points=>new THREE.LatheGeometry(points.map(([radius,depth])=>new THREE.Vector2(radius,z-depth)),56).rotateX(Math.PI/2);
+  spokes.push(lip([[rim-.001,.007],[r,.01],[r-.005,.03],[r-.011,.036],[r-.012,.051]]),
+    lip([[.066,.057],[.066,.039],[.06,.034],[.03,.034],[.026,.027],[0,.027]]));
+  for(let j=0;j<8;j++) {
+    const a=j*Math.PI/4;
+    const spoke=new THREE.LatheGeometry([[.024,.051],[.022,.074],[.018,.123],[.017,r-.017],[.022,r-.006]]
+      .map(([radius,y])=>new THREE.Vector2(radius,y)),12);
+    const v=spoke.attributes.position;
+    for(let i=0;i<v.count;i++) {
+      const t=(v.getY(i)-.051)/(r-.057);
+      v.setZ(i,z-.047+.01*t+.01*Math.sin(t*Math.PI)+.64*v.getZ(i));
+    }
+    spoke.computeVertexNormals();
+    spokes.push(spoke.rotateZ(a));
+    if(j%2===0) {
+      const q=a+Math.PI/8;
+      bolts.push(new THREE.CylinderGeometry(.008,.009,.014,6).rotateX(Math.PI/2)
+        .translate(.048*Math.cos(q),.048*Math.sin(q),z-.031));
+    }
+  }
+  const group=new THREE.Group();
+  group.add(new THREE.Mesh(rimMerge(spokes),mats.chrome),new THREE.Mesh(rimMerge(bolts),mats.alu));
+  return group;
+}
+trial86Wheel.own=true;

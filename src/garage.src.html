@@ -432,7 +432,8 @@ const TRIAL_FREE = false;
 const TRIAL_BODIES = false;
 const TRIAL_MODELS = {
   supra:['supra-a80','Martin Trafas'], aventador:['av12','freekadelka'],
-  gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007']
+  gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007'],
+  ae86:['ae86','Martin Trafas']
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
@@ -519,7 +520,12 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
   let d = null;
   try {
     // 試玩版第一次選 AV12 用素色，下面照常載入已選過的拉花。
-    if (TRIAL_BODIES) Object.assign(CARS.aventador.state, {livery:'none',paint:'#c8141e'});
+    if (TRIAL_BODIES) {
+      Object.assign(CARS.aventador.state, {livery:'none',paint:'#c8141e'});
+      CARS.ae86.state.livery='tofu';
+      const look=CARS.ae86.spec.look;
+      CARS.ae86.spec.look={...look,livery:(sd,style)=>look.livery(sd,style,'藤源豆腐店')};
+    }
     d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   } catch { d = null; }
   if (!d || typeof d !== 'object') return;
@@ -628,6 +634,7 @@ async function loadCar(key, look = CARS[key].state) {
   const trial = TRIAL_BODIES && TRIAL_MODELS[key];
   const detailed = look === C.state && (trial || customRim || ['chiron','jesko','sp3','gc8'].includes(key));
   const spec = detailed ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
+  if (detailed && key==='ae86' && trial) spec.wheels.style=trial86Wheel;
   const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
@@ -650,7 +657,7 @@ async function loadCar(key, look = CARS[key].state) {
       if (trial) {
         // 只下載選到的精度。同一畫質共用進行中的請求，快速切換不裝回過期的車身。
         if (!pending.has(level)) {
-          const file = trial[0] + ['-normal','-high',''][level] + '.glb?v=102';
+          const file = trial[0] + ['-normal','-high',''][level] + '.glb?v=' + (key==='ae86' ? 104 : 102);
           pending.set(level, new GLTFLoader().loadAsync(file).finally(() => pending.delete(level)));
         }
         try { model = (await pending.get(level)).scene; }
@@ -661,7 +668,7 @@ async function loadCar(key, look = CARS[key].state) {
       reshapeCarShell(car, () => {
         resetShape();
         if (model) undo = mountTrialBody(car, model, key, level);
-        else if (ultra && key !== 'yaris') undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
+        else if (ultra && key !== 'yaris' && key !== 'ae86') undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
         current = undo ? level : -1;
       });
       if (!customRim || !changeRim) return;

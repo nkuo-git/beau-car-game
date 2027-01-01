@@ -9,9 +9,10 @@ try {
   const keys = ['gtr','gc8','supra','chiron','jesko','sp3','aventador'];
   // 正式版和試玩版各測七台。保留正式版首次以普通畫質進入車庫的檢查。
   const cases = keys.flatMap(k => [[k, false, true], [k, true, true]]);
-  cases.push(['aventador', false, false], ['yaris', true, true]);
+  cases.push(['aventador', false, false], ['yaris', true, true], ['ae86', true, true]);
   for (const [key, trial, startUltra] of cases) {
-    if (process.argv.includes('--trial-bodies') && !(trial && ['supra','aventador','gc8','gtr','yaris'].includes(key))) continue;
+    if (process.argv.includes('--trial-bodies') && !(trial && ['supra','aventador','gc8','gtr','yaris','ae86'].includes(key))) continue;
+    if (process.argv.includes('--trial-ae86') && !(trial && key==='ae86')) continue;
     if (process.argv.includes('--trial-yaris') && !(trial && key==='yaris')) continue;
     if (process.argv.includes('--trial-supra') && !(trial && key==='supra')) continue;
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -37,28 +38,28 @@ try {
       localStorage.setItem(prefix + 'carid.look', startUltra ? '2' : '0');
       localStorage.setItem(prefix + 'carid.tune', JSON.stringify({
         v: 2, owned: [key==='gc8'?'yaris':'gc8',key], cur: key, money: 450,
-        cars: { [key]: { finish: 'matte', ...(trial && ['supra','aventador','gc8','gtr','yaris'].includes(key) ? {wide:'on'} : {}) } }
+        cars: { [key]: { finish: 'matte', ...(trial && ['supra','aventador','gc8','gtr','yaris','ae86'].includes(key) ? {wide:'on'} : {}) } }
       }));
     }, {key, trial, startUltra});
-    await p.goto(srv.url + (trial ? '/try' : '') + '/index.html');
+    await p.goto(srv.url + (trial ? '/try' : '') + '/index.html', {timeout:180000});
     await p.waitForFunction(() => window.testCar?.().S && document.querySelector('#status').hidden, null, {timeout:180000});
-    if (trial && ['supra','aventador','gc8','gtr','yaris'].includes(key)) {
+    if (trial && ['supra','aventador','gc8','gtr','yaris','ae86'].includes(key)) {
       const result = await p.evaluate(async () => {
         const {S, GAME, cur, doorRig, trunkVis, trunkSplit, trunkDrop} = window.testCar();
-        const av=cur==='aventador', id=av?'av12':cur, wing=av?'up':cur==='yaris'?'gr':'gt';
+        const av=cur==='aventador', id=av?'av12':cur, wing=av?'up':cur==='yaris'?'gr':cur==='ae86'?'stock':'gt';
         const original=cur==='gc8'?'sti':'stock', factory=S.wings[original];
         const root = () => S.body.getObjectByName(id+'-ultra');
         const check = (ok,msg) => { if (!ok) throw Error(msg); };
-        const shell=root();
+        let shell=root();
         check(shell?.getObjectByName('redTail')?.material.userData.lamp && shell.getObjectByName(av?'daylight':'reflector'), '缺少試玩車身或燈具');
         check(shell.getObjectByName('paint').material===S.paint && !S.body.getObjectByName('nose-stock'), '車身重疊或車漆不同');
         check(document.querySelector('#carSub a')?.href.endsWith(id+'-credits.txt'), '車身沒有署名');
         S.setWing(original);
-        check(factory.visible && (cur==='yaris' ? factory.children.length>0 : factory.children[0].name==='wing'),'原廠尾翼');
+        check(factory.visible && (['yaris','ae86'].includes(cur) ? factory.children.length>0 : factory.children[0].name==='wing'),'原廠尾翼');
         S.setWing('none');
         check(!factory.visible && !S.wings[wing].visible,'卸下尾翼');
         S.setWing(wing);
-        check(!factory.visible && S.wings[wing].visible,'改裝尾翼');
+        check((cur==='ae86' || !factory.visible) && S.wings[wing].visible,'改裝尾翼');
         if(av) {
           const {apply} = window.testCar();
           check(!S.tex.U.uLiv.value && S.paint.color.getHexString()==='c8141e','預設原廠紅');
@@ -81,10 +82,27 @@ try {
           check(shell.getObjectByName('supra-bomex').visible===(k!=='stock'),'套件 '+k);
         }
         // 從存檔以寬體進入，四個輪口都要跟著輪距加寬，不能再掛舊版輪拱。
-        if (['gtr','gc8','yaris'].includes(cur)) {
+        if (['gtr','gc8','yaris','ae86'].includes(cur)) {
           check(!S.body.children.some(o=>o.name.startsWith('bk:') || ['yaris-mirror','yaris-pipe'].includes(o.name)), '舊車身重疊');
           check(shell.getObjectByName('glass')?.material===S.glass,'車窗材質未套用');
           for (const k of ['stock','track','stock']) S.setKit(k);
+        }
+        if (cur==='ae86') {
+          const pop=S.body.getObjectByName('popup').userData.pop;
+          const pivot=()=>S.trialRoot.getObjectByName('trueno-lamps');
+          pop.set(false,0);
+          check(pivot().rotation.z<-.7 && !S.body.getObjectByName('ae86-mirror'),'跳燈收起及後照鏡');
+          pop.set(true,.3);pop.step(.15);
+          const angle=pivot().rotation.z;
+          check(angle>-.7 && angle<0,'跳燈半開');
+          await S.setDetailQuality(1);
+          check(pivot().rotation.z===angle,'換畫質維持跳燈');
+          pop.step(.15);
+          check(pivot().rotation.z===0,'跳燈升起');
+          pop.set(false,0);
+          await S.setDetailQuality(2);
+          check(pivot().rotation.z<-.7,'跳燈關閉');
+          shell=root();
         }
         const panels = shell.getObjectByName('paint').geometry;
         const {position:p, normal:n} = panels.attributes;
