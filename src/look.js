@@ -640,17 +640,52 @@ function createLook(o) {
     lampKs = new Float32Array(K);
     return new Float32Array(P);
   }
+  // 聚光燈投影的近燈配光。局部 y 正值在水平線上方，抬頭時只看到少量漫射。
+  // 單色資料貼圖由兩盞燈共用，不需要螢幕空間的光罩。
+  function headProfile() {
+    const size=128, data=new Uint8Array(size*size*4);
+    for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+      const x=(i+.5)*2/size-1, y=(j+.5)*2/size-1;
+      const spill=.13*Math.exp(-2*x*x-7*y*y);
+      const low=1/(1+Math.exp((y-.035)*34));
+      const core=Math.exp(-4.4*x*x-12*(y+.064)**2);
+      const shoulder=Math.exp(-2.35*x*x-5*(y+.152)**2);
+      const l=Math.round(255*Math.min(1,spill+low*(.72*core+.35*shoulder)));
+      const at=(j*size+i)*4;
+      data[at]=data[at+1]=data[at+2]=l;
+      data[at+3]=255;
+    }
+    const tex=new THREE.DataTexture(data,size,size);
+    tex.minFilter=tex.magFilter=THREE.LinearFilter;
+    tex.needsUpdate=true;
+    return tex;
+  }
   function lampsOn() {
     if (PL) return;
     // 第 37 批（漂亮省一點）：每一盞燈每個東西都要多算一次（亮度 0 也算）：漂亮＝路燈最近 2 支、大燈一盞在車頭中間（最真實 4 支、左右兩盞）、警車的紅藍燈沒有（nightOn）
     const low = LV === 1;
     PL = []; for (let i = 0; i < (low ? LAMP.nLow : LAMP.n); i++) { const l = new THREE.PointLight(LAMP.c, 0, LAMP.dist, 2); l.name = 'lk-lamp'; l.position.set(0, -100, 0); scene.add(l); PL.push(l); }
     SL = new Int32Array(PL.length).fill(-1); SW = new Int32Array(PL.length).fill(-1); SA = new Float32Array(PL.length); lampSnap = true;
-    HLT = []; for (let i = 0; i < (low ? 1 : 2); i++) { const l = new THREE.SpotLight(LAMP.headC, 0, LAMP.headDist, LAMP.headAng, 0.7, LAMP.headDecay); l.name = 'lk-head'; l.position.set(0, -100, 0); scene.add(l); scene.add(l.target); HLT.push(l); }
+    const profile=headProfile();
+    HLT=[];
+    for(let i=0;i<(low ? 1 : 2);i++) {
+      const l=new THREE.SpotLight(LAMP.headC,0,LAMP.headDist,LAMP.headAng,.7,LAMP.headDecay);
+      l.name='lk-head';
+      l.map=profile;
+      l.position.set(0,-100,0);
+      l.shadow.mapSize.set(512,512);
+      l.shadow.camera.near=.28;
+      l.shadow.bias=-.00065;
+      l.shadow.normalBias=.013;
+      l.shadow.radius=2.1;
+      scene.add(l,l.target);
+      HLT.push(l);
+    }
     if (!lampPts) lampPts = lampList(); headCar = null; lampN = 0;
     nightOn(); // 第 32 批
   }
-  function lampsOff() { if (!PL) return; for (const l of PL) l.removeFromParent(); for (const l of HLT) { l.target.removeFromParent(); l.removeFromParent(); } PL = HLT = null; headCar = null; nightOff(); }
+  function lampsOff() { if (!PL) return; for (const l of PL) l.removeFromParent(); HLT[0].map?.dispose();
+    for (const l of HLT) { l.shadow.dispose(); l.target.removeFromParent(); l.removeFromParent(); } PL = HLT = null; headCar = null; nightOff(); }
   const lampPos = new THREE.Vector3(1e9, 0, 0), lampCam = new THREE.Vector3(1e9, 0, 0), LB = [0, 0, 0, 0, 0], LI = [0, 0, 0, 0, 0];
   // 第 44 批（Nick「路燈照到的時候要漸漸的變亮 不要突然變亮」）：以前每次重算就把燈直接搬到最近的幾支、馬上全亮（剛進前幾名的那支一下子亮起來）。
   // 現在每一盞燈守著自己那支（還在前幾名就不換；第 n+1 名、沒有遠很多也先留著＝不會兩支來回跳），要換的時候先慢慢暗（0.5 秒）再搬過去慢慢亮（1.2 秒）
@@ -677,11 +712,40 @@ function createLook(o) {
     } else { for (const l of PL) l.intensity = 0; lampSnap = true; }
     const car = getCar();
     if (car !== headCar) { headCar = car; headDims = car ? carDims(car) : null; }
-    if (car && headDims && k > 0.001 && headOn()) { const D = headDims, xf = D.cx + D.hx - 0.15; car.updateMatrixWorld();
-      for (let i = 0; i < HLT.length; i++) { const sz = HLT.length < 2 ? 0 : (i ? -1 : 1) * D.hz * 0.62, l = HLT[i]; HEAD[i].set(xf, 0.62, sz).applyMatrix4(car.matrixWorld); HTGT[i].set(xf + LAMP.headAim, -0.3, sz * 1.6).applyMatrix4(car.matrixWorld); // 漂亮：一盞在中間
-        l.position.copy(HEAD[i]); l.target.position.copy(HTGT[i]); l.target.updateMatrixWorld(); l.intensity = LAMP.headI * k; }
-      if (NS) { const bm = NS.beam; bm.position.set(xf, 0.06, 0).applyMatrix4(car.matrixWorld); car.getWorldQuaternion(bm.quaternion); bm.material.opacity = NSKY.beamI * k; if (!bm.visible) bm.visible = true; } } // 第 34 批：路上的長光斑跟著車頭
-    else { for (const l of HLT) l.intensity = 0; if (NS && NS.beam.visible) NS.beam.visible = false; }
+    if (car && headDims && k > .001 && headOn()) {
+      const D=headDims, xf=D.cx+D.hx+.025;
+      car.updateMatrixWorld();
+      const pos=HEAD[0].set(xf,.62,0).applyMatrix4(car.matrixWorld);
+      const garage=o.garageBeam?.(pos.x,pos.z) || 0;
+      const blend=garage*garage*(3-2*garage);
+      const range=LAMP.headDist+(23-LAMP.headDist)*blend;
+      const intensity=LAMP.headI+( (HLT.length===1 ? 6.8 : 4.6)-LAMP.headI)*blend;
+      for(let i=0;i<HLT.length;i++) {
+        const sz=HLT.length===1 ? 0 : (i ? -1 : 1)*D.hz*.62,l=HLT[i];
+        HEAD[i].set(xf,.62,sz).applyMatrix4(car.matrixWorld);
+        HTGT[i].set(xf+LAMP.headAim,-.3-3.31*blend,sz*(1.6+blend)).applyMatrix4(car.matrixWorld);
+        l.position.copy(HEAD[i]);
+        l.target.position.copy(HTGT[i]);
+        l.target.updateMatrixWorld();
+        l.intensity=intensity*k;
+        l.distance=range;
+        // 超高畫質在塔內用真實遮擋。駛離時先柔化陰影，再省去陰影繪製。
+        l.castShadow=LV===2 && blend>.5;
+        // 車漆會先畫反射。第一次啟用陰影時也要先建立深度圖，避免讀到空貼圖。
+        if (l.castShadow && !l.shadow.map) R.shadowMap.needsUpdate=true;
+        l.shadow.intensity=Math.max(0,2*blend-1)*.82;
+      }
+      if(NS) {
+        const bm=NS.beam;
+        bm.position.set(xf,.06,0).applyMatrix4(car.matrixWorld);
+        car.getWorldQuaternion(bm.quaternion);
+        bm.material.opacity=NSKY.beamI*k*(1-blend);
+        bm.visible=bm.material.opacity>.001;
+      }
+    } else {
+      for(const l of HLT){l.intensity=0;l.castShadow=false;}
+      if(NS) NS.beam.visible=false;
+    }
     nightStep(cam, k);
     signsK(k);
     if (Math.abs(k - lampSent) > 0.02 || (k === 0) !== (lampSent === 0)) { lampSent = k; nightCb(k); }
@@ -723,10 +787,23 @@ function createLook(o) {
     const pg = new THREE.PlaneGeometry(NSKY.poolL, NSKY.poolW); pg.rotateX(-Math.PI / 2); pg.translate(NSKY.poolL / 2, 0, 0);
     const pool = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: pt, color: LAMP.headC, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), NSKY.poolN);
     pool.name = 'lk-pool'; pool.frustumCulled = false; pool.count = 0; pool.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pool.visible = false; pool.renderOrder = 3;
-    // 第 34 批：自己的車的大燈照在路上（Nick「晚上車燈可以照遠一點嗎 不然看不清楚路」）：SpotLight 打在路面是掠射（0.6 公尺高照 30 公尺外＝1 度），Lambert 幾乎是 0，再亮也只照亮樹和護欄；
-    // 所以路面用一片加亮的長光斑（車頭前面 0–70 公尺、越遠越寬越淡；貼圖算一次），跟著車（含坡度）；SpotLight 留著照前面的東西
-    const bc = document.createElement('canvas'); bc.width = 256; bc.height = 64; const bg = bc.getContext('2d'), im = bg.createImageData(256, 64), px = im.data;
-    for (let j = 0; j < 64; j++) for (let i = 0; i < 256; i++) { const u = (i + 0.5) / 256, v = ((j + 0.5) / 64) * 2 - 1, hw = 0.3 + 0.7 * u, lat = Math.exp(-(v / hw) * (v / hw) * 2.0), lon = Math.pow(1 - u, 1.1) * (1 - Math.exp(-u * 60)), a = Math.max(0, Math.min(1, lat * lon * 1.15)); const o = (j * 256 + i) * 4; px[o] = px[o + 1] = px[o + 2] = 255; px[o + 3] = Math.round(a * 255); }
+    // 車前六公尺完全由聚光燈照亮，避免平面穿過圓台、車輪和斜坡。
+    // 室外只在遠處低角度掠射的區間補亮，兩束光逐漸交疊，四個邊界都退到零。
+    const width=512, height=128, bc=document.createElement('canvas');
+    bc.width=width; bc.height=height;
+    const bg=bc.getContext('2d'), im=bg.createImageData(width,height), px=im.data;
+    for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+      const u=i/(width-1), v=j*2/(height-1)-1;
+      const dist=u*NSKY.beamL, side=v*NSKY.beamW*.5;
+      const spread=1.16+.39*dist/(1+.014*dist);
+      const lobe=x=>Math.exp(-1.3*(x/spread)**2);
+      const sep=.65+dist*.014;
+      const rise=clamp((dist-6)/11,0,1);
+      const fade=rise*rise*(3-2*rise)*Math.pow(1-u,1.1)*(1-v*v)**2;
+      const offset=(j*width+i)*4;
+      px[offset]=px[offset+1]=px[offset+2]=255;
+      px[offset+3]=Math.round(255*fade*.55*(lobe(side-sep)+lobe(side+sep)));
+    }
     bg.putImageData(im, 0, 0); const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
     const bgm = new THREE.PlaneGeometry(NSKY.beamL, NSKY.beamW); bgm.rotateX(-Math.PI / 2); bgm.translate(NSKY.beamL / 2, 0, 0);
     const beam = new THREE.Mesh(bgm, new THREE.MeshBasicMaterial({ map: bt, color: LAMP.headC, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -815,7 +892,7 @@ function createLook(o) {
     const car = getCar(); let near = RAIN.near;
     if (car && headDims) { const H = headDims; V3.copy(RCW); car.worldToLocal(V3); if (Math.abs(V3.x - H.cx) < H.hx + 0.3 && Math.abs(V3.z) < H.hz + 0.3 && V3.y < 2.2) near = RAIN.nearCab; } // 駕駛座：車子裡面不要有雨
     u.uNear.value = near; R.getDrawingBufferSize(SZ); u.uPx.value = (2 * Math.tan(THREE.MathUtils.degToRad((cam.fov || 60) / 2))) / Math.max(1, SZ.y); // 一個像素在 1 公尺外多寬
-    if (car && headDims && TD.lamp > 0.001) { const H = headDims; u.uHeadP.value.set(H.cx + H.hx - 0.15, 0.62, 0).applyMatrix4(car.matrixWorld); u.uHeadD.value.set(1, -0.02, 0).transformDirection(car.matrixWorld); u.uHeadK.value = TD.lamp; } else u.uHeadK.value = 0;
+    if (car && headDims && TD.lamp > 0.001 && headOn()) { const H = headDims; u.uHeadP.value.set(H.cx + H.hx - 0.15, 0.62, 0).applyMatrix4(car.matrixWorld); u.uHeadD.value.set(1, -0.02, 0).transformDirection(car.matrixWorld); u.uHeadK.value = TD.lamp; } else u.uHeadK.value = 0;
     u.uCol.value.setScalar(TD.rainL * RAIN.colK); // 雨絲＝比下雨的天空亮一點（晚上暗暗的，大燈照到才亮）
     u.uOp.value = RAIN.op * Math.min(1, vis * 1.6);
   }

@@ -18,8 +18,11 @@ const srv = http.createServer((req, res) => {
   if (u === '/') {
     let html = fs.readFileSync(path.join(dir, 'art/garage.html'), 'utf8').replaceAll('https://cdn.jsdelivr.net/npm/three@0.186.1/', '/three/');
     const a = 'const RACE = { on: false, frame: raceFrame };', d1 = '  driveStep(dt);\n  if (!DRIVE.on) return;', d2 = '  renderer.render(TR.scene, dcam);\n}';
-    for (const x of [a, d1, d2]) if (html.split(x).length !== 2) throw new Error('hook anchor missing: ' + x);
-    html = html.replace(a, `${a} ${hook}`).replace(d1, '  if (!window.__hold) driveStep(dt);\n  if (!DRIVE.on) return;').replace(d2, '  if (!window.__noDraw) renderer.render(TR.scene, dcam);\n}')
+    // 車身自發光和煞車燈在白天也可能會亮，故只取大燈和燈罩的 RGB。
+    const lamps = 'api._E = tab.E;';
+    for (const x of [a, d1, d2, lamps]) if (html.split(x).length !== 2) throw new Error('hook anchor missing: ' + x);
+    html = html.replace(lamps, lamps+' api._headE = () => [R.lamp,R.lens].flatMap(i => Array.from(tab.E.subarray(3*i,3*i+3)));')
+      .replace(a, `${a} ${hook}`).replace(d1, '  if (!window.__hold) driveStep(dt);\n  if (!DRIVE.on) return;').replace(d2, '  if (!window.__noDraw) renderer.render(TR.scene, dcam);\n}')
       .replace('<script type="module">', '<script>window.__roomWatch = false;</script><script type="module">');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">${html}</body></html>`);
@@ -84,7 +87,7 @@ const helpers = () => p.evaluate(() => {
     sc.traverse((o) => { if (o.isDirectionalLight && !dl) dl = o; if (o.isHemisphereLight && !hemi) hemi = o; if (o.name === 'lk-lamp') pl.push(o); if (o.name === 'lk-head') sp.push(o);
       if (!signM && o.isMesh && o.material && o.material.emissiveMap && o.material.emissiveMap === o.material.map && /sign/.test(o.name)) signM = o.material; });
     const cp = D.dcam.position, cx = car ? new THREE.Vector3().setFromMatrixPosition(car.matrixWorld) : null;
-    const tr = D.NPC?.traffic?.cars?.find((c) => c.lod && c.lod._E) || null; let lodE = 0; if (tr) for (const v of tr.lod._E) lodE += v;
+    const tr = D.NPC?.traffic?.cars?.find((c) => c.lod && c.lod._E) || null; let lodE = 0; if (tr) for (const v of tr.lod._headE()) lodE += v;
     const NS = D.LOOK._ns ? D.LOOK._ns() : null, TC = (D.NPC?.traffic?.cars || []).filter((c) => c.active && c.kind === 'car' && !c.crushed), PC = (D.police?.npcCars || []).filter((c) => c.x < 1e5); // 第 32 批：大燈照路的光斑：鏡頭 110 公尺內的車（路上的、警車）
     const near = [...TC, ...PC].map((c) => ({ c, d: Math.hypot(c.x - cp.x, c.z - cp.z) })).filter((o) => o.d < 110).sort((a, b) => a.d - b.d); let pool0 = null;
     if (NS && NS.pool.count && near.length) { const m = new THREE.Matrix4(), v = new THREE.Vector3(); NS.pool.getMatrixAt(0, m); v.setFromMatrixPosition(m); const c = near[0].c, hx = c.hx || 2.2; pool0 = { d: +Math.hypot(v.x - (c.x + Math.cos(c.heading) * (hx + 0.3)), v.z - (c.z - Math.sin(c.heading) * (hx + 0.3))).toFixed(2), y: +v.y.toFixed(2) }; }
@@ -121,12 +124,29 @@ check(s0.lv === 0 && s0.hour >= 0 && s0.hour < 24 && Math.abs(s0.hour - s0.clock
   `順: clock hour ${s0.hour.toFixed(2)} (a 12-minute day, 第 34 批; 第 40 批: slower round sunrise/sunset), nothing changes (no lamps, sun 1.4, paint night 0)`);
 await p.evaluate(() => { window.__D().LOOK.setHour(22); window.__D().LOOK.setRain(0); }); // 第 47 批：不下雨（照時鐘會下：rain-test 測）
 const s0n = await p.evaluate(() => window.__state());
-check(s0n.hour === 22 && s0n.dl.I === 1.4 && s0n.pl.length === 0 && s0n.paintN === 0 && s0n.lodE === 0, `順 at 22:00: still daytime look (sun 1.4, no lamps, LOD car lamps off)`);
+check(s0n.hour === 22 && s0n.dl.I === 1.4 && s0n.pl.length === 0 && s0n.paintN === 0 && s0n.lodK === 0 && s0n.lodCars > 0 && s0n.lodE === 0, `順 at 22:00: still daytime look (sun 1.4, no lamps, LOD car lamps off)`);
 
 // ---- 2 最真實：白天 13:00 ----
 await p.evaluate(() => window.__D().LOOK.setHour(13));
 await p.evaluate(() => window.__D().LOOK.set(2));
 await p.waitForFunction(() => window.__D().LOOK.level === 2 && !window.__D().LOOK.busy, null, { timeout: 180000 });
+// 仍停在車庫時檢查。白色圓台上不能疊出一大塊平面補光。
+const garageLights = await p.evaluate(() => {
+  const { LOOK, TR } = window.__D();
+  LOOK.setHour(19 + 2/60);
+  window.__view(320, 192, false);
+  const lights = TR.scene.children.filter(l => l.name === 'lk-head');
+  const beam = TR.scene.getObjectByName('lk-beam');
+  const result = {
+    pair: lights.length === 2 && lights[0].position.distanceTo(lights[1].position) > .5,
+    projected: lights.every(l => l.map && l.intensity > 0 && l.distance < 30 && l.castShadow && l.shadow.map),
+    floor: beam && !beam.visible
+  };
+  LOOK.setHour(13);
+  return result;
+});
+check(garageLights.floor && garageLights.projected && garageLights.pair,
+  '19:02 車庫超高畫質左右各有聚光燈和陰影，關閉地面補光');
 const PLACES = ['dealer', 'shop', 'highway'];
 const perf = {};
 const at = async (tag, hour) => {
@@ -226,7 +246,7 @@ await p.waitForFunction(() => window.__D().LOOK.level === 0 && !window.__D().LOO
 const z = await p.evaluate(() => { window.__dstep(1); const v = window.__view(320, 192, false); return { st: window.__state(), info: v.info, pxLow: window.__pxLow() }; });
 console.log('6 順', JSON.stringify(z));
 check(z.st.pl.length === 0 && z.st.sp.length === 0 && z.st.paintN === 0 && z.st.lodK === 0 && z.st.lodE < n.lodE - 5 && z.st.sign === 0.3 && signBase > 0.7 && z.st.dl.I === 1.4 && z.st.dl.c === 'fff4e0' && z.st.exp === 1 && z.info.wet === 0 && z.pxLow === false,
-  `back to 順 at 22:00: lamps removed, car lamps off (night 0; E ${z.st.lodE}, brake lights may stay), signs back to 0.3 (were ${signBase}), original sun, no reflection`);
+  `back to 順 at 22:00: lamps removed, car lamps off (night 0; E ${z.st.lodE}, headlights only), signs back to 0.3 (were ${signBase}), original sun, no reflection`);
 const z2 = await p.evaluate(() => { window.__dstep(20); const D = window.__D(), e = document.querySelector('#stage .dv-mapt'), A = D.AMB; return { hidden: e.hidden, last: A && A.last ? { birds: A.last.birds, crickets: A.last.crickets } : null }; });
 check(z2.hidden === true && z2.last && z2.last.birds === 1 && z2.last.crickets === 0, `順: no clock (no day and night), ambient sound is daytime (birds, no crickets)`);
 // 下車走路：環境聲還在（風大一點）、時間照樣顯示在走路的小地圖上面

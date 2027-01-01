@@ -96,6 +96,7 @@ for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko'
 js = js.replace('const WEB_BODIES = false;', 'const WEB_BODIES = true;');
 if (!TRY) js = js.replace('const BODY_FILES = null;', 'const BODY_FILES = '+JSON.stringify(bodyFiles)+';');
 if (TRY) { // 試玩頁：正式網站已經有一樣的車身檔就用它的（../tune/），不要在 docs/ 裡多放一份
+  const main = path.join(dir, '../docs/tune');
   for (const f of glbs) {
     const m = path.join(main, f), t = path.join(out, 'tune', f);
     if (fs.existsSync(m) && fs.readFileSync(m).equals(fs.readFileSync(t))) { js = js.replaceAll(`'tune/${f}?h=`, `'../tune/${f}?h=`); fs.rmSync(t); }
