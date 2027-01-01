@@ -1,4 +1,4 @@
-SUPRA 直六 • 試玩版超高畫質車身
+SUPRA 直六 • 試玩版車身
 Toyota Supra MK IV (1994) by Martin Trafas
 https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8
 https://sketchfab.com/Bexxie
@@ -11,3 +11,4 @@ Changes for this game include removal of badges, wheels, static interior and tex
 coordinate and wheelbase adjustment, separated wing and lamp parts, new materials,
 lighting, trim, cockpit and running gear. No endorsement by the author or manufacturer.
 此授權適用於上述車身。車身經拆件、對位，移除原車標及輪組，重新製作材質與燈光，接上遊戲的座艙、改裝和輪組。
+高與普通畫質使用同一車身減面版本，保留原作署名。

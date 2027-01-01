@@ -18,6 +18,29 @@ const slots={
   0:'daylight',1:'carbon',2:'chrome',3:'lens',4:'projector',5:'metal',6:'dark',7:'redTail',8:'amber',9:'glass',
   19:'carbon',20:'paint',21:'metal',22:'dark',23:'liner',24:'liner',25:'pipe',27:'chrome',28:'marker',30:'mirror',35:'engine'
 };
+// 用固定版本的頂點編號選整片外板，避免三角形跨過顏色邊界。
+// 前後輪眉、車頂、引擎蓋和進氣口外框烤同色，保留深色網格、燈殼與下擾流。
+function bodyPanels(i, pos, ix) {
+  const seeds = i===1 ? [2271,2280,2274,2286,2908,2927] :
+    i===19 ? [2373,2909,3079,5060,18042,5247,5259,5777,18348] : [];
+  if (!seeds.length) return () => false;
+  const first=new Map(), parent=pos.map((p,k)=>{
+    const key=p.toArray().join(',');
+    if (!first.has(key)) first.set(key,k);
+    return first.get(key);
+  });
+  function find(k) {
+    while (parent[k]!==k) { parent[k]=parent[parent[k]]; k=parent[k]; }
+    return k;
+  }
+  for (let j=0;j<ix.length;j+=3) {
+    const root=find(ix[j]);
+    parent[find(ix[j+1])]=root;
+    parent[find(ix[j+2])]=root;
+  }
+  const panels=new Set(seeds.map(find));
+  return k=>panels.has(find(k));
+}
 const batches=new Map();
 for(const [i,node] of source.getRoot().listNodes().entries()){
   if(!slots[i])continue;
@@ -38,10 +61,11 @@ for(const [i,node] of source.getRoot().listNodes().entries()){
     }
     normals.push(normal);
   }
+  const samePaint=bodyPanels(i,pos,ix);
   for(let j=0;j<ix.length;j+=3) {
     const ids=mat.determinant()<0 ? [ix[j],ix[j+2],ix[j+1]] : [ix[j],ix[j+1],ix[j+2]];
     const c=pos[ids[0]].clone().add(pos[ids[1]]).add(pos[ids[2]]).multiplyScalar(1/3);
-    let name=slots[i];
+    let name=samePaint(ids[0])?'paint':slots[i];
     if(i===30) name=c.z<0?'mirrorL':'mirrorR';
     if(i===19 && c.x < -2.04 && c.y>1.03) name='wing';
     if(i===21 && c.x < -2 && c.y>1) name='wingBolts';

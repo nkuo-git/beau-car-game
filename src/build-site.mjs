@@ -79,7 +79,8 @@ const glbUrls = [...js.matchAll(/'(tune\/[a-z0-9-]+\.glb\?h=[0-9a-f]{8})'/g)].ma
 if (glbUrls.length !== glbs.length) throw new Error(`game.js 裡的車身檔網址 ${glbUrls.length} 個，檔案 ${glbs.length} 個`);
 if (TRY) { // 試玩頁：正式網站已經有一樣的車身檔就用它的（../tune/），不要在 docs/ 裡多放一份
   const main = path.join(dir, '../docs/tune');
-  for (const asset of ['supra-a80.glb','supra-credits.txt','av12.glb','av12-credits.txt']) {
+  for (const asset of ['supra-a80.glb','supra-a80-high.glb','supra-a80-normal.glb','supra-credits.txt',
+    'av12.glb','av12-high.glb','av12-normal.glb','av12-credits.txt']) {
     const source = path.join(dir, '../docs/try', asset);
     if (source !== path.join(out,asset)) fs.copyFileSync(source,path.join(out,asset));
   }
