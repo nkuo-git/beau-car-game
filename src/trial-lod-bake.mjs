@@ -24,9 +24,11 @@ for (const id of ['supra-a80','av12']) {
         weldPrimitive(prim);
         const count=prim.getIndices().getCount()/3;
         if (count>128) {
-          const ratio = shell ? (normal ? .19 : .43) : (normal ? .09 : .28);
+          // AV12 車門的幾塊大面若再合併，寬體會把門板拉到輪眉外側，整扇門的反光就變黑。
+          const compactShell = normal && !(id==='av12' && part==='paint');
+          const ratio = shell ? (compactShell ? .19 : .43) : (normal ? .09 : .28);
           simplifyPrimitive(prim,{simplifier:!shell && id==='av12' ? trim : MeshoptSimplifier,ratio:Math.max(64/count,ratio),
-            lockBorder:shell, error:shell ? (normal ? .003 : .001) : (normal ? .016 : .005)});
+            lockBorder:shell, error:shell ? (compactShell ? .003 : .001) : (normal ? .016 : .005)});
         }
         const left=prim.getIndices().getCount()/3;
         if (!left) throw Error('零件遺失 '+part);
