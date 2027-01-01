@@ -1,11 +1,12 @@
 // 試玩版專用。兩個車身的署名與改作說明見 supra-credits.txt、av12-credits.txt。
 // 切回原車時，同一份存檔、座椅、方向盤、輪組和改裝設定繼續使用。
-function mountTrialBody(car, root, av) {
+function mountTrialBody(car, root, av, level) {
+  const ultra = level === 2;
   const {body, paint, mats, tex, cabin, wings, glass, setKit, setFinish} = car;
   const aero = av && body.getObjectByName('av12-aero');
   const old = body.children.filter(o => o.userData.av12Trim || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
   const stock = wings.stock.children.slice();
-  const map = carPanorama(), shadow = carContact(car);
+  const map = ultra ? carPanorama() : null, shadow = ultra ? carContact(car) : null;
   const own = new Set();
   function metal(color, metalness, roughness, light) {
     const m = new THREE.MeshStandardMaterial({color,metalness,roughness,envMap:map,side:THREE.DoubleSide});
@@ -18,7 +19,8 @@ function mountTrialBody(car, root, av) {
   const lens=metal(0x9aaab6,.22,.055);
   Object.assign(lens,{transparent:true,depthWrite:false,forceSinglePass:true});
   lens.opacity=.085;
-  const windowMat=bakedClear(new THREE.MeshPhysicalMaterial({color:0x12232a,metalness:.08,roughness:.055,
+  const Glass=ultra ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const windowMat=bakedClear(new Glass({color:0x12232a,metalness:.08,roughness:.055,
     transparent:true,opacity:glass.opacity,depthWrite:false,side:THREE.DoubleSide,envMap:map,envMapIntensity:1.4}));
   own.add(windowMat);
   const materials={
@@ -38,7 +40,8 @@ function mountTrialBody(car, root, av) {
       engine:metal(0x313338,.58,.31), pipe:metal(0x514742,.85,.23)
     });
   }
-  root.name=av?'av12-ultra':'supra-ultra';
+  root.name=(av?'av12':'supra')+['-normal','-high','-ultra'][level];
+  car.trialRoot=root;
   root.traverse(o=>{
     if(!o.isMesh) return;
     o.material=materials[o.name];
@@ -73,7 +76,7 @@ function mountTrialBody(car, root, av) {
   const saved=maskKeys.map(k=>tex.U[k].value);
   for(const k of ['uWell','uWellR']) tex.U[k].value=tex.U[k].value.clone();
   bakedMasks(tex);
-  const env = [paint,mats.chrome,mats.alu,mats.rotor].map((m,i)=>{
+  const env = (ultra ? [paint,mats.chrome,mats.alu,mats.rotor] : []).map((m,i)=>{
     const state=[m,m.envMap,m.envMapIntensity];
     m.envMap=map; m.envMapIntensity=[av ? 1.26 : 1.22,2.2,1.6,1.38][i]; m.needsUpdate=true;
     return state;
@@ -98,8 +101,8 @@ function mountTrialBody(car, root, av) {
     batch.get(mat).push(g);
   }
   const box=(x,y,z,l,h,w)=>new THREE.BoxGeometry(l,h,w).translate(x,y,z);
-  const restore=av ? fitTrialAV12({car,root,materials,metal,add,box,aero}) :
-    fitTrialSupra({car,root,materials,metal,add,box});
+  const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
+    fitTrialSupra({level,car,root,materials,metal,add,box});
   for(const [parent,batch] of groups) for(const [mat,geos] of batch) {
     const mesh=new THREE.Mesh(rimMerge(geos),mat);
     if(mat===mats.avAcc) mesh.onBeforeRender=mat.userData.update;
@@ -108,9 +111,12 @@ function mountTrialBody(car, root, av) {
   const restoreArches = fitTrialArches(car, root, av);
   return look=>{
     restoreArches?.();
-    look?.forgetCarPart(shadow);
+    delete car.trialRoot;
     look?.forgetCarPart(wing);
-    shadow.removeFromParent(); shadow.geometry.dispose(); shadow.material.map.dispose(); shadow.material.dispose();
+    if (shadow) {
+      look?.forgetCarPart(shadow);
+      shadow.removeFromParent(); shadow.geometry.dispose(); shadow.material.map.dispose(); shadow.material.dispose();
+    }
     if(av) {
       if (paint.color.getHexString()==='205dcc') paint.color.set('#1f3fae');
       delete car.trialPaint;
@@ -122,7 +128,7 @@ function mountTrialBody(car, root, av) {
     root.traverse(o=>o.geometry?.dispose());
     for(const m of own) {m.map?.dispose(); m.dispose();}
     for(const [m,envMap,envMapIntensity] of env) {Object.assign(m,{envMap,envMapIntensity}); m.needsUpdate=true;}
-    map.dispose();
+    map?.dispose();
     body.add(...old); wings.stock.add(...stock);
     restore?.();
     cabin.scale.copy(cabinScale);
@@ -204,7 +210,7 @@ function fitTrialArches(car, root, av) {
   return () => { car.setWide = setWide; car.body.add(kit); };
 }
 
-function fitTrialSupra({car,root,materials,metal,add,box}) {
+function fitTrialSupra({level,car,root,materials,metal,add,box}) {
   const {cabin,paint,tex,setKit}=car;
   const {trim:black,reverse:silver,redTail:red,amberTail:amber}=materials;
   const sport=new THREE.Group();
@@ -218,8 +224,9 @@ function fitTrialSupra({car,root,materials,metal,add,box}) {
   syncKit();
 
   // 鋁製散熱器、進氣百葉、頭燈投射環與四連尾燈飾圈，按材質合併。
+  const segments=[12,22,44][level];
   function ring(m,x,y,z,r,t,angle) {
-    add(m,new THREE.TorusGeometry(r,t,7,44).rotateY(angle).translate(x,y,z));
+    add(m,new THREE.TorusGeometry(r,t,level===2?7:4,segments).rotateY(angle).translate(x,y,z));
   }
   const graphite=metal(0x424954,.65,.31), ruby=metal(0x97000b,.29,.2,[.6,.004,.002]);
   const scarlet=metal(0xff243a,.15,.24,[1.8,.022,.007]);
@@ -230,16 +237,16 @@ function fitTrialSupra({car,root,materials,metal,add,box}) {
   for(const s of [-1,1]) {
     for(const [x,y,z,r] of [[1.965,.622,.42,.055],[1.944,.62,.539,.039],[1.872,.613,.636,.032]]) {
       ring(silver,x,y,s*z,r,.004,Math.PI/2);
-      ring(graphite,x-.005,y,s*z,r*.88,.003,Math.PI/2);
-      add(projector,new THREE.SphereGeometry(r*.75,28,16).scale(.48,1,1).translate(x-.012,y,s*z));
+      if (level===2) ring(graphite,x-.005,y,s*z,r*.88,.003,Math.PI/2);
+      add(projector,new THREE.SphereGeometry(r*.75,level===2?28:segments,level===2?16:6).scale(.48,1,1).translate(x-.012,y,s*z));
     }
     for(const [x,z,tilt,face,edge] of [[-2.18,.25,.12,silver,graphite],[-2.165,.357,.17,red,scarlet],
         [-2.143,.466,.24,red,scarlet],[-2.115,.569,.31,amber,ruby]]) {
       const angle=-Math.PI/2+s*tilt;
       ring(graphite,x,.814,s*z,.045,.003,angle);
-      ring(edge,x-.003,.814,s*z,.037,.003,angle);
-      ring(edge,x-.009,.814,s*z,.024,.0015,angle);
-      add(face,new THREE.SphereGeometry(.037,32,16).scale(1,1,.28).rotateY(angle).translate(x,.814,s*z));
+      if (level) ring(edge,x-.003,.814,s*z,.037,.003,angle);
+      if (level===2) ring(edge,x-.009,.814,s*z,.024,.0015,angle);
+      add(face,new THREE.SphereGeometry(.037,level===2?32:segments,level===2?16:6).scale(1,1,.28).rotateY(angle).translate(x,.814,s*z));
     }
     // 按新車殼的下緣取截面。側裙上緣嵌入門檻，前唇繞過保桿兩角接到輪口。
     const skirt = [-.936,-.87,-.78,-.65,-.45,0,.4,.56,.65,.72,.777].map(x => {
@@ -265,7 +272,7 @@ function fitTrialSupra({car,root,materials,metal,add,box}) {
   add(black,box(-1.89,.722,0,.034,.354,1.28));
   for(const s of [-1,1]) {
     add(graphite,new THREE.CylinderGeometry(.102,.107,.012,40).translate(-1.51,.885,s*.397));
-    for(let j=-5;j<=5;j++) add(black,box(-1.51+j*.015,.893,s*.397,.01,.004,2*Math.sqrt(.009-(j*.015)**2)));
+    if (level===2) for(let j=-5;j<=5;j++) add(black,box(-1.51+j*.015,.893,s*.397,.01,.004,2*Math.sqrt(.009-(j*.015)**2)));
   }
   add(silver,new THREE.CylinderGeometry(.059,.061,.084,56,1,true).rotateZ(Math.PI/2).translate(-2.205,.279,-.521));
   ring(silver,-2.247,.279,-.521,.0585,.0035,-Math.PI/2);
@@ -339,9 +346,9 @@ function trialCarbon(mat) {
   };
 }
 
-function fitTrialAV12({car,root,materials,metal,add,box,aero}) {
+function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
   const {dark,chrome,carbon,daylight}=materials;
-  trialCarbon(carbon);
+  if (level===2) trialCarbon(carbon);
   // 只收窄門板，不移動方向盤、指針、座椅和第一人稱鏡頭。
   car.cabin.scale.set(.975,.97,.99);
   const panels=[];
@@ -366,7 +373,7 @@ function fitTrialAV12({car,root,materials,metal,add,box,aero}) {
   const steel=metal(0x8a807a,.81,.24);
   const strip=(s,pts,r,m,parent=root)=>{
     const path=new THREE.CatmullRomCurve3(pts.map(([x,y,z])=>new THREE.Vector3(x,y,s*z)));
-    add(m,new THREE.TubeGeometry(path,pts.length*5,r,8,false),parent);
+    add(m,new THREE.TubeGeometry(path,pts.length*(level===2?5:2),r,level===2?8:5,false),parent);
   };
   for(const s of [-1,1]){
     add(chrome,box(.089,.265,s*.81,1.06,.009,.052));
@@ -374,8 +381,8 @@ function fitTrialAV12({car,root,materials,metal,add,box,aero}) {
     strip(s,[[1.972,.49,.613],[1.927,.512,.646],[1.873,.535,.701],[1.759,.596,.768]],.006,daylight);
     strip(s,[[1.927,.512,.646],[1.89,.543,.641],[1.823,.596,.604]],.005,daylight);
     // 側進氣口後方的散熱鰭片及對稱雙出排氣尾管。
-    for(let j=0;j<8;j++) add(satin,box(1.954,.177+.016*j,s*.59,.013,.003,.17));
-    const lip=new THREE.TorusGeometry(.054,.004,8,44).rotateY(-Math.PI/2).rotateZ(-.34);
+    if (level) for(let j=0;j<8;j++) add(satin,box(1.954,.177+.016*j,s*.59,.013,.003,.17));
+    const lip=new THREE.TorusGeometry(.054,.004,level===2?8:4,level===2?44:18).rotateY(-Math.PI/2).rotateZ(-.34);
     add(steel,lip.translate(-2.466,.627,s*.278));
     add(dark,new THREE.CircleGeometry(.051,44).rotateY(-Math.PI/2).rotateZ(-.34).translate(-2.449,.623,s*.278));
     strip(s,[[-1.066,.133,.98],[-.57,.13,.986],[.36,.131,.978],[.744,.145,.963]],.004,car.mats.avAcc);

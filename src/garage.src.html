@@ -513,8 +513,8 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
 (function restore() {
   let d = null;
   try {
-    // 超高畫質第一次選 AV12 用素色，下面照常載入已選過的拉花。
-    if (TRIAL_BODIES && localStorage.getItem('carid.look')==='2') CARS.aventador.state.livery = 'none';
+    // 試玩版第一次選 AV12 用素色，下面照常載入已選過的拉花。
+    if (TRIAL_BODIES) CARS.aventador.state.livery = 'none';
     d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   } catch { d = null; }
   if (!d || typeof d !== 'object') return;
@@ -622,37 +622,41 @@ async function loadCar(key, look = CARS[key].state) {
   const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
-    let undo = null, pending, request = 0;
     const trial = TRIAL_BODIES && (key === 'supra' || key === 'aventador');
-    function changeShape(ultra, model) {
-      if (ultra) undo = model ? mountTrialBody(car,model,av) : av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
-      else {
-        LOOK?.forgetCarPart(car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
-        undo(LOOK);
-        undo = null;
-      }
+    let undo = null, request = 0, current = -1;
+    const pending = new Map();
+    function resetShape() {
+      if (!undo) return;
+      LOOK?.forgetCarPart(car.trialRoot || car.body.getObjectByName(av ? 'av12-ultra' : key + '-ultra'));
+      undo(LOOK);
+      undo = null;
+      current = -1;
     }
-    if (trial) car.dropTrial = () => {
-      ++request;
-      if (undo) changeShape(false);
-    };
+    if (trial) car.dropTrial = () => { ++request; resetShape(); };
     car.setDetailQuality = async lv => {
       const id = ++request;
       const ultra = lv === 2 && lookCaps(renderer).half;
-      if (ultra === !!undo) return;
+      const level = ultra ? 2 : trial ? (lv > 0 ? 1 : 0) : -1;
+      if (level === current) return;
       let model;
-      if (trial && ultra) {
-        try {
-          // 只在超高畫質下載。下載中改畫質或換車時，不能裝回過期的車身。
-          pending ??= new GLTFLoader().loadAsync(av ? 'av12.glb?v=101' : 'supra-a80.glb?v=99');
-          model = (await pending).scene;
-        } catch (error) {
-          console.warn('試玩車身載入失敗，使用原車', error);
-        } finally { pending = null; }
+      if (trial) {
+        // 只下載選到的精度。同一畫質共用進行中的請求，快速切換不裝回過期的車身。
+        if (!pending.has(level)) {
+          const file = (av ? 'av12' : 'supra-a80') + ['-normal','-high',''][level] + '.glb?v=101';
+          pending.set(level, new GLTFLoader().loadAsync(file).finally(() => pending.delete(level)));
+        }
+        try { model = (await pending.get(level)).scene; }
+        catch (error) { console.warn('試玩車身載入失敗，使用原車', error); }
         if (id !== request) return;
       }
-      reshapeCarShell(car, () => changeShape(ultra, model));
-      if (!customRim) return;
+      const changeRim = (current === 2) !== ultra;
+      reshapeCarShell(car, () => {
+        resetShape();
+        if (model) undo = mountTrialBody(car, model, av, level);
+        else if (ultra) undo = av ? detailAV12(car) : key === 'supra' ? detailSupra(car) : sportDetail(car,key);
+        current = undo ? level : -1;
+      });
+      if (!customRim || !changeRim) return;
       spec.wheels.style = ultra ? customRim : C.spec.wheels.style;
       if (look.rimStyle === 'stock') {
         for (const wheel of car.wheels) LOOK?.forgetCarPart(wheel.getObjectByName('rimface'), true);
@@ -703,7 +707,7 @@ async function showCar(key) {
     const credit = document.createElement('a');
     credit.href = key==='supra' ? 'supra-credits.txt' : 'av12-credits.txt'; credit.target = '_blank'; credit.rel = 'noopener';
     credit.style.color = 'inherit';
-    credit.textContent = '超高畫質車身改作 · ' + (key==='supra' ? 'Martin Trafas' : 'BlackCube') + ' · CC BY 4.0';
+    credit.textContent = '試玩車身改作 · ' + (key==='supra' ? 'Martin Trafas' : 'BlackCube') + ' · CC BY 4.0';
     document.getElementById('carSub').replaceChildren(credit);
   }
   renderOptions(); onCars?.();

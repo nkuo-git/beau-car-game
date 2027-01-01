@@ -98,33 +98,53 @@ try {
         check(wide.every((z,i) => z===p.getZ(i)), '重複套寬體時變形累加');
         let freed=false;
         shell.getObjectByName('paint').geometry.addEventListener('dispose',()=>{freed=true;});
+        const atLevel=lv=>S.trialRoot?.name===id+['-normal','-high','-ultra'][lv];
+        const count=()=>{
+          let n=0;
+          S.trialRoot.traverse(o=>{if(o.isMesh)n+=(o.geometry.index||o.geometry.attributes.position).count/3;});
+          return n;
+        };
+        const big=count();
         await S.setDetailQuality(1);
-        const plain=S.body.getObjectByName('paint'), glass=S.glass;
-        check(freed && !root() && plain && (av ? S.body.getObjectByName('av12-strakes') : S.body.getObjectByName('nose-bomex').visible),'切回中畫質');
-        if (av) check(!S.trialPaint && S.paint.color.getHexString()==='1f3fae','舊車身使用原色');
-        check(S.body.getObjectByName('wide')?.visible,'切回舊車身保留寬體');
+        const mid=count();
+        check(freed && atLevel(1) && mid<big && !S.glass.envMap, '高畫質未使用精簡車身');
         const pending=S.setDetailQuality(2);
         await S.setDetailQuality(0);
         await pending;
-        check(!root() && S.body.getObjectByName('paint')===plain,'切回低畫質後過期的車身仍在');
+        check(atLevel(0) && count()<mid && !S.glass.envMap,'切回普通後仍有高畫質車身或反射');
+        for (const lv of [1,0]) {
+          await S.setDetailQuality(lv);
+          const mesh=S.trialRoot.getObjectByName('paint').geometry.attributes.position;
+          const edge=Array.from({length:mesh.count},(_,i)=>mesh.getZ(i));
+          S.setWide(false);
+          for (const w of S.wheels) {
+            const h=w.parent.position;
+            check(edge.some((z,i)=>Math.sign(h.z)*(z-mesh.getZ(i))>.04 &&
+              Math.hypot(mesh.getX(i)-h.x,mesh.getY(i)-h.y)<.46),'精簡輪拱脫離輪口');
+          }
+          S.setWide(true);
+          check(!S.body.getObjectByName('wide') && edge.every((z,i)=>z===mesh.getZ(i)), '精簡寬體還原');
+        }
         const doors=doorRig(S,cur);
         doors.snap(0,1);
-        for (const lv of [2,0]) {
+        for (const lv of [2,1,0]) {
           await S.setDetailQuality(lv);
-          if (lv===2) { S.setWide(false); S.setWide(true); }
-          if(av && lv===2) check(S.body.getObjectByName('door-mirrorL') && S.body.getObjectByName('door-glass'),'剪刀門的鏡片與側窗');
-          check(doors.open(0) && !!root()===!!lv && S.body.getObjectByName('door-paint'), '換車身時車門沒有切開');
+          S.setWide(false); S.setWide(true);
+          if (av) check(S.body.getObjectByName('door-mirrorL') && S.body.getObjectByName('door-glass'),'剪刀門的鏡片與側窗');
+          check(doors.open(0) && atLevel(lv) && S.body.getObjectByName('door-paint'), '換車身時車門沒有切開');
         }
         doors.snap(0,0);
         const trunk=trunkVis(S);
         trunkSplit(trunk,true);
-        for (const lv of [2,1]) {
+        for (const lv of [2,1,0]) {
           await S.setDetailQuality(lv);
-          if (lv===2) { S.setWide(false); S.setWide(true); }
-          check(trunk.cut && !!root()===(lv===2),'行李廂開啟時切換畫質');
+          S.setWide(false); S.setWide(true);
+          check(trunk.cut && atLevel(lv),'行李廂開啟時切換畫質');
         }
         trunkDrop();
-        check(S.glass===glass && S.cabin.scale.y===1 && S.wings[wing].visible && S.paint.userData.finish==='matte','還原座艙、玻璃與改裝');
+        S.dropTrial();
+        check(!S.trialRoot && S.body.getObjectByName('wide')?.visible && S.cabin.scale.y===1 && S.wings[wing].visible && S.paint.userData.finish==='matte','還原座艙、寬體與改裝');
+        if (av) check(!S.trialPaint && S.paint.color.getHexString()==='1f3fae','舊車身使用原色');
         return [cur,GAME.money,GAME.owned.size];
       });
       assert.deepEqual(errors, []);
@@ -132,6 +152,7 @@ try {
       console.log('ok 試玩',key,'新車身、燈具、套件、尾翼和署名');
       console.log('ok 切換三種畫質、取消載入、還原改裝和試玩存檔');
       console.log('ok 開車門和行李廂時切換車身');
+      console.log('ok 高與普通畫質各自精簡車身和反射');
       console.log('ok 寬體存檔、四輪輪拱、輪距、還原和切換畫質');
       await p.close();
       continue;
