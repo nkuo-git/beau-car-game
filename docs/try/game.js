@@ -2437,9 +2437,9 @@ function mountTrialBody(car, root, key, level) {
   const ultra = level === 2;
   const {body, paint, mats, tex, cabin, wings, glass, setKit, setFinish} = car;
   const aero = av && body.getObjectByName('av12-aero');
-  const old = body.children.filter(o => o.userData.av12Trim || o.name.startsWith('bk:') || ['mirrorGlass','yaris-mirror','yaris-pipe','ae86-mirror'].includes(o.name) || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
+  const old = body.children.filter(o => o.userData.originalTrim || o.userData.av12Trim || o.name.startsWith('bk:') || ['mirrorGlass','yaris-mirror','yaris-pipe','ae86-mirror'].includes(o.name) || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
   const factory = wings[key==='gc8' ? 'sti' : 'stock'];
-  const stock = factory.children.slice();
+  const stock = factory?.children.slice();
   // 車庫白牆容易蓋掉車色。三檔共用同一套光色，低兩檔縮小貼圖，不另畫接地陰影。
   const map = carPanorama([256,1024,2048][level]), shadow = ultra ? carContact(car) : null;
   const own = new Set();
@@ -2475,6 +2475,8 @@ function mountTrialBody(car, root, key, level) {
       engine:metal(0x313338,.58,.31), pipe:metal(0x514742,.85,.23)
     });
   }
+  const hyper=['chiron','jesko','sp3'].includes(key);
+  if(hyper) materials.grille=metal(0x121418,.38,.46);
   if(key==='ae86') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
   car.trialRoot=root;
@@ -2492,6 +2494,13 @@ function mountTrialBody(car, root, key, level) {
   backing.side=THREE.BackSide;
   const inside=new THREE.Mesh(root.getObjectByName('paint').geometry,backing);
   inside.name='inside';
+  const originalSide=paint.side;
+  if(key==='sp3') {
+    // 開放的導流槽兩側都是漆面，使用同一張雙面網格。
+    paint.side=THREE.DoubleSide;
+    paint.needsUpdate=true;
+    inside.visible=false;
+  }
   root.add(inside);
   body.remove(...old);
   const wing=av ? AVENTADOR_wing(paint,mats,true) : root.getObjectByName('wing');
@@ -2542,6 +2551,7 @@ function mountTrialBody(car, root, key, level) {
   const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
     supra ? fitTrialSupra({level,car,root,materials,metal,add,box}) :
     key==='ae86' ? fitTrial86({level,car,root,materials,metal,add,box}) :
+    hyper ? fitTrialHyper({key,level,car,root,materials,metal,add,box}) :
     fitTrialCompact({key,level,car,root,materials,metal,add,box});
   for(const [parent,batch] of groups) for(const [mat,geos] of batch) {
     const mesh=new THREE.Mesh(rimMerge(geos),mat);
@@ -2552,6 +2562,7 @@ function mountTrialBody(car, root, key, level) {
   return look=>{
     restoreArches?.();
     delete car.trialRoot;
+    if(paint.side!==originalSide) {paint.side=originalSide;paint.needsUpdate=true;}
     if (wing) look?.forgetCarPart(wing);
     if (shadow) {
       look?.forgetCarPart(shadow);
@@ -3008,6 +3019,37 @@ function trial86Wheel(rim,w,mats) {
   return group;
 }
 trial86Wheel.own=true;
+
+// 新車殼按原廠輪心套入，保留遊戲駕駛艙、升降翼與改裝件。
+function fitTrialHyper({key,level,car,root,materials,metal,add,box}) {
+  const {dark,carbon}=materials;
+  if(level) trialCarbon(carbon);
+  const {body,wings,cabin}=car;
+  const chiron=key==='chiron', jesko=key==='jesko';
+  cabin.scale.set(.94,chiron ? .956 : .92,.91);
+  add(dark,box(0,.165,0,1.98,.045,1.44));
+  body.userData.doorEdge=chiron ? -.283 : jesko ? -.392 : -.36;
+  const offsets=[];
+  function shift(o,x,y,z=0) {
+    const p=o.position.clone();
+    o.position.set(x,y,z);
+    offsets.push(()=>o.position.copy(p));
+  }
+  if(chiron) {
+    // 收起狀態已在原車後蓋上，不再疊一片高於後蓋的翼面。
+    const blade=wings.stock.children[0];
+    blade.visible=false;
+    offsets.push(()=>blade.visible=true);
+    shift(wings.high,.065,-.152);
+    trialPlate(root,metal,'BEAU 16',-2.105,.408,.312,.116);
+  } else if(jesko) {
+    trialPlate(root,metal,'BEAU K',-2.224,.359,.301,.113);
+  } else {
+    trialPlate(root,metal,'BEAU 3',-2.287,.319,.31,.122);
+    shift(wings.gt,0,-.108);
+  }
+  return ()=>offsets.forEach(undo=>undo());
+}
 
 // ---- sport-detail.js ----
 // 依實車模型取樣車頭與車尾的深度。只在開啟超高畫質時建立，曲面配件做好就放掉。
@@ -92066,7 +92108,8 @@ const TRIAL_BODIES = true;
 const TRIAL_MODELS = {
   supra:['supra-a80','Martin Trafas'], aventador:['av12','freekadelka'],
   gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007'],
-  ae86:['ae86','Martin Trafas']
+  ae86:['ae86','Martin Trafas'], chiron:['chiron','Res1n',105],
+  jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105]
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
@@ -92268,6 +92311,23 @@ async function loadCar(key, look = CARS[key].state) {
   const detailed = look === C.state && (trial || customRim || ['chiron','jesko','sp3','gc8'].includes(key));
   const spec = detailed ? { ...C.spec, wheels: { ...C.spec.wheels } } : C.spec;
   if (detailed && key==='ae86' && trial) spec.wheels.style=trial86Wheel;
+  if (trial && ['chiron','jesko','sp3'].includes(key) && detailed) {
+    // 保留車庫能切換的賽道套件。新模型已有鏡殼及原廠空力套件，卸下時才復原舊件。
+    spec.mirror=(...args)=>{
+      const mirror=C.spec.mirror(...args);
+      mirror.userData.originalTrim=true;
+      return mirror;
+    };
+    spec.build=(body,...args)=>{
+      const first=body.children.length;
+      const kit=C.spec.build(body,...args);
+      for (const part of body.children.slice(first)) {
+        if(part.visible) part.userData.originalTrim=true;
+        else part.name='hyper-track';
+      }
+      return kit;
+    };
+  }
   const car = buildCar({ ...spec, wings: { ...C.spec.wings, ...extraWings(key) } }, carGeos(gltf.scene), { wide: WIDE[key] }); // 多的尾翼（wings.js）
   for (const [k, v] of Object.entries(look)) if (k !== 'height') apply(car, k, v);
   if (detailed) {
@@ -92290,7 +92350,7 @@ async function loadCar(key, look = CARS[key].state) {
       if (trial) {
         // 只下載選到的精度。同一畫質共用進行中的請求，快速切換不裝回過期的車身。
         if (!pending.has(level)) {
-          const file = trial[0] + ['-normal','-high',''][level] + '.glb?v=' + (key==='ae86' ? 104 : 102);
+          const file = trial[0] + ['-normal','-high',''][level] + '.glb?v=' + (trial[2] ?? (key==='ae86' ? 104 : 102));
           pending.set(level, new GLTFLoader().loadAsync(file).finally(() => pending.delete(level)));
         }
         try { model = (await pending.get(level)).scene; }
@@ -100107,7 +100167,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 104; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 105; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

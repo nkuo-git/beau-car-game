@@ -5,9 +5,9 @@ function mountTrialBody(car, root, key, level) {
   const ultra = level === 2;
   const {body, paint, mats, tex, cabin, wings, glass, setKit, setFinish} = car;
   const aero = av && body.getObjectByName('av12-aero');
-  const old = body.children.filter(o => o.userData.av12Trim || o.name.startsWith('bk:') || ['mirrorGlass','yaris-mirror','yaris-pipe','ae86-mirror'].includes(o.name) || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
+  const old = body.children.filter(o => o.userData.originalTrim || o.userData.av12Trim || o.name.startsWith('bk:') || ['mirrorGlass','yaris-mirror','yaris-pipe','ae86-mirror'].includes(o.name) || ['av12-aero','av12-mirror','paint','inside','glass','a80-mirror','a80-exhaust'].includes(o.name) || o.name.startsWith('nose-'));
   const factory = wings[key==='gc8' ? 'sti' : 'stock'];
-  const stock = factory.children.slice();
+  const stock = factory?.children.slice();
   // 車庫白牆容易蓋掉車色。三檔共用同一套光色，低兩檔縮小貼圖，不另畫接地陰影。
   const map = carPanorama([256,1024,2048][level]), shadow = ultra ? carContact(car) : null;
   const own = new Set();
@@ -43,6 +43,8 @@ function mountTrialBody(car, root, key, level) {
       engine:metal(0x313338,.58,.31), pipe:metal(0x514742,.85,.23)
     });
   }
+  const hyper=['chiron','jesko','sp3'].includes(key);
+  if(hyper) materials.grille=metal(0x121418,.38,.46);
   if(key==='ae86') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
   car.trialRoot=root;
@@ -60,6 +62,13 @@ function mountTrialBody(car, root, key, level) {
   backing.side=THREE.BackSide;
   const inside=new THREE.Mesh(root.getObjectByName('paint').geometry,backing);
   inside.name='inside';
+  const originalSide=paint.side;
+  if(key==='sp3') {
+    // 開放的導流槽兩側都是漆面，使用同一張雙面網格。
+    paint.side=THREE.DoubleSide;
+    paint.needsUpdate=true;
+    inside.visible=false;
+  }
   root.add(inside);
   body.remove(...old);
   const wing=av ? AVENTADOR_wing(paint,mats,true) : root.getObjectByName('wing');
@@ -110,6 +119,7 @@ function mountTrialBody(car, root, key, level) {
   const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
     supra ? fitTrialSupra({level,car,root,materials,metal,add,box}) :
     key==='ae86' ? fitTrial86({level,car,root,materials,metal,add,box}) :
+    hyper ? fitTrialHyper({key,level,car,root,materials,metal,add,box}) :
     fitTrialCompact({key,level,car,root,materials,metal,add,box});
   for(const [parent,batch] of groups) for(const [mat,geos] of batch) {
     const mesh=new THREE.Mesh(rimMerge(geos),mat);
@@ -120,6 +130,7 @@ function mountTrialBody(car, root, key, level) {
   return look=>{
     restoreArches?.();
     delete car.trialRoot;
+    if(paint.side!==originalSide) {paint.side=originalSide;paint.needsUpdate=true;}
     if (wing) look?.forgetCarPart(wing);
     if (shadow) {
       look?.forgetCarPart(shadow);
@@ -576,3 +587,34 @@ function trial86Wheel(rim,w,mats) {
   return group;
 }
 trial86Wheel.own=true;
+
+// 新車殼按原廠輪心套入，保留遊戲駕駛艙、升降翼與改裝件。
+function fitTrialHyper({key,level,car,root,materials,metal,add,box}) {
+  const {dark,carbon}=materials;
+  if(level) trialCarbon(carbon);
+  const {body,wings,cabin}=car;
+  const chiron=key==='chiron', jesko=key==='jesko';
+  cabin.scale.set(.94,chiron ? .956 : .92,.91);
+  add(dark,box(0,.165,0,1.98,.045,1.44));
+  body.userData.doorEdge=chiron ? -.283 : jesko ? -.392 : -.36;
+  const offsets=[];
+  function shift(o,x,y,z=0) {
+    const p=o.position.clone();
+    o.position.set(x,y,z);
+    offsets.push(()=>o.position.copy(p));
+  }
+  if(chiron) {
+    // 收起狀態已在原車後蓋上，不再疊一片高於後蓋的翼面。
+    const blade=wings.stock.children[0];
+    blade.visible=false;
+    offsets.push(()=>blade.visible=true);
+    shift(wings.high,.065,-.152);
+    trialPlate(root,metal,'BEAU 16',-2.105,.408,.312,.116);
+  } else if(jesko) {
+    trialPlate(root,metal,'BEAU K',-2.224,.359,.301,.113);
+  } else {
+    trialPlate(root,metal,'BEAU 3',-2.287,.319,.31,.122);
+    shift(wings.gt,0,-.108);
+  }
+  return ()=>offsets.forEach(undo=>undo());
+}
