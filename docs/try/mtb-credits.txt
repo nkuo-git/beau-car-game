@@ -1,0 +1,11 @@
+Mountain bike
+Niilo Poutanen (https://sketchfab.com/niilo.poutanen)
+https://sketchfab.com/3d-models/mountain-bike-1d9270f82a34460e928709bbf7709d56
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+https://creativecommons.org/licenses/by/4.0/
+eggyplanet/ImprovedCity / selfridingbike/user/mountain_bike.glb
+https://api.github.com/repos/eggyplanet/ImprovedCity/git/blobs/82b2afd1d5f3f0f9a4f1651cdb490675425ab685
+SHA-256 c28dc4cd583f2396ee82b47f2762e403d3dc807a81d04925d95f9ac694654cd4
+Realigned rider contacts, split moving parts, replaced pedals and accessories, removed textures, remeshed for three detail levels.
+No endorsement by the artist or manufacturer.
+重新對齊騎姿，拆出轉向、輪組與曲柄，沿用遊戲踏板和配件，移除貼圖、重新配色並製作三檔畫質。

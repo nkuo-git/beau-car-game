@@ -1,5 +1,6 @@
 // node src/compact-trial-bake.mjs <含各車原始 GLB 的資料夾>，再跑 trial-lod-bake.mjs。
 // 車源、署名與改作紀錄見 docs/try/{gc8,gtr,yaris,ae86}-credits.txt。
+import {exotics} from './exotic-trial.mjs';
 import {hypercars} from './hyper-trial.mjs';
 import {simplifyPrimitive,weldPrimitive} from '@gltf-transform/functions';
 import {MeshoptSimplifier} from 'meshoptimizer';
@@ -53,7 +54,7 @@ function chironPanels(vertices,indices) {
 }
 
 const models={
-  ...hypercars,
+  ...hypercars, ...exotics,
   ae86:{
     file:'AE86',hash:'537a8a6a83f78cddc681704365e2bcb9e18d96246bcd46985983f7b3fd61f0ef',
     scale:1,x:.105,y:-.01,z:0,forwardX:true,
@@ -158,14 +159,14 @@ for(const [key,model] of Object.entries(models)){
     const attr=(type,data)=>doc.createAccessor().setType(type).setArray(data).setBuffer(buf);
     const mesh=doc.createPrimitive().setAttribute('POSITION',attr('VEC3',new Float32Array(p)))
       .setAttribute('NORMAL',attr('VEC3',new Float32Array(n))).setIndices(attr('SCALAR',p.length/3>65535?new Uint32Array(f):new Uint16Array(f)));
-    // 密集蜂巢、燈罩內襯及底盤有數十萬細小三角面，車漆和窗戶保留原面。
-    if(model.fit && f.length>30000 && !['paint','glass'].includes(name)){
+    // 密集蜂巢、燈罩內襯及底盤有數十萬細小三角面，超密車漆限制誤差，窗戶保留原面。
+    if(model.fit && f.length>30000 && name!=='glass' && (name!=='paint' || model.dense)){
       weldPrimitive(mesh);
       const screen=name==='grille';
-      const dense=key==='sp3' || name==='housing' || screen;
+      const dense=model.dense || key==='sp3' || name==='housing' || screen;
       const simplify=(...args)=>{ args[5]=['Permissive']; return MeshoptSimplifier.simplify(...args); };
       simplifyPrimitive(mesh,{simplifier:dense ? {simplify} : MeshoptSimplifier,
-        ratio:screen ? .045 : dense ? .29 : .53, error:screen ? .006 : dense ? .0015 : .0006});
+        ratio:name==='paint' ? .16 : screen ? .045 : dense ? .29 : .53, error:name==='paint' ? .00035 : screen ? .006 : dense ? .0015 : .0006});
     }
     scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(mesh)));
   }

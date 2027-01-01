@@ -1,0 +1,15 @@
+Honda Civic Type-R
+shindedhirendra780 (https://sketchfab.com/shindedhirendra780)
+https://sketchfab.com/3d-models/honda-civic-type-r-770a5c9b025449f59769d8cd27d915bb
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+GLB via https://github.com/hacks318/gridline-fuga/blob/3f688b105efc664ad55987016e1c976d34302bb0/public/models/sketchfab/civic-type-r.glb
+Git blob 71c25021d8f7007cd3bcc30b6a9f4db521c7cde2
+
+Adapted for the trial game. Realigned and remeshed the body for three levels of
+detail. Reworked lights, mirrors, spoiler, exhaust and underbody. Omitted
+factory marks, original textures and wheels. Uses in-game materials and cockpit.
+No endorsement by the artist or manufacturer.
+試玩車身已依遊戲軸距重新對位及減面，使用遊戲材質、輪組與座艙。
+補中央三出排氣與分段式頭燈，分離尾翼、飾條及鏡面。
