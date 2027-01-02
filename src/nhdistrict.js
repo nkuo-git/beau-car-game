@@ -69,6 +69,16 @@ export function nhDistrict(N,D,nx,nz,inPoly,shops) {
       add(walls,{b,face,x:a[0],z:a[1],u,v,L,best},...a,...c,24);
     }
   }
+  // 同一棟的待查側牆只延續已知材質，不複製店名、特殊入口或街景核對狀態。
+  for (const b of N.bld) {
+    const faces=b.blockFaces;
+    if (!faces?.some(f=>f && !f.ref && !f.fragment)) continue;
+    const refs=faces.filter(f=>f?.ref).map(f=>f.ref);
+    const source=refs[0];
+    if (!source || refs.some(r=>r.style!==source.style || r.hex!==source.hex)) continue;
+    for (const f of faces) if (f && !f.ref && !f.fragment)
+      f.finish={style:source.style,hex:source.hex};
+  }
   // 依正面投影挑店格。排除隔街、側後方太遠和已有人用的格子。
   function locate(x,z,nm) {
     let result,score=Infinity;

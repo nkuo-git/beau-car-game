@@ -2324,7 +2324,7 @@ function buildNeihu(V, opt = {}) {
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
     // 同棟的其他牆面也會跟著改高。保留舊的直招序號，避免後面街區整排換店。
-    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc](?:9[34567]|103|106|110|115)F/.test(f.ref.trim));
+    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc](?:9[34567]|103|106|110|115|119)F/.test(f.ref.trim));
     const ov = b.observedLevels && !school ? {fl:b.observedLevels} : b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
       street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz) ||
       (b.blockFaces ? {fl:clamp(b.blockLevels||b.f,1,18)} : null);
@@ -2440,11 +2440,19 @@ function buildNeihu(V, opt = {}) {
             const start=gh+(done-1)*(top-gh)/(bf-1);
             nhBlockWall(F,{L:0},start,top,bf-done+1,bi+i,block.style,e===2);
           }
+        } else if (block.finish) {
+          const {style,hex}=block.finish;
+          // 一樓沿用店格和騎樓位置。樓上沿同棟樓板分層，側面不照搬正面陽台和招牌。
+          nhBlockWall(F,G,gh,gh,1,bi+i,block.style,e===2,hex);
+          const sideStyle=style==='shop'||style==='balcony' ? 'tile' : style;
+          const count=Math.ceil(L/14);
+          for(let j=0;j<count;j++)
+            nhObservedWall(count===1?F:bay(F,j,count),G,gh,top,bf,bi+i+j,sideStyle,hex);
         } else nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
         block.shops?.forEach((id,j,slots)=>{
           if (id==null) return;
           const [,,name,kind]=NH_EXTRA_SHOPS[id], span=L/slots.length,w=Lc/slots.length,u=(j+.5)*span;
-          const display=/^[abc](?:106|110|115)F/.test(trim) ? nhEntryWall(G,trim) : G;
+          const display=/^[abc](?:106|110|115|119)F/.test(trim) ? nhEntryWall(G,trim) : G;
           nhStoreBay(display,(j+.5)*w,w,gh,kind,id);
           if (trim==='mall' || trim==='burger')
             nhWende(bay(F,j,slots.length),bay(G,j,slots.length),gh,top,bf,name);
@@ -2484,7 +2492,7 @@ function buildNeihu(V, opt = {}) {
       }
       // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
       // 低房原先按後面的大樓分到兩個直招序號。保留序號，避免整條街後續店名跟著換。
-      const signFloors=block?.ref?.trim==='c106F927x0' ? 13 : surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115)F/.test(block.ref.trim)
+      const signFloors=block?.ref?.trim==='c106F927x0' ? 13 : surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115|119)F/.test(block.ref.trim)
         ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && (block?.ref?.reserve || !(bi===285 && i===25) && !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
