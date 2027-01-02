@@ -6,7 +6,7 @@ import {serve} from './lod-serve.mjs';
 import pw, {PW_CHROME} from './pw.mjs';
 
 const keys=process.argv.slice(2);
-if(!keys.length) keys.push('laferrari','road','mtb','p918','senna','civic','altis','rx7','evo');
+if(!keys.length) keys.push('legacy','laferrari','road','mtb','p918','senna','civic','altis','rx7','evo');
 const srv=await serve(path.join(import.meta.dirname,'../docs'));
 const browser=await pw.chromium.launch({executablePath:PW_CHROME,args:[
   '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'
@@ -27,16 +27,18 @@ try {
     const response=await r.fetch(), anchor='const RACE = { on: false, frame: raceFrame };';
     const body=(await response.text()).replace('renderer.setAnimationLoop((now) => {','void ((now) => {')
       .replace(anchor,anchor+`
-        window.fleet=()=>({S,cur,GAME,CARS,
+        window.fleet=()=>({S,cur,GAME,CARS,PERF,cabinSeats,doorProbe,doorRig,trunkVis,trunkSplit,trunkDrop,
           switchCar:async k=>{await showCar(k);liftAnim?.cancel();},
+          hatch:()=>{const old=tripS;try{tripS=S;return trunkVis(S);}finally{tripS=old;}},
           shot:(a,d,h,tx,ty)=>{
             for(const [k,car] of Object.entries(built))car.car.visible=k===cur;
             controls.autoRotate=false;renderer.setPixelRatio(1);renderer.setSize(800,560,false);
+            const fov=camera.fov;
             if(Math.abs(a-Math.PI/2)<.001)camera.fov=47;
             camera.aspect=800/560;camera.updateProjectionMatrix();
             controls.target.set(tx,ty,0);
             camera.position.set(tx+Math.cos(a)*d,h,-Math.sin(a)*d);
-            controls.update();renderer.render(scene,camera);
+            controls.update();renderer.render(scene,camera);camera.fov=fov;
             return [renderer.info.render.calls,renderer.info.render.triangles,renderer.domElement.toDataURL()];
           }
         });`);
@@ -53,13 +55,44 @@ try {
     console.log('測試',key);
     await page.evaluate(async k=>{
       if(window.fleet().cur!==k) await window.fleet().switchCar(k);
-      const {S,cur,GAME,CARS}=window.fleet();
+      const {S,cur,GAME,CARS,PERF}=window.fleet();
       if(!S || cur!==k || !GAME.owned.has(k) || GAME.owned.size!==Object.keys(CARS).length) throw Error('試玩車庫');
       if(!document.querySelector('#carSub a')?.href.endsWith(k+'-credits.txt')) throw Error('署名');
       for(const lv of [0,1,2]) {
         await S.setDetailQuality(lv);
         if(S.trialRoot?.name!==k+['-normal','-high','-ultra'][lv]) throw Error('車身精度 '+lv);
         if(S.paint.envMap?.image.width!==[256,1024,2048][lv]) throw Error('反射貼圖 '+lv);
+        if(k==='legacy') {
+          // 每扇窗要整片跟著自己的門走，不可把玻璃切成兩半。
+          const f=window.fleet(), glass=S.trialRoot.getObjectByName('glass').geometry;
+          const cuts=f.doorProbe(S,k).doors.map(d=>d.inR);
+          cuts.push(f.hatch().P.inR);
+          const pos=glass.attributes.position, idx=glass.index.array;
+          for(const inDoor of cuts) {
+            const mask=Uint8Array.from({length:pos.count},(_,i)=>+inDoor(pos.getX(i),pos.getY(i),pos.getZ(i)));
+            if(!mask.includes(1)) throw Error('沒有車窗 '+lv);
+            for(let i=0;i<idx.length;i+=3) {
+              const count=mask[idx[i]]+mask[idx[i+1]]+mask[idx[i+2]];
+              if(count===1 || count===2) throw Error('切到玻璃 '+lv);
+            }
+          }
+          f.trunkDrop();
+        }
+      }
+      if(k==='legacy') {
+        const {cabinSeats,doorRig,hatch,trunkSplit,trunkDrop}=window.fleet();
+        if(cabinSeats(k).length!==5 || PERF[k].hp!==173 || !PERF[k].awd) throw Error('旅行車座位或動力');
+        const d=doorRig(S,k);
+        for(const i of [0,1,2,3]) {
+          d.snap(i,1);
+          if(!d.open(i) || !S.body.getObjectByName('door-paint')) throw Error('門板 '+i);
+          d.snap(i,0);
+        }
+        if(!S.wings.stock.getObjectByName('stop')) throw Error('尾翼煞車燈');
+        const t=hatch();
+        trunkSplit(t,true);
+        if(t.P.kind!=='hatch' || !t.cut || !t.lids.length) throw Error('尾門');
+        trunkDrop();
       }
       if(k==='altis') {
         const sign=S.body.getObjectByName('taxi-sign');
@@ -85,13 +118,22 @@ try {
       fs.mkdirSync(out,{recursive:true});
       const bike=['road','mtb'].includes(key), d=bike ? 3.3 : 7.15;
       const views=[['front',38,d,bike?1.14:1.65,.11],['rear',144,d,bike?1.14:1.66,-.16]];
+      if(key==='legacy')views.push(['side',90,4.87,1.15,0],['hatch',145,7.95,1.63,-.37],['doors',57,7.85,1.68,0]);
       if(key==='rx7')views.push(['open',28,6.5,1.59,.21]);
       for(const [name,a,dist,h,x] of views) {
         const [calls,tris,data]=await page.evaluate(({args,open})=>{
           const f=window.fleet();
-          if(open){const p=f.S.body.getObjectByName('popup').userData.pop;p.set(true);p.step(1);}
+          if(open==='hatch'){
+            const t=f.hatch();f.trunkSplit(t,true);t.hinge.rotation[t.P.axis]=t.P.ang;t.cav.visible=true;
+          }
+          if(open==='doors'){
+            f.trunkDrop();
+            const d=f.doorRig(f.S,'legacy');
+            for(const i of [0,1,2,3]) d.snap(i,1);
+          }
+          if(open==='open'){const p=f.S.body.getObjectByName('popup').userData.pop;p.set(true);p.step(1);}
           return f.shot(...args);
-        },{args:[a*Math.PI/180,dist,h,x,bike ? .56 : .72],open:name==='open'});
+        },{args:[a*Math.PI/180,dist,h,x,bike ? .56 : name==='hatch'?1.04:.72],open:name});
         console.log(name,calls,tris);
         fs.writeFileSync(path.join(out,key+'-'+name+'.png'),Buffer.from(data.split(',')[1],'base64'));
       }

@@ -15,7 +15,7 @@ import { MeshoptDecoder, MeshoptSimplifier as MS } from 'meshoptimizer';
 import { LOD_CARS } from './carlod.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const ALL = ['supra', 'gtr', 'gc8', 'yaris', 'p918', 'sp3', 'jesko', 'rx7', 'evo', 'civic', 'laferrari', 'huayra', 'senna', 'altis', 'aventador', 'ae86', 'chiron', 'jp4', 'k2', 'p8'];
+const ALL = ['supra', 'gtr', 'gc8', 'yaris', 'p918', 'sp3', 'jesko', 'rx7', 'evo', 'civic', 'laferrari', 'huayra', 'senna', 'altis', 'legacy', 'aventador', 'ae86', 'chiron', 'jp4', 'k2', 'p8'];
 const KEYS = (process.argv.slice(2).find((s) => !s.startsWith('--')) || ALL.join(',')).split(',');
 const TARGET = 260, ERR = 0.12, WSEG = 6, WELD0 = 0.0005;
 const CLS = { paint: 0, glass: 1, trim: 2, matte: 2, wire: 2, black: 2, lens: 2, custom: 2, mirrorGlass: 1, lamp: 3, chrome: 3, rev: 3, red: 4, amber: 4 };

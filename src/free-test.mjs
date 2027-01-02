@@ -47,6 +47,12 @@ for (const [pg, free] of [['garage-free.html', true], ['garage.html', false]]) {
   check(cars.total > 1 && cars.all === free && cars.count === expected && cars.afterReset === expected && !errs.length,
     `${pg}: ${cars.count}/${cars.total} cars available with an existing save, ${cars.afterReset} after reset`);
   await p.waitForFunction(() => document.getElementById('status').hidden, null, { timeout: 300000 });
+  if (free && process.env.DCAR) {
+    const car = process.env.DCAR;
+    await p.evaluate((key) => [...document.querySelectorAll('#cars [data-car]')].find(b => b.dataset.car === key).click(), car);
+    await p.waitForFunction((key) => window.__trip().cur === key && document.getElementById('status').hidden, car, { timeout: 300000 });
+    check(!errs.length, '試玩車庫直接選車 ' + car);
+  }
   await p.evaluate(() => document.getElementById('driveOut').click());
   await p.waitForFunction(() => window.__trip().walker?.mode === 'walk', null, { timeout: 300000 });
   const travel = await p.evaluate(() => {
