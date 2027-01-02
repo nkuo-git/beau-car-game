@@ -109,11 +109,13 @@ const trim={simplify(...args) {args[5]=['Permissive'];return MeshoptSimplifier.s
 // 輪眉、門縫、窗框保留較高密度。共用骨架與遠景用最小一檔。
 function reduce(prim,name,tier) {
   weldPrimitive(prim);
+  // 超高畫質只合併相同頂點，不簡化已對位的旅行車車身。
+  if (tier === 3) return;
   const count=prim.getIndices().getCount()/3;
   if(count<120) return;
   const panel=['paint','glass','wing'].includes(name);
-  const ratio=panel ? [.063,.135,.28,.46][tier] : [.032,.071,.16,.32][tier];
-  const error=panel ? [.004,.002,.0009,.0004][tier] : [.008,.004,.002,.001][tier];
+  const ratio=panel ? [.063,.135,.28][tier] : [.032,.071,.16][tier];
+  const error=panel ? [.004,.002,.0009][tier] : [.008,.004,.002][tier];
   simplifyPrimitive(prim,{simplifier:trim,ratio:Math.max(70/count,ratio),error});
 }
 const slots={
@@ -128,7 +130,7 @@ async function write(key,asset,groups,tier) {
   doc.getRoot().setDefaultScene(scene);
   if(asset.copyright) doc.getRoot().getAsset().copyright=asset.copyright;
   doc.getRoot().getAsset().extras={...asset.extras,modifications:
-    'Wagon only. Realigned and simplified panels, lights and wheel arches. Restyled grille. Removed stock wheels, cabin parts, plates and badges. See '+key+'-credits.txt.'};
+    'Wagon only. '+(tier===3?'Realigned panels (simplified only in lower tiers)':'Realigned and simplified panels')+', lights and wheel arches. Restyled grille. Removed stock wheels, cabin parts, plates and badges. See '+key+'-credits.txt.'};
   let total=0;
   for(const [name,{p,n,f}] of groups) {
     if(!tier && name==='lens') continue;
