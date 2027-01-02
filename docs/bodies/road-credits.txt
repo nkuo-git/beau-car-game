@@ -1,0 +1,13 @@
+Road Bike
+vinish.dev (https://vinish.dev/free-3d-models/)
+https://vinish-models.pages.dev/bicycles/road-bike.glb
+CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
+https://creativecommons.org/licenses/by/4.0/
+Golden Gate Velo, East Peak Advisors, LLC. Resized, split, simplified and recolored. Rebuilt cockpit, chainrings and front derailleur cage.
+https://github.com/East-Peak/golden-gate-velo/blob/HEAD/LICENSES.md
+East-Peak/golden-gate-velo / game/bike/assets/road_bike.glb
+https://api.github.com/repos/East-Peak/golden-gate-velo/git/blobs/7d63dcc5d4ab2a968b26a4b4958856dfab3a4728
+SHA-256 8de6a412321261cc8e83ee1e227dc06c595c91809d9d83f4bb4a061d1d78da01
+Realigned rider contacts, split moving parts, replaced pedals and accessories, removed textures, remeshed for three detail levels.
+No endorsement by the artist or manufacturer.
+重新對齊騎姿，拆出轉向、輪組與曲柄，沿用遊戲踏板和配件，移除貼圖、重新配色並製作三檔畫質。

@@ -1,0 +1,9 @@
+p918b.glb
+https://github.com/panconquesito01/Octano-3d/blob/9cc0055fa2b2cad06fbbc638b68142392b5927cb/public/media/porsche-918spyder/car.glb
+author   vecarz (https://sketchfab.com/heynic)
+license   CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+source   https://sketchfab.com/3d-models/porsche-918-spyder-2015-wwwvecarzcom-9fb9a088d0704a06ba69a8a6de100f10
+title   Porsche 918 Spyder 2015 | www.vecarz.com
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+試玩版車身改作，依軸距調整比例，重組外板、燈具與玻璃，移除原輪組及貼圖，改用遊戲材質、車輪與座艙。分三種網格精度。
+Adaptation for the trial game. Reoriented, scaled, regrouped and simplified the exterior into three levels of detail. Replaced original materials, lights, wheels and cabin. No endorsement implied.

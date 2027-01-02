@@ -23,7 +23,7 @@ const CARS = [
   ['chiron', 'body-chiron-q.glb', 'car-chiron.txt', ['chiron-look.js', 'chiron-spec.js']],
   ['ae86', 'body-ae86-q.glb', 'car-ae86.txt', ['ae86-look.js', 'ae86-spec.js']],
   ['aventador', 'body-aventador-q.glb', 'car-aventador.txt', ['aventador-look.js', 'aventador-spec.js', 'car-detail.js', 'av12-detail.js']],
-  ...(trial ? [['legacy', 'body-legacy-q.glb', 'car-legacy.txt', ['legacy-look.js', 'legacy-spec.js']]] : []),
+  ['legacy', 'body-legacy-q.glb', 'car-legacy.txt', ['legacy-look.js', 'legacy-spec.js']],
   ['altis', 'body-altis-q.glb', 'car-altis.txt', ['altis-look.js', 'altis-spec.js']],
   ['senna', 'body-senna-q.glb', 'car-senna.txt', ['senna-look.js', 'senna-spec.js']],
   ['huayra', 'body-huayra-q.glb', 'car-huayra.txt', ['huayra-look.js', 'huayra-spec.js']],
