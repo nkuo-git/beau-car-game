@@ -370,6 +370,7 @@ const NH_EXPOSED={
   b106F1513x1:[3.77, 2.3, 0], b106F329x11:[1.6, 13.61, 0],
   b106F538x1:[5.64, 0, 1],};
 const NH_EDGE_CUT={
+  a115F1083x1:[0,7.45,1], c115F4017x0:[0.085,0,0.047], c115F4081x0:[0,0.099,0.035],
   a110F2286x2:[0.01,0,0.028], a110F2286x3:[0,0.983,0.427], a110F3643x0:[0,0.03,0.018],
   a110F4037x0:[0,0.019,0.062], a110F4095x0:[0,0.095,0.031], a110F4284x0:[0,0.082,0.064],
   b110F2016x2:[0,0.013,0.197], b110F2086x0:[0.033,0,0.018], b110F2599x2:[0,0.416,0.633],
@@ -504,6 +505,8 @@ const NH_EDGE_CUT={
 
 // 逐面比對行人動線及車道，縮短路邊的一樓突出物。
 const NH_ENTRY_DEPTH={
+  a115F533x2:0.13, b115F2898x0:0.71, b115F2967x0:0.79, c115F3985x0:0.78, c115F4081x0:0.91,
+  c115F4086x0:0.84,
   a110F1736x1:0.32, a110F227x14:0.84, a110F306x1:0.71, a110F339x8:0.12, a110F3583x0:0.65,
   a110F3606x0:0.8, a110F3610x0:0.92, a110F3979x0:0.81, a110F4006x0:0.87, a110F4037x0:0.63,
   a110F4095x0:0.86, a110F4274x0:0.78, a110F4281x0:0.69, a110F4283x0:0.58, a110F4284x0:0.84,
@@ -926,7 +929,7 @@ export function nhLaneFront(F,G,gh,top,bf,trim) {
         const offset=(trim==='c93F3958x0' || trim==='c93F2094x0') && z+d/2>.605 ? .004 : 0;
         const start=trim==='b93F2850x2' && z+d/2>.605 ? right+.004 : right;
         // 轉角裁掉鄰棟的部分時，外層飾板再縮幾毫米，避免兩種材質共面閃爍。
-        const inset=/^[abc](?:103|106|110)F/.test(trim) ? .004*(z+d/2) : 0;
+        const inset=/^[abc](?:103|106|110|115)F/.test(trim) ? .004*(z+d/2) : 0;
         const a=Math.max(x-w/2,start+(right?inset:0)),b=Math.min(x+w/2,R.L-left-offset-(left?inset:0));
         if (a<b) R.box((a+b)/2,z,b-a,d,...args);
       },
@@ -953,7 +956,7 @@ export function nhLaneFront(F,G,gh,top,bf,trim) {
     }[trim];
     G=nhEntryWall(G,trim,scale);
   }
-  if (/^[abc](?:9[34567]|103|106|110)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
+  if (/^[abc](?:9[34567]|103|106|110|115)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (/^[ade]92F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (trim.startsWith('b92F')) return nhLaneB91(F,G,gh,top,bf,trim);
   if (trim.startsWith('c92F')) return nhLaneC92(F,G,gh,top,bf,trim);
@@ -8833,6 +8836,7 @@ function nhLaneC91(F,G,gh,top,bf,trim) {
     G={...G,L:G.L-9.6};
   }
   const spec=(nhLaneC91.rows??={
+    ...nhLaneA115Plans(),...nhLaneB115Plans(),...nhLaneC115Plans(),
     ...nhLaneA110Plans(),...nhLaneB110Plans(),...nhLaneC110Plans(),
     ...nhLaneA106Plans(),...nhLaneB106Plans(),...nhLaneC106Plans(),
     ...nhLaneA103Plans(),...nhLaneB103Plans(),...nhLaneC103Plans(),
@@ -31804,4 +31808,270 @@ function nhPartialA110(F,G,gh,top,part) {
   f(.926,.142,.088,.57,0x1f3835,.134);
   for(const x of [.895,.949])f(x,.01,.102,.56,0x3e5854,.144);
   return true;
+}
+
+function nhLaneA115Plans() {
+  const pink=0xc7aaa0, pale=0xd6bdb0;
+  const pair=(left,right,opt={},other={})=>[
+    [1,'plain',{brick:true}],
+    [4,'window',{n:2,rim:0x88776f,glass:left,span:.63,sill:.39,head:.83,band:pale,brick:true,...opt}],
+    [3,'bay',{n:3,rim:0xd4c5a9,glass:right,span:.89,sill:.34,head:.92,band:pale,panel:true,...other}],
+    [.6,'plain',{brick:true}]];
+  // 13弄東山牆。右邊為北側銀格窗戶的轉角，不重畫北面。
+  const end=(col,o={})=>[[.78,'plain',{brick:true}],[.16,'plain',{wall:col,...o}],[.06,'plain',{wall:0xb4a58e}]];
+  return {
+    a115F1005x2:{wall:0xbab8ac,
+      ground:[[1.6,'plain',{wall:0x918e80,pipe:'right',pale:true}],
+        [3.3,'shutter',{rim:0x937f68,head:.74}],[3.3,'shutter',{rim:0x887963,head:.74}],
+        [1.8,'door',{rim:0x736e61,glass:0x888478,grill:'grid',red:true,n:2,head:.8}]],
+      fittings(G,h){
+        const face=(u,w,y,t,v,c)=>G.face((1-u)*G.L,v,w*G.L,y*h,t*h,c);
+        face(.576,.8,.778,.992,.271,[58,105,88]);
+        for(let j=1;j<50;j++) face(.176+j*.016,.0008,.778,.992,.279,[110,134,117]);
+        for(let j=1;j<5;j++) face(.576,.8,.778+j*.043,.782+j*.043,.28,[110,134,117]);
+        for(let j=0;j<7;j++) face(.24,.032,.095+j*.078,.114+j*.078,.166,[55,48,42]);
+      },
+      floors:{
+        2:[[1.6,'bay',{iron:0x428071,grill:'horizontal',hood:0x449b7d,pot:.54,span:.89}],
+          [3.3,'window',{glass:0x3b4141,rim:0x393633,n:3,hood:0x797772,sill:.12,head:.87,span:.96}],
+          [3.3,'window',{glass:0x373b32,rim:0x26251e,n:4,hood:0x797772,pot:.44,span:.95,sill:.11,head:.85}],
+          [1.8,'stair',{brick:true,ac:[.46],wire:true,n:2}]],
+        3:[[1,'plain',{wall:0xa29e95}],[7,'bay',{glass:0x666c68,rim:0xa7a392,iron:0xbdb9a8,grill:'grid',hood:0xaac589,n:6,span:.94,sill:.19,head:.83}],[2,'stair',{brick:true,n:2}]],
+        4:[[1,'plain',{wall:0xb4b2a8}],[7,'window',{rim:0xbebaae,glass:0x909799,n:6,span:.946,sill:.23,head:.83}],[2,'stair',{brick:true,n:2}]],
+        5:[[1,'plain',{wall:0xa8a79c}],[7,'window',{iron:0x779f97,grill:'grid',rim:0xaba797,glass:0x697577,n:5,span:.94,hood:0x86b1a7}],[2,'stair',{brick:true,n:2}]]
+      }},
+    // 左側與4756相交，保留右方10/24的可見段。
+    a115F1083x1:{wall:0xb8bdc1,
+      ground:[[14,'plain',{}],[2.5,'door',{rim:0x777873,glass:0x565551,n:2,hood:0x49796b,head:.73,brick:true}],
+        [1,'door',{wall:0x8b4538,glass:0x514943,grill:'grid',head:.73}],
+        [4,'window',{wall:0x874437,glass:0x302e29,span:.97,head:.73,sill:.02,n:2,stored:true}],
+        [2.5,'door',{rim:0x868787,glass:0x605e59,n:2,grill:'grid',hood:0x517064,head:.73,brick:true}]],
+      fittings(G,h){
+        const strip=(x,w,b,t,c)=>G.face((1-x)*G.L,.182,w*G.L,h*b,h*t,c);
+        strip(.18,.022,.31,.57,[154,46,37]);
+        strip(.277,.023,.23,.39,[45,100,75]);
+        strip(.827,.021,.38,.61,[157,50,40]);
+        for(let j=0;j<4;j++)strip(.08,.061,.28+.065*j,.32+.065*j,[154,163,146]);
+      },
+      floors:{
+        2:[[14,'plain',{}],[2.5,'stair',{brick:true,pipe:'right',wire:true,span:.36,n:2}],
+          [5,'bay',{wall:0xaea397,span:.964,n:6,rim:0x433d38,glass:0x878485,sill:.39,head:.94,ac:[.87],hood:0xc3bdb3}],
+          [2.5,'stair',{brick:true,wire:true,span:.36,n:2}]],
+        3:[[14,'plain',{}],[2.5,'stair',{brick:true,pipe:'right',span:.35,n:2}],
+          [5,'bay',{wall:0xa4aaae,span:.74,n:8,rim:0xd8d5c3,glass:0x66686a,grill:'grid',iron:0xd1cfc1,sill:.24,head:.83}],
+          [2.5,'stair',{brick:true,span:.35,n:2}]],
+        4:[[14,'plain',{}],[2.5,'stair',{brick:true,wire:true,span:.32,n:2}],
+          [5,'window',{wall:0x969da4,span:.67,n:6,rim:0x504d47,glass:0xd1c4aa,sill:.29,head:.72,hood:0x76716c}],
+          [2.5,'stair',{brick:true,span:.32,n:2}]]
+      }},
+    a115F533x2:{wall:0xc9c9c5,ground:[
+      [1,'plain',{brick:true}],[3,'door',{rim:0x817a72,glass:0xaaa49c,n:2,head:.68}],
+      [3,'plain',{brick:true,pot:.61}],[3,'bay',{rim:0x4b4037,glass:0x554e47,n:2,span:.61,hood:0xabc7a2,pot:.45,sill:.39,head:.81}]],
+      fittings(G,h){
+        const face=(x,w,b,t,d,c)=>G.face((1-x)*G.L,d,w*G.L,h*b,h*t,c);
+        face(.18,.087,.27,.51,.228,[187,103,116]);
+        face(.245,.432,.696,.774,.29,[200,200,196]);
+        face(.709,.576,.015,.242,.38,[190,194,193]);
+        face(.709,.576,.242,.272,.39,[118,124,122]);
+        for(let j=1;j<24;j++)face(.421+j*.024,.0017,.015,.242,.387,[104,110,108]);
+        for(let j=1;j<4;j++)face(.709,.576,.015+j*.055,.019+j*.055,.385,[104,110,108]);
+      },floors:{
+        2:[[4,'bay',{brick:true,rim:0xc3c1b6,glass:0x737c81,n:4,hood:0xabcdb2,span:.78}],[3,'plain',{brick:true}],[3,'bay',{rim:0x584d3e,glass:0x76746d,n:3,span:.63,hood:0xb6caa3}]],
+        3:[[1,'window',{brick:true,span:.92,sill:.42,head:.86,rim:0x8c8f90,glass:0x555355,n:2,hood:0x888987}]]
+      }},
+    a115F293x0:{wall:0xc3b9a4,
+      ground:[[.79,'plain',{brick:true}],[.21,'window',{grill:'grid',iron:0xabaea7,glass:0x464644,hood:0x4d7c73,sill:.14,head:.79,n:2}]],
+      fittings(G,h){
+        G.face(G.L*.51,.064,G.L*.57,h*.866,h*.878,[114,107,97]);
+        G.box(G.L*.79,.076,.12,.074,h*.847,h*.907,[197,190,174]);
+      },
+      floors:{
+        2:[[.78,'plain',{brick:true,wire:true}],[.22,'plain',{wall:0xb6a68e,ac:[.32,.72]}]],
+        3:end(0xb2a592),4:end(0xafa08b),5:end(0xaa9a86,{band:0xb9ac96})
+      }},
+    a115F612x2:{wall:pink,ground:[
+      [1,'plain',{brick:true}],[3,'window',{n:2,rim:0x65615c,glass:0xdad6d1,sill:.03,head:.71,span:.965}],
+      [2,'door',{n:2,rim:0x403f3c,glass:0x48494a,head:.71,span:.965}],
+      [3,'window',{n:2,rim:0x454442,glass:0x415059,sill:.03,head:.71,span:.965}],[.6,'plain',{brick:true}]],
+      fittings(G,h){
+        const p=(x,w,b,t,v,c)=>G.face((1-x)*G.L,v,w*G.L,b*h,t*h,c);
+        p(.52,.842,.712,.744,.18,[175,173,162]);
+        for(const x of [.19,.29,.39,.65,.76,.86])p(x,.014,.691,.709,.19,[42,40,38]);
+        for(const x of [.48,.64,.82])p(x,.067,.41,.56,.2,[209,211,204]);
+      },
+      floors:{
+        2:pair(0x999691,0x716e62),
+        3:pair(0x797576,0x4c4142,{ac:[.42]},{ac:[.18]}),
+        4:pair(0xa5a2a0,0x908c81,{}, {rim:0xe0ded3}),
+        5:pair(0x6b6464,0x56646b,{ac:[.2]},{pot:.78}),
+        6:pair(0x615856,0x6b706b,{}, {pot:.56}),
+        7:pair(0x736963,0x545d58,{}, {pot:.4}),
+        8:pair(0x625957,0x4b4d4c),
+        9:pair(0x4a4441,0x494642,{band:0xb29288},{rim:0xb89e90})
+      }},
+  };
+}
+function nhLaneB115Plans() {
+  const pink=0xb78f83, silver=0xb9b9ae, wall=0xc5c3be;
+  function lobby(G,h) {
+    const L=G.L;
+    function block(x,w,y,t,z,d,c) {
+      G.box(L*(1-x),z-d/2,w*L,d,y,t,[c>>16,c>>8&255,c&255]);
+    }
+    for(const x of [.065,.635]) {
+      block(x,.128,.02,h-.02,.21,.18,0xb38c7d);
+      block(x,.127,.02,1.51,.22,.009,0x825e50);
+      for(let j=-5;j<=5;j++) {
+        const w=Math.sqrt(1-(j/5.6)**2);
+        block(x,w*.96/L,.78+j*.085,.864+j*.085,.26+w*.09,.125,j>1?0xbe9580:j< -2?0x654539:0xa57966);
+      }
+      block(x,.126,1.51,1.536,.224,.025,0x664e46);
+    }
+    block(.62,.039,1.59,1.76,.244,.025,0x45766b);
+    for(let i=0;i<3;i++)block(.34,.275,.02,.07+i*.062,.48-i*.13,.129,0x88827c);
+    block(.34,.136,.20,.22,.119,.088,0x6f382d);
+    for(const x of [.459,.56]) {
+      for(const z of [.17,.42]) block(x,.003,.05,.89,z,.04,0xb2aea1);
+      block(x,.004,.89,.93,.46,.36,0xd1cfc0);
+    }
+  }
+  // 由診所右側粉柱至捲門。高層右端被樹遮，延續可見灰窗帶。
+  function ledge(i,left={},right={},side={}) {
+    const deep=i>=5, tone=i<4?0xc4aca1:i===4?0xb49488:0xb58b7b;
+    const opt={n:3,span:.976,sill:.36,head:deep?.74:.85,rim:silver,glass:0x6b7270,
+      patch:[[.5,.055,.997,.276,tone],[.5,.045,.997,.027,0x7e5c50],[.5,.323,.997,.017,0xdec1ad]]};
+    const edge=deep?[14,'window',{rim:silver,n:2,sill:.42,head:.73,...side}]:[14,'plain',{wall:pink}];
+    return [edge,[20,'window',{...opt,...left}],[20,'window',{...opt,...right}],
+      deep?[14,'window',{n:2,sill:.45,head:.72,rim:silver,...(i===7?{ac:[.48]}:{})}]:[14,'plain',{wall:pink}],
+      [32,'window',{n:4,rim:silver,glass:0x666c6a,sill:.41,head:.78}]];
+  }
+  const ac={ac:[.52]}, shade={glass:0x44494a}, pale={glass:0x999a90};
+  function fence(G,h) {
+    for(let i=0;i<39;i++) G.box(G.L*(.11+.88*i/39),.36,.087,.15,.02,h*.56,[55,42,39]);
+    for(let i=0;i<22;i++) G.box(G.L*(.18+.75*i/22),.18,.037,.06,h*.12,h*(.56+.02*(i%3)),[68,86,52]);
+  }
+  const slab=[.5,.925,.998,.062,0xe1ded7];
+  function fin(w,vertical=false) {
+    const patch=[slab];
+    for(let j=0;j<12;j++)patch.push(vertical?
+      [(j+.5)/12,.03,.038,.89,0x543a31]:[.5,.03+j*.074,.997,.028,0x624334]);
+    return [w,'plain',{wall:0xa47760,patch}];
+  }
+  function tower(a,b,c) {
+    function bay(w,type) {
+      const patch=[slab,[.5,.05,.998,.089,0x656666]];
+      if(type==='screen')for(let j=0;j<15;j++)patch.push([(j+.5)/15,.155,.031,.727,0xb7b5af]);
+      if(type==='screen')return [w,'plain',{wall:0x767571,patch}];
+      return [w,'window',{span:.94,n:2,sill:.17,head:.86,glass:0x41454a,rim:0xb4b3ad,patch}];
+    }
+    return [fin(9),bay(15,a),bay(14,b),fin(7),bay(15,c),bay(15,b),fin(6),bay(19,a)];
+  }
+  const screen='screen';
+  return {
+    b115F2898x0:{wall:0x888783,base:0x545456,fittings:fence,
+      ground:[[14,'plain'],[76,'window',{n:5,rim:0x694f42,glass:0x29282a,grill:'horizontal',iron:0x82695a,sill:.03,head:.76}],[10,'plain']],
+      floors:{
+        2:[fin(25,true),fin(25,true),fin(25,true),fin(25,true)],
+        3:tower(),4:tower(screen),5:tower(screen,screen),6:tower(null,null,screen),
+        7:tower(),8:tower(),9:tower(),10:tower(),11:tower(),12:tower(),13:tower(),14:tower()
+      }},
+    b115F2967x0:{wall,base:0x8c8983,fittings:lobby,
+      ground:[[13,'plain'],[44,'door',{span:.54,n:6,rim:0xb7ad92,glass:0x272b2a,head:.77,pot:.1}],[13,'plain'],[30,'shutter',{rim:0x777568,head:.78}]],
+      floors:{
+        2:ledge(2,{grill:'diamond',iron:0xbab9ad,glass:0x323436},pale),
+        3:ledge(3,pale,{n:4}),4:ledge(4,{n:2},{hood:0x366964,glass:0x425954}),
+        5:ledge(5,{ac:[.83]},shade),6:ledge(6,pale,pale),7:ledge(7,shade),
+        8:ledge(8,{},shade,ac),9:ledge(9,pale,{},ac),10:ledge(10,{},{},ac),
+        11:ledge(11,shade,{},ac),12:ledge(12,{},pale,ac),13:ledge(13,{},{},ac),
+        14:ledge(14,{},shade,ac),15:ledge(15),16:ledge(16)
+      }}
+  };
+}
+function nhLaneC115Plans() {
+  // 麗山街17巷，依2012年3月的戶界對齊兩旁舊屋。兩跨合入遊戲的短牆。
+  const stair={wall:0x806657,brick:true,rim:0xd2cdc1,glass:0x767877,n:3,span:.84,sill:.32,head:.76};
+  const fan={brick:true,glass:0x363435,rim:0x5f5954,iron:0xb4ada0,grill:'fan',n:1,span:.62};
+  const rail=[[.5,.973,.997,.012,0x464442],...Array.from({length:11},(_,j)=>[(j+.5)/11,.931,.009,.065,0x494844])];
+  const upper={brick:true,glass:0x777374,rim:0x302f33,iron:0x999393,grill:'vertical',sill:.26,head:.82,span:.95};
+  const blind=patch=>[[100,'plain',{brick:true,patch}]];
+  const seam=()=>blind([[.56,0,.004,.998,0xbab8b6]]);
+  const gray={n:2,span:.42,rim:0xcecbc2,glass:0x555a60,sill:.43,head:.75};
+  const band=[[.44,0,.05,.994,0xc4b688]];
+  const shedTop=Array.from({length:14},(_,i)=>[(i+.5)/14,.706,.012,.285-i*.009,0x928875]);
+  const post={wall:0x342b25,rim:0x271f1c,glass:0x454345,hood:0x575953};
+  const inset=(w,sill,head,n=1)=>[w,'window',{brick:true,glass:0x48413d,rim:0xede4d5,n,sill,head,span:.59}];
+  const ribs=Array.from({length:30},(_,j)=>[(j+.5)/30,0,.004,.999,0x848789]);
+  const metal=()=>[[100,'plain',{patch:[...ribs,[.02,0,.027,.998,0xd3d8d8],[.5,.84,.996,.009,0x777570]]}]];
+  return {
+    c115F4567x1:{wall:0xa4a6a5,
+      ground:[[18,'plain',{wall:0x6c5f50,patch:[[.51,.44,.87,.51,0x205846]]}],
+        [82,'shutter',{wall:0x4f504b,rim:0x484b43,hood:0x80796c,head:.73,span:.94}]],
+      floors:{2:metal(),3:metal(),4:[
+        [45,'window',{glass:0x526663,rim:0x60615d,n:2,span:.33,sill:.34,head:.76,hood:0x408959}],
+        [55,'window',{glass:0x45524d,rim:0x717574,n:1,span:.22,sill:.51,head:.74,hood:0x508e68}]]}},
+
+    c115F4511x3:{wall:0xa06551,
+      ground:[[23,'door',{...post,grill:'horizontal',iron:0x574c41,span:.8,head:.72}],
+        [18,'window',{...post,n:1,sill:.19,head:.71,patch:[.2,.38,.56,.74].map(y=>[.92,y,.111,.084,0xd89631])}],
+        [59,'window',{...post,n:3,sill:.29,head:.73,span:.95}]],
+      floors:{2:[inset(21,.59,.8),inset(27,.35,.8,2),inset(25,.16,.39),inset(27,.35,.77)],
+        3:[22,27,26,25].map((w,i)=>[w,'plain',{wall:i===0?0xbbafa1:0x686661,patch:[
+          [.5,0,.998,.17,0x995941],[.5,.17,.974,.26,0xa75439],[.5,.43,.995,.045,0xbcb6a6],[.047,.12,.091,.35,0xd3ccbd],
+          ...Array.from({length:12},(_,j)=>[.161+(j%6)*.143,.204+Math.floor(j/6)*.112,.061,.061,0x4d352c]),
+          [.5,.84,.995,.044,0x464546]]}])}},
+
+    c115F4306x0:{wall:0xb7ad9a,
+      ground:[[32,'plain',{wall:0x51473c,patch:[[.53,.01,.91,.633,0x282520],[.5,.647,.995,.033,0x827668]]}],
+        [60,'door',{n:2,rim:0x6b6057,glass:0x746b61,span:.88,head:.564,hood:0xb5b8a9,
+          patch:[[.5,.59,.88,.093,0x443e35],[.5,.631,.86,.008,0x928471],[.5,.68,.992,.025,0xc6c5b7],...shedTop]}],
+        [8,'plain',{wall:0x6e7743,patch:[[.5,.12,.87,.36,0x476034]]}]],floors:{}},
+
+    c115F4212x0:{wall:0xc7c6c8,
+      ground:[[14,'plain',{brick:true,patch:[[.5,.54,.55,.18,0xeeeae8]]}],
+        [19,'window',{brick:true,n:2,span:.76,sill:.37,head:.73,rim:0x70665d,glass:0x628082,patch:[[.96,0,.05,.99,0x716e68]]}],
+        [67,'plain',{brick:true,patch:[...band,[.215,.39,.138,.326,0xeeeef1],[.341,.769,.035,.031,0x393532]]}]],
+      floors:{2:[[33,'plain',{brick:true,patch:[[.979,0,.029,.984,0x777575]]}],
+        [67,'window',{brick:true,span:.94,n:4,iron:0x645e57,grill:'diamond',sill:.61,head:.91,hood:0x483e35,glass:0x9a8b78,patch:[[.44,0,.05,.61,0xc4b688]]}]]}},
+
+    c115F4149x0:{wall:0x929393,base:0x93928c,
+      ground:[[100,'plain',{patch:[[.27,.01,.167,.57,0xb7b2a9],[.664,.55,.625,.19,0x3d3c39],[.49,.735,.968,.035,0x656860],[.56,.881,.863,.026,0xd5d0c8]]}]],
+      floors:{
+        2:[[55,'bay',{...gray,hood:0x447360,grill:'grid',iron:0x4b5b4d,sill:.23,span:.55}],[45,'window',{...gray,grill:'grid',hood:0x4b6954,iron:0x545953}]],
+        3:[[55,'window',{...gray,sill:.31,glass:0x556578}],[45,'window',gray]],
+        4:[[55,'bay',{...gray,rim:0x514d45,glass:0xadaca4,hood:0x403e37,span:.57,ac:[.94]}],[45,'window',{...gray,hood:0x3d3739,glass:0x373435}]],
+        5:[[55,'bay',{...gray,iron:0x545650,grill:'grid',sill:.26}],[45,'window',{...gray,head:.69}]]}},
+
+    c115F4017x0:{wall:0xd1d0cd,
+      ground:blind([[.035,0,.017,.61,0xbc863e],[.076,.6,.096,.024,0xcb983c],[.12,.37,.014,.24,0x9c5840],[.72,.43,.11,.141,0xeeeae2],[.69,.45,.038,.105,0x416267],[.5,.938,.998,.014,0x575452]]),
+      floors:{2:blind([[.89,.02,.013,.43,0x423e3b],[.85,.435,.12,.03,0x929492],[.46,.48,.052,.046,0xf1eee9],...[.06,.35,.73,.94].flatMap(x=>[[x,.46,.01,.29,0xb28b65],[x,.74,.018,.216,0x554d46]])]),
+        3:blind([[.5,.013,.989,.015,0x64746d],[.5,.06,.989,.009,0x77847e]]),
+        4:seam(),5:seam(),6:seam(),7:seam(),8:seam(),9:seam(),10:seam()}},
+
+    c115F3985x0:{wall:0xd5d0cc,base:0xb8b6b4,
+      ground:[[35,'door',{brick:true,rim:0x443639,glass:0x40282c,hood:0xad5543,span:.87,n:2,head:.78}],
+        ...[33,32].map(w=>[w,'window',{brick:true,grill:'grid',iron:0x554f52,glass:0x48454a,sill:.46,head:.76,span:.58}])],
+      floors:{2:[[56,'window',{...upper,n:5}],[44,'window',{...upper,n:4,ac:[.57]}]]}},
+    c115F4081x0:{wall:0xb6afa6,base:0xb19386,
+      ground:[
+        [18,'door',{wall:0x806657,brick:true,rim:0x98968e,hood:0x657341,head:.76,span:.9}],
+        [23,'door',{brick:true,rim:0x969791,glass:0x627371,grill:'grid',iron:0x465455,hood:0x4e5250,head:.73}],
+        [23,'window',{brick:true,rim:0x255353,iron:0x255353,grill:'fan',sill:.39,head:.75,hood:0x4e5250,pot:.45}],
+        [36,'window',{brick:true,wall:0xbeb5a9,grill:'vertical',iron:0x777568,sill:.41,head:.72,span:.91,ac:[.24]}]],
+      floors:{
+        2:[[18,'window',stair],[45,'bay',{n:5,iron:0xbcbeb6,rim:0xc2c3bc,grill:'horizontal',sill:.32,head:.86,span:.966,ac:[.35,.72]}],
+          [37,'bay',{n:4,rim:0x327569,iron:0xbcc5bd,grill:'horizontal',archedMesh:true,hood:0x308578,span:.957,sill:.31,head:.83}]],
+        3:[[18,'window',stair],[45,'bay',{n:5,iron:0xb6a997,grill:'horizontal',hood:0x948445,glass:0x403d38,span:.963}],
+          [37,'bay',{n:3,iron:0x88776a,grill:'diamond',rim:0x6c5e59,glass:0x383337,hood:0x423b37,span:.952}]],
+        4:[[18,'window',stair],[27,'window',{n:3,rim:0xe2e0d5,glass:0x858684,span:.93,hood:0x474940}],
+          [18,'window',{n:2,rim:0xe0ddd4,ac:[.5],sill:.36,hood:0x474940}],
+          [37,'window',{n:6,rim:0xa59e95,glass:0x777675,head:.84,sill:.19,span:.966,hood:0x373831}]]}},
+    // 右側六片窗和電箱已在4085。以連續磚框及樓頂欄杆對齊。
+    c115F4086x0:{wall:0xb4aea6,
+      ground:[[56,'window',{...fan,sill:.32,head:.76,span:.54}],[44,'window',{brick:true,grill:'horizontal',rim:0x6f6963,iron:0xb9b4ae,glass:0x423f3b,sill:.43,head:.76,span:.67}]],
+      floors:{
+        2:[[56,'window',{...fan,sill:.27,head:.76,span:.54,hood:0x978e82,patch:[[.185,.393,.045,.60,0x948b80],[.81,.393,.045,.60,0x999085]]}],
+           [44,'window',{...fan,sill:.4,head:.74,hood:0xada698}]],
+        3:[[58,'window',{brick:true,n:4,glass:0x868078,rim:0x423e3c,span:.89,head:.7,sill:.29,patch:rail}],
+           [42,'window',{...fan,iron:0xd5d5d1,sill:.27,head:.69,hood:0xa19c92,patch:rail}]]}},
+  };
 }
