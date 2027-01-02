@@ -23742,7 +23742,7 @@ const NH_EXTRA_SHOPS = [
   [1219.8,1100.2,'轉腳串燒海鮮','food'],
   [1258.1,1135.1,'明中自助餐','food'],
   [1266.7,1187.8,'七宜便利店','mart'],
-  [1274.9,1309.4,'窩玖居酒','food'],
+  [1274.9,1309.4,'惟欣牙醫診所','clinic'],
   [1275.5,1301.0,'苔北泰餐館','food'],
   [1278.3,1353.4,'全佳便利店','mart'],
   [1292.4,1173.1,'香港城記燒臘','food'],
@@ -24258,6 +24258,8 @@ const NH_EXTRA_SHOPS = [
   [211.5,866.15,'福山藥局','pharmacy','shut'],
   [768.2,1675.0,'建康咖啡荳','retail','shut'],
   [40.85,926.15,'車麗烏美容','auto','shut'],
+  [585.6,872.075,'揚達空調工程','retail','shut'],
+  [714.0,808.575,'保群水電行','retail','shut'],
   [215.8,867.7,'新吉也烤肉飯','food','shut'],
   [1202.05,1232.167,'吳明世代服飾','retail','shut'],
   [1189.45,1232.433,'林登杉耳鼻喉科','clinic','shut'],
@@ -32753,6 +32755,38 @@ const NH_FACES=new Map([
   ['13399,13302,13459,13302', ['tile','e7e7e7',2,'','c110F1398x2',true]], // 2019年10月石階塔樓右隔網，白屋東段一實牆黑纜垂至腳，二左青綠大橫窗至平頂。照輪廓切段，右外機與直窗留1400。2025年4月已拆
   // 陽光街92巷25弄19號  [1359.11, 1484.42, 294.69]  2009-01
   ['13457,14756,13333,14756', ['tile','736f68',2,'','c110F2079x1',true]], // 2009年1月電桿旁兩層舊屋沿街側。底左藤蔓褐板右綠鏽板、短口及長橫管，二水泥實牆深漬綠簷。車擋牆腳，板後略。2025年已改建
+  // 文德路208巷16號  [1296.27, 1315.13, 271]  2025-04
+  ['12699,13108,12700,13210', ['tile','c7aaa0',9,'bay','a115F612x2',false]], // 粉方磚，底左白石板右深玻、黑底白字牙醫牌，二左灰窗右米框凸窗，三雙機，四白框，五左機右暗玻，六七弧臺有綠植，八九暗窗粉臺。高處框格估。
+  // 文德路66巷13弄4號  [1132.15, 1316.19, 216]  2025-04
+  ['11210,13257,11212,13361', ['tile','c3b9a4',5,'','a115F293x0',true]], // 旗桿雙戶東側素米磚山牆，一樓右轉角短綠簷和銀格、細線，二右雙外機、上緣黑線，三四右端直凹槽，五頂端封梁。車遮底段依露出處延伸。
+  // 內湖路二段179巷79弄8號  [1205.44, 438.18, 316]  2019-10
+  ['12060,4326,11988,4395', ['tile','c9c9c5',3,'','a115F533x2',true]], // 白灰方磚院牆，左鋼雙門紅紙，右盆樹後暗框凸窗綠短簷，二樓左銀橫窗右褐框轉角窗、淺綠長簷，三樓白磚實欄與灰大棚。前庭深度壓縮，樹後不加窗。
+  // 內湖路一段629巷101弄1號  [591.94, 865.08, 200]  2025-03
+  ['5828,8705,5940,8768', ['tile','b8bdc1',4,'cage','a115F1083x1']], // 雙灰磚梯塔窄窗，底兩側綠簷鐵門中紅磚開間白底空調牌，二米灰浪板深框六格右機，三米色凸籠菱網，四退縮淺棚黑框。塔頂小窗併四樓，車遮店腳。全戶縮入右側可見段。
+  // 內湖路二段179巷46弄  [1575.41, 703.2, 67]  2025-04
+  ['15833,7057,15721,6904', ['tile','bab8ac',5,'cage','a115F1005x2',true]], // 左低棚邊灰牆，中雙褐捲右共門紅紙，二綠磚花台與黑框長窗、左綠籠和盆植，三銀籠淺綠簷，四銀框橫窗，五頂綠網，右梯塔窄窗。前棚深度壓平，頂網後窗格估。
+  // 江南街96巷1號  [613.16, 1364.29, 26]  2025-05
+  ['6204,13618,6077,13556', ['balcony','c5c3be',16,'','b115F2967x0',true]], // 兩圓飾石柱間暗玻門、階梯扶手右捲門，二菱網三銀窗四綠罩五機六淺窗，七右機八以上左機列至頂粉色凸帶，樹後右窗和高層機位估
+  // 麗山街57號  [962.57, 902.16, 108]  2025-03
+  ['9678,9108,9643,9000', ['balcony','888783',14,'','b115F2898x0',true]], // 灰磚基座褐橫百葉前深色直柵，二樓木色豎片，三至六銀百葉與深窗交錯，上段白板細柱及紅褐格柱，樹後右部、左退縮與頂層分隔依模型估
+  // 麗山街17巷6號  [1107.78, 1024.89, 344]  2012-03
+  ['11129,10240,11073,10256', ['tile','b6afa6',4,'cage','c115F4081x0',true]], // 2012年3月白封籠至巷尾黑罩間壓成一面，左棕磚梯窗、粉磚青欄盆栽，二銀橫籠雙機右綠扇格，三黃棚與菱網，四白窗機，車遮右腳
+  // 麗山街17巷5號  [1088.42, 1030.57, 307.85]  2012-03
+  ['10911,10304,10855,10320', ['tile','b4aea6',3,'','c115F4086x0',true]], // 2012年3月灰磚高翼左段至電箱前，一左扇右橫欄，二雙扇格深框，三黑框四連窗右獨銀扇，頂細欄，車遮牆腳
+  // 內湖路二段179巷224弄23號  [1338.48, 598.74, 9]  2025-04
+  ['13364,5994,13315,5986', ['tile','d5d0cc',2,'cage','c115F3985x0',true]], // 白磚院門暗紅雙扇，左橘瓦右兩格鐵窗，二黑框五加四扇前銀欄右下外機，上方透空棚架不計層，院牆遮底
+  // 臺北市碧湖公園旁  [972.04, 734.35, 58]  2025-03
+  ['9725,7342,9699,7299', ['tile','d1d0cd',10,'','c115F4017x0',true]], // 夾左右籠窗間，底左黃管右小牌，二線燈鏽架三網緣，上部無窗白條磚，仰視連頂十層依兩翼4015及4019估
+  // 麗山街165巷  [830.31, 632.59, 285]  2025-03
+  ['8233,6328,8219,6380', ['tile','929393',5,'cage','c115F4149x0',true]], // 取4148紅簷後灰窄翼，院牆銀門遮腳，二左綠罩籠右短格，三雙平窗，四凸窗機與暗棚，五左籠右白小窗
+  // 文德路22巷62弄30號  [976.8, 1412.12, 33.04]  2025-03
+  ['9810,14131,9794,14084', ['tile','c7c6c8',2,'cage','c115F4212x0',true]], // 取機架右到264銀欄前低翼，一左白板及青窗灰管右白板，二白磚盲牆右上菱網高窗，黃直帶連兩層，車遮右腳，高度依簷估
+  // 內湖路一段629巷33弄3號  [426.6, 915.55, 18]  2025-05
+  ['4307,9172,4258,9156', ['tile','b7ad9a',1,'','c115F4306x0',true]], // 取紅簷樓右緊鄰鐵皮屋，左暗通道右雙灰門與氣窗，米色浪板斜頂以階梯色塊近似，右藤蔓
+  // 環山路二段50巷  [306.19, 438.95, 320.12]  2022-04
+  ['2959,4331,2928,4405', ['brick','a06551',3,'','c115F4511x3',true]], // 2022年4月轉角，崗亭擋底取深褐百葉門黑黃柱及長框窗，二白框四孔高低錯落，三紅花格欄白柱後退棚，與4511正面接續
+  // 港華街2號  [732.08, 800.52, 236.32]  2022-04
+  ['7144,8061,7128,8160', ['tile','a4a6a5',4,'','c115F4567x1']], // 轉角保群水電行深綠側牌，底暗捲與斜棚，二三灰直浪板接縫，四綠罩左小右長，後段被遮依板延伸，樓數按正面
 ]);
 
 const NH_FACE_COUNT=NH_FACES.size;
@@ -32776,7 +32810,7 @@ function nhFaceRecord(a,c) {
   if (!entry) return;
   const [style,hex,fl,detail,trim,reserve]=entry;
   // 逐棟繪製的立面只有確認店格的那一側能放固定招牌。
-  if (/^[abc]86|^[abcd]8[78]|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110)F/.test(trim)) {
+  if (/^[abc]86|^[abcd]8[78]|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115)F/.test(trim)) {
     // 逐面核對的第六欄。true 表示無店面，false 沿用原有固定店格，省略則可放新招牌。
     // 原有固定店格不佔用隨機直招的序號。
     return {style,hex,fl,detail,trim,plain:!!reserve,reserve:reserve!==false,fixed:reserve===false,custom:true,individual:true};
@@ -33299,6 +33333,7 @@ const NH_EXPOSED={
   b106F1513x1:[3.77, 2.3, 0], b106F329x11:[1.6, 13.61, 0],
   b106F538x1:[5.64, 0, 1],};
 const NH_EDGE_CUT={
+  a115F1083x1:[0,7.45,1], c115F4017x0:[0.085,0,0.047], c115F4081x0:[0,0.099,0.035],
   a110F2286x2:[0.01,0,0.028], a110F2286x3:[0,0.983,0.427], a110F3643x0:[0,0.03,0.018],
   a110F4037x0:[0,0.019,0.062], a110F4095x0:[0,0.095,0.031], a110F4284x0:[0,0.082,0.064],
   b110F2016x2:[0,0.013,0.197], b110F2086x0:[0.033,0,0.018], b110F2599x2:[0,0.416,0.633],
@@ -33433,6 +33468,8 @@ const NH_EDGE_CUT={
 
 // 逐面比對行人動線及車道，縮短路邊的一樓突出物。
 const NH_ENTRY_DEPTH={
+  a115F533x2:0.13, b115F2898x0:0.71, b115F2967x0:0.79, c115F3985x0:0.78, c115F4081x0:0.91,
+  c115F4086x0:0.84,
   a110F1736x1:0.32, a110F227x14:0.84, a110F306x1:0.71, a110F339x8:0.12, a110F3583x0:0.65,
   a110F3606x0:0.8, a110F3610x0:0.92, a110F3979x0:0.81, a110F4006x0:0.87, a110F4037x0:0.63,
   a110F4095x0:0.86, a110F4274x0:0.78, a110F4281x0:0.69, a110F4283x0:0.58, a110F4284x0:0.84,
@@ -33855,7 +33892,7 @@ function nhLaneFront(F,G,gh,top,bf,trim) {
         const offset=(trim==='c93F3958x0' || trim==='c93F2094x0') && z+d/2>.605 ? .004 : 0;
         const start=trim==='b93F2850x2' && z+d/2>.605 ? right+.004 : right;
         // 轉角裁掉鄰棟的部分時，外層飾板再縮幾毫米，避免兩種材質共面閃爍。
-        const inset=/^[abc](?:103|106|110)F/.test(trim) ? .004*(z+d/2) : 0;
+        const inset=/^[abc](?:103|106|110|115)F/.test(trim) ? .004*(z+d/2) : 0;
         const a=Math.max(x-w/2,start+(right?inset:0)),b=Math.min(x+w/2,R.L-left-offset-(left?inset:0));
         if (a<b) R.box((a+b)/2,z,b-a,d,...args);
       },
@@ -33882,7 +33919,7 @@ function nhLaneFront(F,G,gh,top,bf,trim) {
     }[trim];
     G=nhEntryWall(G,trim,scale);
   }
-  if (/^[abc](?:9[34567]|103|106|110)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
+  if (/^[abc](?:9[34567]|103|106|110|115)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (/^[ade]92F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (trim.startsWith('b92F')) return nhLaneB91(F,G,gh,top,bf,trim);
   if (trim.startsWith('c92F')) return nhLaneC92(F,G,gh,top,bf,trim);
@@ -41762,6 +41799,7 @@ function nhLaneC91(F,G,gh,top,bf,trim) {
     G={...G,L:G.L-9.6};
   }
   const spec=(nhLaneC91.rows??={
+    ...nhLaneA115Plans(),...nhLaneB115Plans(),...nhLaneC115Plans(),
     ...nhLaneA110Plans(),...nhLaneB110Plans(),...nhLaneC110Plans(),
     ...nhLaneA106Plans(),...nhLaneB106Plans(),...nhLaneC106Plans(),
     ...nhLaneA103Plans(),...nhLaneB103Plans(),...nhLaneC103Plans(),
@@ -64735,6 +64773,272 @@ function nhPartialA110(F,G,gh,top,part) {
   return true;
 }
 
+function nhLaneA115Plans() {
+  const pink=0xc7aaa0, pale=0xd6bdb0;
+  const pair=(left,right,opt={},other={})=>[
+    [1,'plain',{brick:true}],
+    [4,'window',{n:2,rim:0x88776f,glass:left,span:.63,sill:.39,head:.83,band:pale,brick:true,...opt}],
+    [3,'bay',{n:3,rim:0xd4c5a9,glass:right,span:.89,sill:.34,head:.92,band:pale,panel:true,...other}],
+    [.6,'plain',{brick:true}]];
+  // 13弄東山牆。右邊為北側銀格窗戶的轉角，不重畫北面。
+  const end=(col,o={})=>[[.78,'plain',{brick:true}],[.16,'plain',{wall:col,...o}],[.06,'plain',{wall:0xb4a58e}]];
+  return {
+    a115F1005x2:{wall:0xbab8ac,
+      ground:[[1.6,'plain',{wall:0x918e80,pipe:'right',pale:true}],
+        [3.3,'shutter',{rim:0x937f68,head:.74}],[3.3,'shutter',{rim:0x887963,head:.74}],
+        [1.8,'door',{rim:0x736e61,glass:0x888478,grill:'grid',red:true,n:2,head:.8}]],
+      fittings(G,h){
+        const face=(u,w,y,t,v,c)=>G.face((1-u)*G.L,v,w*G.L,y*h,t*h,c);
+        face(.576,.8,.778,.992,.271,[58,105,88]);
+        for(let j=1;j<50;j++) face(.176+j*.016,.0008,.778,.992,.279,[110,134,117]);
+        for(let j=1;j<5;j++) face(.576,.8,.778+j*.043,.782+j*.043,.28,[110,134,117]);
+        for(let j=0;j<7;j++) face(.24,.032,.095+j*.078,.114+j*.078,.166,[55,48,42]);
+      },
+      floors:{
+        2:[[1.6,'bay',{iron:0x428071,grill:'horizontal',hood:0x449b7d,pot:.54,span:.89}],
+          [3.3,'window',{glass:0x3b4141,rim:0x393633,n:3,hood:0x797772,sill:.12,head:.87,span:.96}],
+          [3.3,'window',{glass:0x373b32,rim:0x26251e,n:4,hood:0x797772,pot:.44,span:.95,sill:.11,head:.85}],
+          [1.8,'stair',{brick:true,ac:[.46],wire:true,n:2}]],
+        3:[[1,'plain',{wall:0xa29e95}],[7,'bay',{glass:0x666c68,rim:0xa7a392,iron:0xbdb9a8,grill:'grid',hood:0xaac589,n:6,span:.94,sill:.19,head:.83}],[2,'stair',{brick:true,n:2}]],
+        4:[[1,'plain',{wall:0xb4b2a8}],[7,'window',{rim:0xbebaae,glass:0x909799,n:6,span:.946,sill:.23,head:.83}],[2,'stair',{brick:true,n:2}]],
+        5:[[1,'plain',{wall:0xa8a79c}],[7,'window',{iron:0x779f97,grill:'grid',rim:0xaba797,glass:0x697577,n:5,span:.94,hood:0x86b1a7}],[2,'stair',{brick:true,n:2}]]
+      }},
+    // 左側與4756相交，保留右方10/24的可見段。
+    a115F1083x1:{wall:0xb8bdc1,
+      ground:[[14,'plain',{}],[2.5,'door',{rim:0x777873,glass:0x565551,n:2,hood:0x49796b,head:.73,brick:true}],
+        [1,'door',{wall:0x8b4538,glass:0x514943,grill:'grid',head:.73}],
+        [4,'window',{wall:0x874437,glass:0x302e29,span:.97,head:.73,sill:.02,n:2,stored:true}],
+        [2.5,'door',{rim:0x868787,glass:0x605e59,n:2,grill:'grid',hood:0x517064,head:.73,brick:true}]],
+      fittings(G,h){
+        const strip=(x,w,b,t,c)=>G.face((1-x)*G.L,.182,w*G.L,h*b,h*t,c);
+        strip(.18,.022,.31,.57,[154,46,37]);
+        strip(.277,.023,.23,.39,[45,100,75]);
+        strip(.827,.021,.38,.61,[157,50,40]);
+        for(let j=0;j<4;j++)strip(.08,.061,.28+.065*j,.32+.065*j,[154,163,146]);
+      },
+      floors:{
+        2:[[14,'plain',{}],[2.5,'stair',{brick:true,pipe:'right',wire:true,span:.36,n:2}],
+          [5,'bay',{wall:0xaea397,span:.964,n:6,rim:0x433d38,glass:0x878485,sill:.39,head:.94,ac:[.87],hood:0xc3bdb3}],
+          [2.5,'stair',{brick:true,wire:true,span:.36,n:2}]],
+        3:[[14,'plain',{}],[2.5,'stair',{brick:true,pipe:'right',span:.35,n:2}],
+          [5,'bay',{wall:0xa4aaae,span:.74,n:8,rim:0xd8d5c3,glass:0x66686a,grill:'grid',iron:0xd1cfc1,sill:.24,head:.83}],
+          [2.5,'stair',{brick:true,span:.35,n:2}]],
+        4:[[14,'plain',{}],[2.5,'stair',{brick:true,wire:true,span:.32,n:2}],
+          [5,'window',{wall:0x969da4,span:.67,n:6,rim:0x504d47,glass:0xd1c4aa,sill:.29,head:.72,hood:0x76716c}],
+          [2.5,'stair',{brick:true,span:.32,n:2}]]
+      }},
+    a115F533x2:{wall:0xc9c9c5,ground:[
+      [1,'plain',{brick:true}],[3,'door',{rim:0x817a72,glass:0xaaa49c,n:2,head:.68}],
+      [3,'plain',{brick:true,pot:.61}],[3,'bay',{rim:0x4b4037,glass:0x554e47,n:2,span:.61,hood:0xabc7a2,pot:.45,sill:.39,head:.81}]],
+      fittings(G,h){
+        const face=(x,w,b,t,d,c)=>G.face((1-x)*G.L,d,w*G.L,h*b,h*t,c);
+        face(.18,.087,.27,.51,.228,[187,103,116]);
+        face(.245,.432,.696,.774,.29,[200,200,196]);
+        face(.709,.576,.015,.242,.38,[190,194,193]);
+        face(.709,.576,.242,.272,.39,[118,124,122]);
+        for(let j=1;j<24;j++)face(.421+j*.024,.0017,.015,.242,.387,[104,110,108]);
+        for(let j=1;j<4;j++)face(.709,.576,.015+j*.055,.019+j*.055,.385,[104,110,108]);
+      },floors:{
+        2:[[4,'bay',{brick:true,rim:0xc3c1b6,glass:0x737c81,n:4,hood:0xabcdb2,span:.78}],[3,'plain',{brick:true}],[3,'bay',{rim:0x584d3e,glass:0x76746d,n:3,span:.63,hood:0xb6caa3}]],
+        3:[[1,'window',{brick:true,span:.92,sill:.42,head:.86,rim:0x8c8f90,glass:0x555355,n:2,hood:0x888987}]]
+      }},
+    a115F293x0:{wall:0xc3b9a4,
+      ground:[[.79,'plain',{brick:true}],[.21,'window',{grill:'grid',iron:0xabaea7,glass:0x464644,hood:0x4d7c73,sill:.14,head:.79,n:2}]],
+      fittings(G,h){
+        G.face(G.L*.51,.064,G.L*.57,h*.866,h*.878,[114,107,97]);
+        G.box(G.L*.79,.076,.12,.074,h*.847,h*.907,[197,190,174]);
+      },
+      floors:{
+        2:[[.78,'plain',{brick:true,wire:true}],[.22,'plain',{wall:0xb6a68e,ac:[.32,.72]}]],
+        3:end(0xb2a592),4:end(0xafa08b),5:end(0xaa9a86,{band:0xb9ac96})
+      }},
+    a115F612x2:{wall:pink,ground:[
+      [1,'plain',{brick:true}],[3,'window',{n:2,rim:0x65615c,glass:0xdad6d1,sill:.03,head:.71,span:.965}],
+      [2,'door',{n:2,rim:0x403f3c,glass:0x48494a,head:.71,span:.965}],
+      [3,'window',{n:2,rim:0x454442,glass:0x415059,sill:.03,head:.71,span:.965}],[.6,'plain',{brick:true}]],
+      fittings(G,h){
+        const p=(x,w,b,t,v,c)=>G.face((1-x)*G.L,v,w*G.L,b*h,t*h,c);
+        p(.52,.842,.712,.744,.18,[175,173,162]);
+        for(const x of [.19,.29,.39,.65,.76,.86])p(x,.014,.691,.709,.19,[42,40,38]);
+        for(const x of [.48,.64,.82])p(x,.067,.41,.56,.2,[209,211,204]);
+      },
+      floors:{
+        2:pair(0x999691,0x716e62),
+        3:pair(0x797576,0x4c4142,{ac:[.42]},{ac:[.18]}),
+        4:pair(0xa5a2a0,0x908c81,{}, {rim:0xe0ded3}),
+        5:pair(0x6b6464,0x56646b,{ac:[.2]},{pot:.78}),
+        6:pair(0x615856,0x6b706b,{}, {pot:.56}),
+        7:pair(0x736963,0x545d58,{}, {pot:.4}),
+        8:pair(0x625957,0x4b4d4c),
+        9:pair(0x4a4441,0x494642,{band:0xb29288},{rim:0xb89e90})
+      }},
+  };
+}
+function nhLaneB115Plans() {
+  const pink=0xb78f83, silver=0xb9b9ae, wall=0xc5c3be;
+  function lobby(G,h) {
+    const L=G.L;
+    function block(x,w,y,t,z,d,c) {
+      G.box(L*(1-x),z-d/2,w*L,d,y,t,[c>>16,c>>8&255,c&255]);
+    }
+    for(const x of [.065,.635]) {
+      block(x,.128,.02,h-.02,.21,.18,0xb38c7d);
+      block(x,.127,.02,1.51,.22,.009,0x825e50);
+      for(let j=-5;j<=5;j++) {
+        const w=Math.sqrt(1-(j/5.6)**2);
+        block(x,w*.96/L,.78+j*.085,.864+j*.085,.26+w*.09,.125,j>1?0xbe9580:j< -2?0x654539:0xa57966);
+      }
+      block(x,.126,1.51,1.536,.224,.025,0x664e46);
+    }
+    block(.62,.039,1.59,1.76,.244,.025,0x45766b);
+    for(let i=0;i<3;i++)block(.34,.275,.02,.07+i*.062,.48-i*.13,.129,0x88827c);
+    block(.34,.136,.20,.22,.119,.088,0x6f382d);
+    for(const x of [.459,.56]) {
+      for(const z of [.17,.42]) block(x,.003,.05,.89,z,.04,0xb2aea1);
+      block(x,.004,.89,.93,.46,.36,0xd1cfc0);
+    }
+  }
+  // 由診所右側粉柱至捲門。高層右端被樹遮，延續可見灰窗帶。
+  function ledge(i,left={},right={},side={}) {
+    const deep=i>=5, tone=i<4?0xc4aca1:i===4?0xb49488:0xb58b7b;
+    const opt={n:3,span:.976,sill:.36,head:deep?.74:.85,rim:silver,glass:0x6b7270,
+      patch:[[.5,.055,.997,.276,tone],[.5,.045,.997,.027,0x7e5c50],[.5,.323,.997,.017,0xdec1ad]]};
+    const edge=deep?[14,'window',{rim:silver,n:2,sill:.42,head:.73,...side}]:[14,'plain',{wall:pink}];
+    return [edge,[20,'window',{...opt,...left}],[20,'window',{...opt,...right}],
+      deep?[14,'window',{n:2,sill:.45,head:.72,rim:silver,...(i===7?{ac:[.48]}:{})}]:[14,'plain',{wall:pink}],
+      [32,'window',{n:4,rim:silver,glass:0x666c6a,sill:.41,head:.78}]];
+  }
+  const ac={ac:[.52]}, shade={glass:0x44494a}, pale={glass:0x999a90};
+  function fence(G,h) {
+    for(let i=0;i<39;i++) G.box(G.L*(.11+.88*i/39),.36,.087,.15,.02,h*.56,[55,42,39]);
+    for(let i=0;i<22;i++) G.box(G.L*(.18+.75*i/22),.18,.037,.06,h*.12,h*(.56+.02*(i%3)),[68,86,52]);
+  }
+  const slab=[.5,.925,.998,.062,0xe1ded7];
+  function fin(w,vertical=false) {
+    const patch=[slab];
+    for(let j=0;j<12;j++)patch.push(vertical?
+      [(j+.5)/12,.03,.038,.89,0x543a31]:[.5,.03+j*.074,.997,.028,0x624334]);
+    return [w,'plain',{wall:0xa47760,patch}];
+  }
+  function tower(a,b,c) {
+    function bay(w,type) {
+      const patch=[slab,[.5,.05,.998,.089,0x656666]];
+      if(type==='screen')for(let j=0;j<15;j++)patch.push([(j+.5)/15,.155,.031,.727,0xb7b5af]);
+      if(type==='screen')return [w,'plain',{wall:0x767571,patch}];
+      return [w,'window',{span:.94,n:2,sill:.17,head:.86,glass:0x41454a,rim:0xb4b3ad,patch}];
+    }
+    return [fin(9),bay(15,a),bay(14,b),fin(7),bay(15,c),bay(15,b),fin(6),bay(19,a)];
+  }
+  const screen='screen';
+  return {
+    b115F2898x0:{wall:0x888783,base:0x545456,fittings:fence,
+      ground:[[14,'plain'],[76,'window',{n:5,rim:0x694f42,glass:0x29282a,grill:'horizontal',iron:0x82695a,sill:.03,head:.76}],[10,'plain']],
+      floors:{
+        2:[fin(25,true),fin(25,true),fin(25,true),fin(25,true)],
+        3:tower(),4:tower(screen),5:tower(screen,screen),6:tower(null,null,screen),
+        7:tower(),8:tower(),9:tower(),10:tower(),11:tower(),12:tower(),13:tower(),14:tower()
+      }},
+    b115F2967x0:{wall,base:0x8c8983,fittings:lobby,
+      ground:[[13,'plain'],[44,'door',{span:.54,n:6,rim:0xb7ad92,glass:0x272b2a,head:.77,pot:.1}],[13,'plain'],[30,'shutter',{rim:0x777568,head:.78}]],
+      floors:{
+        2:ledge(2,{grill:'diamond',iron:0xbab9ad,glass:0x323436},pale),
+        3:ledge(3,pale,{n:4}),4:ledge(4,{n:2},{hood:0x366964,glass:0x425954}),
+        5:ledge(5,{ac:[.83]},shade),6:ledge(6,pale,pale),7:ledge(7,shade),
+        8:ledge(8,{},shade,ac),9:ledge(9,pale,{},ac),10:ledge(10,{},{},ac),
+        11:ledge(11,shade,{},ac),12:ledge(12,{},pale,ac),13:ledge(13,{},{},ac),
+        14:ledge(14,{},shade,ac),15:ledge(15),16:ledge(16)
+      }}
+  };
+}
+function nhLaneC115Plans() {
+  // 麗山街17巷，依2012年3月的戶界對齊兩旁舊屋。兩跨合入遊戲的短牆。
+  const stair={wall:0x806657,brick:true,rim:0xd2cdc1,glass:0x767877,n:3,span:.84,sill:.32,head:.76};
+  const fan={brick:true,glass:0x363435,rim:0x5f5954,iron:0xb4ada0,grill:'fan',n:1,span:.62};
+  const rail=[[.5,.973,.997,.012,0x464442],...Array.from({length:11},(_,j)=>[(j+.5)/11,.931,.009,.065,0x494844])];
+  const upper={brick:true,glass:0x777374,rim:0x302f33,iron:0x999393,grill:'vertical',sill:.26,head:.82,span:.95};
+  const blind=patch=>[[100,'plain',{brick:true,patch}]];
+  const seam=()=>blind([[.56,0,.004,.998,0xbab8b6]]);
+  const gray={n:2,span:.42,rim:0xcecbc2,glass:0x555a60,sill:.43,head:.75};
+  const band=[[.44,0,.05,.994,0xc4b688]];
+  const shedTop=Array.from({length:14},(_,i)=>[(i+.5)/14,.706,.012,.285-i*.009,0x928875]);
+  const post={wall:0x342b25,rim:0x271f1c,glass:0x454345,hood:0x575953};
+  const inset=(w,sill,head,n=1)=>[w,'window',{brick:true,glass:0x48413d,rim:0xede4d5,n,sill,head,span:.59}];
+  const ribs=Array.from({length:30},(_,j)=>[(j+.5)/30,0,.004,.999,0x848789]);
+  const metal=()=>[[100,'plain',{patch:[...ribs,[.02,0,.027,.998,0xd3d8d8],[.5,.84,.996,.009,0x777570]]}]];
+  return {
+    c115F4567x1:{wall:0xa4a6a5,
+      ground:[[18,'plain',{wall:0x6c5f50,patch:[[.51,.44,.87,.51,0x205846]]}],
+        [82,'shutter',{wall:0x4f504b,rim:0x484b43,hood:0x80796c,head:.73,span:.94}]],
+      floors:{2:metal(),3:metal(),4:[
+        [45,'window',{glass:0x526663,rim:0x60615d,n:2,span:.33,sill:.34,head:.76,hood:0x408959}],
+        [55,'window',{glass:0x45524d,rim:0x717574,n:1,span:.22,sill:.51,head:.74,hood:0x508e68}]]}},
+
+    c115F4511x3:{wall:0xa06551,
+      ground:[[23,'door',{...post,grill:'horizontal',iron:0x574c41,span:.8,head:.72}],
+        [18,'window',{...post,n:1,sill:.19,head:.71,patch:[.2,.38,.56,.74].map(y=>[.92,y,.111,.084,0xd89631])}],
+        [59,'window',{...post,n:3,sill:.29,head:.73,span:.95}]],
+      floors:{2:[inset(21,.59,.8),inset(27,.35,.8,2),inset(25,.16,.39),inset(27,.35,.77)],
+        3:[22,27,26,25].map((w,i)=>[w,'plain',{wall:i===0?0xbbafa1:0x686661,patch:[
+          [.5,0,.998,.17,0x995941],[.5,.17,.974,.26,0xa75439],[.5,.43,.995,.045,0xbcb6a6],[.047,.12,.091,.35,0xd3ccbd],
+          ...Array.from({length:12},(_,j)=>[.161+(j%6)*.143,.204+Math.floor(j/6)*.112,.061,.061,0x4d352c]),
+          [.5,.84,.995,.044,0x464546]]}])}},
+
+    c115F4306x0:{wall:0xb7ad9a,
+      ground:[[32,'plain',{wall:0x51473c,patch:[[.53,.01,.91,.633,0x282520],[.5,.647,.995,.033,0x827668]]}],
+        [60,'door',{n:2,rim:0x6b6057,glass:0x746b61,span:.88,head:.564,hood:0xb5b8a9,
+          patch:[[.5,.59,.88,.093,0x443e35],[.5,.631,.86,.008,0x928471],[.5,.68,.992,.025,0xc6c5b7],...shedTop]}],
+        [8,'plain',{wall:0x6e7743,patch:[[.5,.12,.87,.36,0x476034]]}]],floors:{}},
+
+    c115F4212x0:{wall:0xc7c6c8,
+      ground:[[14,'plain',{brick:true,patch:[[.5,.54,.55,.18,0xeeeae8]]}],
+        [19,'window',{brick:true,n:2,span:.76,sill:.37,head:.73,rim:0x70665d,glass:0x628082,patch:[[.96,0,.05,.99,0x716e68]]}],
+        [67,'plain',{brick:true,patch:[...band,[.215,.39,.138,.326,0xeeeef1],[.341,.769,.035,.031,0x393532]]}]],
+      floors:{2:[[33,'plain',{brick:true,patch:[[.979,0,.029,.984,0x777575]]}],
+        [67,'window',{brick:true,span:.94,n:4,iron:0x645e57,grill:'diamond',sill:.61,head:.91,hood:0x483e35,glass:0x9a8b78,patch:[[.44,0,.05,.61,0xc4b688]]}]]}},
+
+    c115F4149x0:{wall:0x929393,base:0x93928c,
+      ground:[[100,'plain',{patch:[[.27,.01,.167,.57,0xb7b2a9],[.664,.55,.625,.19,0x3d3c39],[.49,.735,.968,.035,0x656860],[.56,.881,.863,.026,0xd5d0c8]]}]],
+      floors:{
+        2:[[55,'bay',{...gray,hood:0x447360,grill:'grid',iron:0x4b5b4d,sill:.23,span:.55}],[45,'window',{...gray,grill:'grid',hood:0x4b6954,iron:0x545953}]],
+        3:[[55,'window',{...gray,sill:.31,glass:0x556578}],[45,'window',gray]],
+        4:[[55,'bay',{...gray,rim:0x514d45,glass:0xadaca4,hood:0x403e37,span:.57,ac:[.94]}],[45,'window',{...gray,hood:0x3d3739,glass:0x373435}]],
+        5:[[55,'bay',{...gray,iron:0x545650,grill:'grid',sill:.26}],[45,'window',{...gray,head:.69}]]}},
+
+    c115F4017x0:{wall:0xd1d0cd,
+      ground:blind([[.035,0,.017,.61,0xbc863e],[.076,.6,.096,.024,0xcb983c],[.12,.37,.014,.24,0x9c5840],[.72,.43,.11,.141,0xeeeae2],[.69,.45,.038,.105,0x416267],[.5,.938,.998,.014,0x575452]]),
+      floors:{2:blind([[.89,.02,.013,.43,0x423e3b],[.85,.435,.12,.03,0x929492],[.46,.48,.052,.046,0xf1eee9],...[.06,.35,.73,.94].flatMap(x=>[[x,.46,.01,.29,0xb28b65],[x,.74,.018,.216,0x554d46]])]),
+        3:blind([[.5,.013,.989,.015,0x64746d],[.5,.06,.989,.009,0x77847e]]),
+        4:seam(),5:seam(),6:seam(),7:seam(),8:seam(),9:seam(),10:seam()}},
+
+    c115F3985x0:{wall:0xd5d0cc,base:0xb8b6b4,
+      ground:[[35,'door',{brick:true,rim:0x443639,glass:0x40282c,hood:0xad5543,span:.87,n:2,head:.78}],
+        ...[33,32].map(w=>[w,'window',{brick:true,grill:'grid',iron:0x554f52,glass:0x48454a,sill:.46,head:.76,span:.58}])],
+      floors:{2:[[56,'window',{...upper,n:5}],[44,'window',{...upper,n:4,ac:[.57]}]]}},
+    c115F4081x0:{wall:0xb6afa6,base:0xb19386,
+      ground:[
+        [18,'door',{wall:0x806657,brick:true,rim:0x98968e,hood:0x657341,head:.76,span:.9}],
+        [23,'door',{brick:true,rim:0x969791,glass:0x627371,grill:'grid',iron:0x465455,hood:0x4e5250,head:.73}],
+        [23,'window',{brick:true,rim:0x255353,iron:0x255353,grill:'fan',sill:.39,head:.75,hood:0x4e5250,pot:.45}],
+        [36,'window',{brick:true,wall:0xbeb5a9,grill:'vertical',iron:0x777568,sill:.41,head:.72,span:.91,ac:[.24]}]],
+      floors:{
+        2:[[18,'window',stair],[45,'bay',{n:5,iron:0xbcbeb6,rim:0xc2c3bc,grill:'horizontal',sill:.32,head:.86,span:.966,ac:[.35,.72]}],
+          [37,'bay',{n:4,rim:0x327569,iron:0xbcc5bd,grill:'horizontal',archedMesh:true,hood:0x308578,span:.957,sill:.31,head:.83}]],
+        3:[[18,'window',stair],[45,'bay',{n:5,iron:0xb6a997,grill:'horizontal',hood:0x948445,glass:0x403d38,span:.963}],
+          [37,'bay',{n:3,iron:0x88776a,grill:'diamond',rim:0x6c5e59,glass:0x383337,hood:0x423b37,span:.952}]],
+        4:[[18,'window',stair],[27,'window',{n:3,rim:0xe2e0d5,glass:0x858684,span:.93,hood:0x474940}],
+          [18,'window',{n:2,rim:0xe0ddd4,ac:[.5],sill:.36,hood:0x474940}],
+          [37,'window',{n:6,rim:0xa59e95,glass:0x777675,head:.84,sill:.19,span:.966,hood:0x373831}]]}},
+    // 右側六片窗和電箱已在4085。以連續磚框及樓頂欄杆對齊。
+    c115F4086x0:{wall:0xb4aea6,
+      ground:[[56,'window',{...fan,sill:.32,head:.76,span:.54}],[44,'window',{brick:true,grill:'horizontal',rim:0x6f6963,iron:0xb9b4ae,glass:0x423f3b,sill:.43,head:.76,span:.67}]],
+      floors:{
+        2:[[56,'window',{...fan,sill:.27,head:.76,span:.54,hood:0x978e82,patch:[[.185,.393,.045,.60,0x948b80],[.81,.393,.045,.60,0x999085]]}],
+           [44,'window',{...fan,sill:.4,head:.74,hood:0xada698}]],
+        3:[[58,'window',{brick:true,n:4,glass:0x868078,rim:0x423e3c,span:.89,head:.7,sill:.29,patch:rail}],
+           [42,'window',{...fan,iron:0xd5d5d1,sill:.27,head:.69,hood:0xa19c92,patch:rail}]]}},
+  };
+}
+
 // ---- nhobserved.js ----
 // 臨街二樓以上。高度以樓層為單位，沿用同一塊牆的幾何和材質。
 // 一面牆最多 124 個四邊形。立體線腳從低樓層開始，遠處改用正面色帶。
@@ -71081,7 +71385,8 @@ function shopAtlas(aniso) {
       if (sub) { T(g2, nm, w / 2, 18, 26, fg, w - 16); T(g2, sub, w / 2, 38, 12, fg, w - 20, 700); } else T(g2, nm, w / 2, h / 2, 32, fg, w - 14);
     }); }
   // 同名連鎖店共用一格。
-  const observed={'新吉也烤肉飯':'#303960','吳明世代服飾':'#676670','林登杉耳鼻喉科':'#1587a9',
+  const observed={'揚達空調工程':'#e1ded6','保群水電行':'#205846','惟欣牙醫診所':'#222630',
+      '新吉也烤肉飯':'#303960','吳明世代服飾':'#676670','林登杉耳鼻喉科':'#1587a9',
       '台芽加油站':'#156751','鴨咪粉鴨肉麵飯':'#d6d1be','媄甲美睫':'#e3d750',
       '和發防水抓漏工程':'#4d4674','鐘國時報工商拾報經季日報訂派報處':'#cfc7b5','薑南家傳餅舖':'#e5dac5',
       '晴鞍診所':'#00655f','鞍卡有限公司':'#d9d3ac','忠油內湖加油站':'#2153a1',
@@ -71409,6 +71714,8 @@ function shopAtlas(aniso) {
       }
       const navy=['鴨咪粉鴨肉麵飯','媄甲美睫','鐘國時報工商拾報經季日報訂派報處','薑南家傳餅舖','鞍卡有限公司','早鞍茉寧精品咖啡','車麗烏汽車百貨','港錢動物醫院','盛旺汽車','艾思美語','日集壽司店','金香鋪','留老大滷味','竣神車業','山冬餃子館','晨燕素食便當','風華拉麵','雞湯杉','藍映數位輸出','彰樺銀行','泉信鋁門窗','柒依便利商店','甜萊春甜品','鵝肉旦','建康咖啡荳','車麗烏美容','凰后美甲','麵飯米粉湯','芬美可手作','惠豐汽車','蓉蓉園快餐','裕電誠商行','純思司康','高熊麵食','岱金空調','歡洗就好洗衣','初米食堂','悅南美食','卡莉娜印尼商店','拼泰料理','萌鴿手機配件','煦日實驗教育','牛老柏市集','嚐食小仁魚','鈺山比價網','湘傳滷味','攏予整復','江紀肉圓扁食','慢姿髮藝','緹沐美研','嘉庭五金','電梓鎖體驗館','快照相館','男仕理髮','明弈文理補習班','茗月圓豬腸冬粉','貝麗義式餐廳','傻圓外迷你鍋','洋揚剪髮','鹽水雞甘蔗雞','斯碧卡手作太空飲品','心高橋藥局','莉山水果店','薇三髮廊','文誠教育','森霖幼兒園','麥可義大利麵燉飯','佳潤齋茶藝術文化','麗芯電腦文理補習班','阿洛斯咖啡','舒店手作鍋物','嘟抄手','鷗之香美食坊','耶球棒壘用品','可莉可頌','力昌眼鏡','鈺鈺町便當','卓悅美語','田來春','龐爺爺文具玩具','亞瑪哈機車排檢','禮髮120','佰隆建材五金','自助洗衣','苞果甜點','登鹿食堂','狀元燒肉刈包歡樂夠特大牛排','吃虹雞肉','頂邦實業有限公司','仙廚房','幸馥滷味','姜記古早味豬腳','越南小吃','珍飽健康流食坊','TOKO絲莉安蒂','三明治','七三七蒙女鞋','好來屋娃娃園','揉屋冰品','湯一斤拉麵','開欣涼麵','烏濃茶飲','七三柒乾拌麵','泳和豆漿','昭境中醫','柒柒潤餅刈包','濟淵棠中醫診所','柒三柒刀削麵','美好食光早午餐','南洋叢霖','彰畫肉圓臭豆腐','勝慶棉被寢具','柒三柒炒米粉','水果大旺','池尚木片便當','古灶味麻油豬肝麵線','阿和豬腸冬粉','力才牙醫診所','市壹布行','誠記東山鴨頭','拓普手機配件','珍好味香炸雞','莊佳班麻油雞','勤韻音樂','菜老師蔬食便當','生活館五金百貨','夠夠騎換電站','匯峰汽車服務中心','文芯牙醫','阿益蔬果','荳點','環杉健康素食','圓大藥局','阿芹水餃','雞達雞排茶飲','江楠生活百貨','霖俊民牙醫','佑康中醫診所','牛尚野牛肉麵','花物記事','手工皂方','富慷文德藥局','楊光自助餐','大平油漆行','冬港生魚片','大耀家電維修','肉杯杯茶飲'].includes(name);
       const lettering={
+        '揚達空調工程':'#163783',
+        '保群水電行':'#ffdc63',
         '新吉也烤肉飯':'#b72019',
         '鑫邸售屋':'#ffdc63',
         '仙肉湯包':'#163783',
@@ -73014,7 +73321,7 @@ function buildNeihu(V, opt = {}) {
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
     // 同棟的其他牆面也會跟著改高。保留舊的直招序號，避免後面街區整排換店。
-    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc](?:9[34567]|103|106|110)F/.test(f.ref.trim));
+    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc](?:9[34567]|103|106|110|115)F/.test(f.ref.trim));
     const ov = b.observedLevels && !school ? {fl:b.observedLevels} : b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
       street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz) ||
       (b.blockFaces ? {fl:clamp(b.blockLevels||b.f,1,18)} : null);
@@ -73134,7 +73441,7 @@ function buildNeihu(V, opt = {}) {
         block.shops?.forEach((id,j,slots)=>{
           if (id==null) return;
           const [,,name,kind]=NH_EXTRA_SHOPS[id], span=L/slots.length,w=Lc/slots.length,u=(j+.5)*span;
-          const display=/^[abc](?:106|110)F/.test(trim) ? nhEntryWall(G,trim) : G;
+          const display=/^[abc](?:106|110|115)F/.test(trim) ? nhEntryWall(G,trim) : G;
           nhStoreBay(display,(j+.5)*w,w,gh,kind,id);
           if (trim==='mall' || trim==='burger')
             nhWende(bay(F,j,slots.length),bay(G,j,slots.length),gh,top,bf,name);
@@ -73174,7 +73481,7 @@ function buildNeihu(V, opt = {}) {
       }
       // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
       // 低房原先按後面的大樓分到兩個直招序號。保留序號，避免整條街後續店名跟著換。
-      const signFloors=block?.ref?.trim==='c106F927x0' ? 13 : surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110)F/.test(block.ref.trim)
+      const signFloors=block?.ref?.trim==='c106F927x0' ? 13 : surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115)F/.test(block.ref.trim)
         ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && (block?.ref?.reserve || !(bi===285 && i===25) && !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
@@ -109658,7 +109965,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 115; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 116; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
