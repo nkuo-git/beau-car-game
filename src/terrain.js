@@ -69,6 +69,8 @@ function createRide(o) {
   const W = S.spec.wheels, susp = typeof S.spec.susp === 'function' ? S.spec.susp : null;
   const cls = P.offroad ? (susp ? 'monster' : 'offroad') : 'road', C = CLS[cls], TAB = SURF[cls];
   const always = cls !== 'road'; // 越野車：村子裡也照這個算（懸吊、四輪轉向）；一般的車只有開進地形才算
+  const medianAt = world.nhMedianAt;
+  const onMedian = [false,false,false,false];
   const hasH = typeof world.heightAt === 'function';
   const xH = typeof o.extraH === 'function' ? o.extraH : null; // 第 7 批（輾扁）：臨時多出來的高度（怪獸卡車開上去的東西：crush.js 的墊子）
   const H = hasH ? (xH ? (x, z) => world.heightAt(x, z) + xH(x, z) : (x, z) => world.heightAt(x, z)) : xH ? (x, z) => xH(x, z) : () => 0;
@@ -97,8 +99,12 @@ function createRide(o) {
   // 輪子底下的地面（輪胎的圓碰到的最高點，換算成輪子最低點的高度）
   function ground(i, c, s) {
     const wx = st.x + c * X[i] + s * Z[i], wz = st.z - s * X[i] + c * Z[i];
-    let g = -Infinity;
-    for (const [d, dz, drop] of FT[i]) { const v = H(wx + c * d + s * dz, wz - s * d + c * dz) - drop; if (v > g) g = v; }
+    let g = -Infinity, gx, gz;
+    for (const [d, dz, drop] of FT[i]) {
+      const x = wx + c * d + s * dz, z = wz - s * d + c * dz, v = H(x,z) - drop;
+      if (v > g) { g = v; gx = x; gz = z; }
+    }
+    onMedian[i] = !!(medianAt && g > 0 && g <= .27 && medianAt(gx,gz) > 0);
     return g;
   }
   function setFromGround() { // 照地面擺好（teleport、剛開進地形）
@@ -134,7 +140,8 @@ function createRide(o) {
     let fs = 0, mp = 0, mr = 0, nw = 0, td = 0; pen = 0;
     for (let i = 0; i < 4; i++) {
       const g = ground(i, c, s);
-      GD[i] = first ? 0 : clamp((g - G4[i]) / h, -15, 15); G4[i] = g; // 地面往上的速度（石頭的邊、跳台口）：最多 15 m/s（車子突然轉向、換位置不會被彈飛）
+      // 低路緣可壓過。保留完整高度修正，限制往上的衝量，避免把直立邊當成跳台。
+      GD[i] = first ? 0 : clamp((g - G4[i]) / h, -15, onMedian[i] ? 1.1 : 15); G4[i] = g; // 地面往上的速度（石頭的邊、跳台口）：最多 15 m/s（車子突然轉向、換位置不會被彈飛）
       const a = X[i] - xc, sv = g - (R.y + a * sp - Z[i] * sr), vI = R.vy + a * R.pv - Z[i] * R.rv;
       SV[i] = sv; if (sv - C.up > pen) pen = sv - C.up;
       if (sv > -C.down) { const f = clamp(KS * (sv + C0) + DS * (GD[i] - vI), 0, FMAX); F[i] = f; fs += f; mp += f * a; mr -= f * Z[i]; nw++; if (GD[i] - vI > td) td = GD[i] - vI; } else F[i] = 0;
@@ -142,10 +149,11 @@ function createRide(o) {
     // 底盤碰到地（石頭、坡的頂點）：推上去、磨地變慢
     let nc = 0, scr = 0;
     for (let j = 0; j < CH.length; j++) {
-      const [x, zz, cl] = CH[j], gh = H(st.x + c * x + s * zz, st.z - s * x + c * zz);
-      CGd[j] = first ? 0 : clamp((gh - CG[j]) / h, -15, 15); CG[j] = gh;
+      const [x, zz, cl] = CH[j], gx = st.x + c * x + s * zz, gz = st.z - s * x + c * zz, gh = H(gx,gz);
+      const curb = medianAt && gh > 0 && gh <= .27 && medianAt(gx,gz) > 0;
+      CGd[j] = first ? 0 : clamp((gh - CG[j]) / h, -15, curb ? 1.1 : 15); CG[j] = gh;
       const e = gh - (R.y + (x - xc) * sp - zz * sr + cl);
-      if (e > 0) { nc++; scr += 4 + 10 * e; pen = Math.max(pen, e); }
+      if (e > 0) { nc++; scr += curb ? 1.4 : 4 + 10 * e; pen = Math.max(pen, e); }
     }
     first = false;
     const wasAir = air;
@@ -216,6 +224,14 @@ function createRide(o) {
     k.lat = air ? 1e-3 : sf.lat * clamp(cA, 0.25, 1.1); // 飛的時候不是 0：drive.js 過彎那裡要除以它（0÷0 車子會不見）
     k.slope = air || nw === 0 ? 0 : -G * Math.sin(pg) * Math.min(1, nw / 2);
     k.scrape = Math.min(12, scr) * clamp(Math.abs(st.v) / 4, 0.1, 1); // 底盤磨地：快的時候磨很兇，慢慢爬只磨一點
+    // 內湖分隔島窄於車長，逐輪算滾動阻力。低速減輕，讓車能從島上起步、倒車。
+    if (medianAt && !air) {
+      let wheels = 0;
+      for (let i = 0; i < 4; i++) {
+        if (F[i] && onMedian[i]) wheels += Math.min(1, G4[i] / .12);
+      }
+      k.scrape += wheels * Math.min(1.45, Math.abs(st.v) * 0.2);
+    }
     if (susp) { const r4 = clamp(1 - (Math.abs(st.v) - 4) / 12, 0, 1); k.ws = 1 + r4; k.pivot = (r4 * xfA + xrA) / (1 + r4); } // 怪獸卡車：慢的時候後輪反向轉（原地迴轉），快了只有前輪
     else { k.ws = 1; k.pivot = info.xr; }
     // 一般的車開出地形、停穩了：交回給 drive.js（完全照舊）

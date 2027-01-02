@@ -32,13 +32,13 @@ import { nhLaneSigns } from './nhsigns.js';
 import { NH_EXTRA_SHOPS, nhStoreBay } from './nhstores.js';
 import { nhFronts, NH_ROWS, NH_SIGNS } from './nhfronts.js';
 import { nhStreetPrep, nhStreetBuild, NH_STREET_TEXT } from './nhstreet.js'; // 第 72 批：內湖的街景（江南街、內湖路、環山路）
-import { MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN } from './mrt.js'; // 第 78 批：捷運站（mrt.js 蓋；這裡只留軌道、隔音牆）
+import { MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN, gqMedianHeight } from './mrt.js'; // 第 78 批：捷運站（mrt.js 蓋；這裡只留軌道、隔音牆）
 import { vdNear, VD_PATH, vdEndDist, VD_REST, inRest, VD_TEXT } from './viaduct.js';
 import { REST_TEXT } from './vdrest.js'; import { VDS_TEXT } from './vdsign.js'; // 第 92 批：休息站的字 // 第 91 批：高架橋下面的房子不蓋；下來的那條巷子不封起來
 const NH_MRT_V2 = true; // 第 78 批：車站、出入口、站名牌交給 mrt.js（false＝以前畫上去的站房）
 
 // 打包（build-art.mjs、build-app.mjs）：整個包在一個函式裡，只露出下面這些名字
-export const { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP } = (() => {
+export const { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP, nhRoadStroke } = (() => {
 const TAU = Math.PI * 2;
 // 第 92 批：交流道下去的大馬路（buildNeihu 一開始把這幾條路變寬）：[路的號碼, 名字（對不上就不改）]
 const NH_BIG = [[67, '成功路二段456巷'], [60, '陽光街'], [4, '文德路208巷']], NH_BIG_W = 21, NH_BIG_SW = 3.6;
@@ -974,6 +974,84 @@ class Geo { // 長得很快的陣列：位置、uv、顏色（0–255）、貼�
 const col255 = (hex) => { const c = new THREE.Color(hex); return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]; }; // 線性的顏色（跟材質的 color 一樣）
 const shade = (c, k) => [Math.min(255, Math.round(c[0] * k)), Math.min(255, Math.round(c[1] * k)), Math.min(255, Math.round(c[2] * k))];
 
+// 先沿原路里程裁掉路口，再偏移到標線。左右邊各自取圓角，內彎不會因
+// 路半寬大於轉彎半徑而折回。相鄰兩段用同一個斷面，跨網格也沒有縫。
+function roadSlice(P, off, lo, hi) {
+  const out = [];
+  let s = 0;
+  for (let i=1; i<P.length && s<hi; i++) {
+    const a=P[i-1], b=P[i], dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
+    if (len < 1e-6) continue;
+    if (s+len > lo) {
+      const at = d => {
+        const t=d/len, offset=Array.isArray(off) ? off[i-1]+(off[i]-off[i-1])*t : off;
+        return [a[0]+dx*t, a[1]+dz*t, offset];
+      };
+      if (!out.length) out.push(at(Math.max(0,lo-s)));
+      out.push(at(Math.min(len,hi-s)));
+    }
+    s += len;
+  }
+  return out;
+}
+function roadDir(a,b) {
+  const x=b[0]-a[0], z=b[1]-a[1], len=Math.hypot(x,z);
+  return [x/(len||1), z/(len||1), len];
+}
+function roadJoin(P,i) {
+  const a=i ? roadDir(P[i-1],P[i]) : roadDir(P[0],P[1]);
+  const b=i+1<P.length ? roadDir(P[i],P[i+1]) : a;
+  const k=1/Math.max(.5,1+a[0]*b[0]+a[1]*b[1]);
+  return [-(a[1]+b[1])*k,(a[0]+b[0])*k];
+}
+function roundRoad(controls, fill) {
+  const points=[controls[0]];
+  for (let i=1; i<controls.length-1; i++) {
+    const p=controls[i], a=roadDir(controls[i-1],p), b=roadDir(p,controls[i+1]);
+    const angle=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);
+    if (Math.abs(angle)<.025 || Math.abs(angle)>3.1) { points.push(p); continue; }
+    const tan=Math.tan(angle/2), radius=angle*(p[2] || 0)<0 ? Math.max(2,Math.abs(p[2])) : 1.8;
+    const cut=Math.min(.49*a[2],.49*b[2],radius*Math.abs(tan)), r=cut/tan;
+    const x=p[0]-cut*a[0], z=p[1]-cut*a[1], n=Math.ceil(Math.abs(angle)/.095);
+    for (let j=0; j<=n; j++) {
+      const t=angle*j/n, along=r*Math.sin(t), across=r*(1-Math.cos(t));
+      const q=[x+a[0]*along-a[1]*across,z+a[1]*along+a[0]*across];
+      if (j && fill) fill(i,points[points.length-1],q);
+      points.push(q);
+    }
+  }
+  points.push(controls[controls.length-1]);
+  return points;
+}
+function nhRoadStroke(path, w, dash, gap, phase, emit, fill) {
+  if (path.length<2) return;
+  const controls = path.map(([x,z,offset],i) => {
+    const [nx,nz]=roadJoin(path,i);
+    return [x+nx*offset,z+nz*offset,offset];
+  });
+  const points=w>.6 ? controls : roundRoad(controls,fill); // 停止線是橫向寬條
+  const rows=points.map(([x,z],i) => {
+    const [nx,nz]=roadJoin(points,i), h=w/2;
+    return [[x-nx*h,z-nz*h],[x+nx*h,z+nz*h]];
+  });
+  let s=phase;
+  for (let i=1; i<rows.length; i++) {
+    const a=rows[i-1], b=rows[i], len=roadDir(points[i-1],points[i])[2];
+    if (len<1e-7) continue;
+    if (!dash) emit(a[0],b[0],b[1],a[1]);
+    else {
+      // 以整條線的距離決定虛線相位。彎中一段虛線可能橫跨好幾個斷面。
+      const at=(j,t)=>[a[j][0]+(b[j][0]-a[j][0])*t,a[j][1]+(b[j][1]-a[j][1])*t];
+      const period=dash+gap;
+      for (let start=Math.floor(s/period)*period; start<s+len; start+=period) {
+        const lo=Math.max(0,(start-s)/len), hi=Math.min(1,(start+dash-s)/len);
+        if (hi>lo) emit(at(0,lo),at(0,hi),at(1,hi),at(1,lo));
+      }
+    }
+    s+=len;
+  }
+}
+
 function buildNeihu(V, opt = {}) {
   const T0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const aniso = opt.renderer ? Math.min(8, opt.renderer.capabilities.getMaxAnisotropy()) : 4;
@@ -1204,6 +1282,7 @@ function buildNeihu(V, opt = {}) {
   }
   // 先替換臨街的舊輪廓，讓小地圖、路邊物件和碰撞都讀到同一排新房子。
   const jnPlates = [], jnSides = [], jnMenus = [], jnDiscs = [];
+  const jiangnanShops = [];
   function placeRows() {
     const rows = JN_ROWS.map(([a,b,depth,f,style,shops])=>{
       const {pt,L,ux,uz}=facade(null,a,b);
@@ -1466,7 +1545,11 @@ function buildNeihu(V, opt = {}) {
         continue;
       }
       if(name) {
-        if (b.jn) district.signed++;
+        if (b.jn) {
+          district.signed++;
+          const [x,z]=pt(u,0);
+          jiangnanShops.push({name,x,z,nx:uz,nz:-ux,width:w});
+        }
         const signStart=g.ni;
         box(u,.69,w-.04,1.36,2.88,3.93,trim);
         const [x,z]=pt(u,1.39);
@@ -1921,6 +2004,16 @@ function buildNeihu(V, opt = {}) {
   { let nk = 0; if (KO.length) N.bld.forEach((b) => { if (!b.lm && b.P && mrtHits(KO, b.P)) { b.mrt = true; nk++; } }); N.mrtGone = nk; N.mrtIn = KO.length ? (x, z) => mrtHits(KO, [[x, z]]) : null; } { const mi = N.mrtIn; if (typeof vdNear === 'function') N.mrtIn = (x, z) => (mi ? mi(x, z) : false) || vdNear(x, z, 2) || N.inBig(x, z, 0.4); } // 第 92 批：高架橋、交流道下面不放樹、路燈、招牌、機車（交流道低低的，會穿過去） // 第 80 批（Nick「可把會與捷運站重疊的房子去除」）：跟捷運站重疊的房子不蓋
   { let nv = 0; if (typeof vdNear === 'function') N.bld.forEach((b) => { if (b.lm || b.mrt || !b.P) return; const P = b.P; let hit = false; for (let i = 0; i < P.length && !hit; i++) { const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), m = Math.max(1, Math.ceil(L / 3)); for (let j = 0; j <= m && !hit; j++) hit = vdNear(a[0] + ((c[0] - a[0]) * j) / m, a[1] + ((c[1] - a[1]) * j) / m, 3); } if (hit) { b.mrt = true; nv++; } }); N.vdGone = nv; } // 第 91 批：被圓環高架橋（往內湖那段）蓋到的房子不蓋
   // 港墘路口四塊三角綠地。沿用資料裡的弧形道路，不移動跨過路口的軌道。
+  const trafficIslands = N.areas.filter(a => a.t === 'park' &&
+    a.P.every(([x,z]) => Math.hypot(x-613,z-1110) < 54));
+  // 從直線段中點閉合，第一個轉角也會切圓。路緣、草地、輪胎共用同一路徑。
+  for (const island of trafficIslands) {
+    const P=island.P, a=P[0], b=P[P.length-1], mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const outline=roundRoad([mid,...P,mid]);
+    island.outline=outline.slice(0,-1);
+    const xs=P.map(p=>p[0]), zs=P.map(p=>p[1]);
+    island.bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
+  }
   function gangqianCorners() {
     const pale=[218,216,204], ink=[41,49,58], glass=[66,86,99], concrete=[170,170,166],
       brick=[164,87,65], blue=[28,51,100], silver=[185,193,194];
@@ -2069,13 +2162,22 @@ function buildNeihu(V, opt = {}) {
       cylG(site,x+7.35*k,z,.037,14,30,ink,4);
     }
     // 路口的四個交通島。沿綠地原有邊界畫紅線，向內退兩排修剪過的花叢。
-    for(const {t,P} of N.areas) {
-      if(t!=='park' || !P.every(([x,z])=>Math.hypot(x-613,z-1110)<54)) continue;
-      const g=bank('wall',...P[0],TB);
+    for(const {P,outline} of trafficIslands) {
+      const g=bank('wall',...P[0],TB), uv=[[.3,.3],[.7,.3],[.7,.7],[.3,.7]];
+      const path=outline.concat([outline[0]]);
+      const curb=path.map(([x,z],i)=>{
+        const [nx,nz]=roadJoin(path,i);
+        return (d,y)=>[x-nx*d,y,z-nz*d];
+      });
+      for(let i=1;i<curb.length;i++) {
+        const a=curb[i-1], b=curb[i], grey=[183,174,160], red=[196,47,40];
+        quad3(g,[a(.2,.035),a(.2,.09),b(.2,.09),b(.2,.035)],uv,20,grey);
+        quad3(g,[a(.2,.09),a(.2,.17),b(.2,.17),b(.2,.09)],uv,20,red);
+        quad3(g,[a(.2,.17),a(.05,.17),b(.05,.17),b(.2,.17)],uv,20,red);
+        quad3(g,[a(.05,.17),a(-.19,.16),b(-.19,.16),b(.05,.17)],uv,20,grey);
+      }
       for(let i=0;i<P.length;i++) {
         const F=facade(g,P[i],P[(i+1)%P.length]), m=F.L/2;
-        F.box(m,0,F.L+.09,.39,.035,.16,[183,174,160]);
-        F.box(m,.13,F.L+.09,.15,.09,.172,[196,47,40]);
         if(F.L<16) continue;
         const n=Math.floor((F.L-8)/1.2);
         for(let j=0;j<n;j++) {
@@ -2648,32 +2750,99 @@ function buildNeihu(V, opt = {}) {
     }
   }
   function disc(gk, x, z, r, y, c, uvS, seg = 12) { const g = bank(gk, x, z, TG); g.grow(seg + 1, seg * 3); const k = g.v; g.vert(x, y, z, x / uvS, -z / uvS, c[0], c[1], c[2], 0); for (let i = 0; i < seg; i++) { const a = (i / seg) * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; g.vert(px, y, pz, px / uvS, -pz / uvS, c[0], c[1], c[2], 0); } for (let i = 0; i < seg; i++) g.tri(k, k + 1 + ((i + 1) % seg), k + 1 + i); }
+  // 折線外側的扇形柏油。兩條線段只補夾角，不必在每個取樣點疊一整個圓。
+  function asphaltFan(center,a,b,c) {
+    const [x,z]=center, g=bank('road',x,z,TG);
+    const cross=(a[0]-x)*(b[1]-z)-(b[0]-x)*(a[1]-z);
+    g.grow(3,3);
+    const k=g.v;
+    for (const [u,v] of [center,a,b]) g.vert(u,.03,v,u/8,-v/8,c[0],c[1],c[2],0);
+    if (cross<0) g.tri(k,k+1,k+2); else g.tri(k,k+2,k+1);
+  }
+  function outsideBend(P,i,r,c) {
+    const p=P[i], a=roadDir(P[i-1],p), b=roadDir(p,P[i+1]);
+    const angle=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);
+    if (Math.abs(angle)<1e-6) return;
+    const start=Math.atan2(a[1],a[0])-Math.sign(angle)*Math.PI/2;
+    const n=Math.ceil(Math.abs(angle)/.095);
+    let prev;
+    for (let j=0;j<=n;j++) {
+      const t=start+angle*j/n, q=[p[0]+r*Math.cos(t),p[1]+r*Math.sin(t)];
+      if (j) asphaltFan(p,prev,q,c);
+      prev=q;
+    }
+  }
   const rpts = (r) => r.n.map((i) => [nx(i), nz(i)]);
   for (const r of N.roads) {
     const P = rpts(r), cA = r.cls <= 2 ? ASPH : ASPH2;
     strip('road', P, r.w, 0.03, cA, 8, TG);
-    for (let i = 0; i < r.n.length; i++) { const ni = r.n[i]; if (deg[ni] >= 2) disc('road', nx(ni), nz(ni), (i === 0 || i === r.n.length - 1) && deg[ni] === 1 ? r.w / 2 : Math.max(r.w / 2, deg[ni] >= 3 ? jR[ni] - r.sw * 0.6 : r.w / 2), 0.03, cA, 8, deg[ni] >= 3 ? 16 : 10); }
+    for (let i=0;i<r.n.length;i++) {
+      const ni=r.n[i];
+      if (deg[ni]>=3) disc('road',...P[i],Math.max(r.w/2,jR[ni]-r.sw*.6),.03,cA,8,24);
+      else if (i>0 && i<P.length-1) outsideBend(P,i,r.w/2,cA);
+      else if (deg[ni]===2) disc('road',...P[i],r.w/2,.03,cA,8,32);
+    }
     if (r.sw > 0) { strip('walk', P, r.w + 2 * r.sw, 0.022, WHITE, 2, TG); for (const ni of r.n) disc('walk', nx(ni), nz(ni), r.w / 2 + r.sw, 0.022, WHITE, 2, 12); }
   }
   // 聯外道路（柏油、兩邊護欄）
   const LKP = [[LINK_J[0], 110], ...LK.pts.slice(1)]; // 越野車場的水泥路（寬 6、z 109 以北轉東）那段不疊：z 110 以南才鋪；接口那塊低一點點（水泥路蓋在上面）
   strip('road', LKP, [LK.w[0], ...LK.w.slice(1)], 0.03, ASPH, 8, TG); strip('road', [LINK_J, [LINK_J[0], 111]], [LK.w[0], LK.w[0]], 0.008, ASPH, 8, TG);
+  // 補聯外道路每個轉角外側的柏油，避免彎道上的白線底下露出草地。
+  for (let i=1; i<LKP.length-1; i++) outsideBend(LKP,i,LK.w[i]/2,ASPH);
   // ---- 標線 ----
   const YEL = col255('#f2c230'), WHT = [242, 242, 238], RED = [200, 40, 32];
-  function line(P, off, w, y, c, dash, gap, t0, t1) { // 沿著折線、往右 off 公尺、寬 w；dash＝0 實線
-    let s0 = 0;
-    for (let i = 1; i < P.length; i++) {
-      const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) { continue; }
-      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, vx = -uz, vz = ux, lo = Math.max(0, t0 - s0), hi = Math.min(L, t1 - s0);
-      if (hi > lo) {
-        const pieces = [];
-        if (!dash) pieces.push([lo, hi]); else { const per = dash + gap; let s = Math.ceil((s0 + lo) / per) * per - s0; for (; s < hi; s += per) { const e = Math.min(hi, s + dash); if (e > Math.max(s, lo)) pieces.push([Math.max(s, lo), e]); } }
-        const g = bank('paint', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, TG);
-        for (const [p0, p1] of pieces) { g.grow(4, 6); const k = g.v, A = [a[0] + ux * p0 + vx * off, a[1] + uz * p0 + vz * off], B = [a[0] + ux * p1 + vx * off, a[1] + uz * p1 + vz * off], hw = w / 2;
-          for (const [x, z] of [[A[0] - vx * hw, A[1] - vz * hw], [B[0] - vx * hw, B[1] - vz * hw], [B[0] + vx * hw, B[1] + vz * hw], [A[0] + vx * hw, A[1] + vz * hw]]) g.vert(x, y, z, 0, 0, c[0], c[1], c[2], 0);
-          g.tri(k, k + 2, k + 1); g.tri(k, k + 3, k + 2); }
+  function paintPath(path,w,y,c,dash=0,gap=0,phase=0,paving=null) {
+    nhRoadStroke(path,w,dash,gap,phase,(a,b,d,e) => {
+      const g=bank('paint',(a[0]+b[0])/2,(a[1]+b[1])/2,TG);
+      g.grow(4,6);
+      const k=g.v;
+      for (const [x,z] of [a,b,d,e]) g.vert(x,y,z,0,0,c[0],c[1],c[2],0);
+      g.tri(k,k+2,k+1); g.tri(k,k+3,k+2);
+    },paving && ((i,a,b)=>asphaltFan(path[i],a,b,paving))); // 內彎切圓後白線下方也要有柏油
+  }
+  function line(P,off,w,y,c,dash,gap,t0,t1) {
+    paintPath(roadSlice(P,off,t0,t1),w,y,c,dash,gap,t0);
+  }
+  // 同一條街可能拆成好幾條 way。只合併二岔接點，真正的路口保留停止線和開口。
+  const edges=[], ends=new Map();
+  function edgePair(P,ia,ib,d,w,c,t0,t1,paving) {
+    const edge={path:roadSlice(P,d,t0,t1),ia,ib,w,c,paving};
+    if (edge.path.length<2) return;
+    edges.push(edge);
+    for (const id of [ia,ib]) if (deg[id]===2) {
+      if (!ends.has(id)) ends.set(id,[]);
+      ends.get(id).push(edge);
+    }
+  }
+  function paintEdges() {
+    for (const e of edges) {
+      if (e.used) continue;
+      e.used=true;
+      const path=e.path;
+      for (let id of [e.ib,e.ia]) {
+        while (ends.has(id)) {
+          const next=ends.get(id).find(q=>!q.used && q.c===e.c);
+          if (!next) break;
+          next.used=true;
+          const q=next.path;
+          if (next.ib===id) q.reverse();
+          id=next.ia===id ? next.ib : next.ia;
+          // 寬窄路銜接時在寬的一側漸縮，接點不伸出窄路。
+          const a=path[path.length-1], b=q[0], diff=a[2]-b[2];
+          if (diff) {
+            const [dx,dz,len]=roadDir(a,diff>0 ? path[path.length-2] : q[1]);
+            const l=Math.min(len*.65,Math.max(3,Math.abs(diff)*2.5));
+            const taper=[a[0]+dx*l,a[1]+dz*l,Math.max(a[2],b[2])];
+            if (diff>0) path.splice(path.length-1,0,taper);
+            else q.splice(1,0,taper);
+            a[2]=Math.min(a[2],b[2]);
+          }
+          path.push(...q.slice(1));
+        }
+        path.reverse();
       }
-      s0 += L;
+      paintPath(path,e.w,.05,e.c,0,0,0,e.paving);
+      paintPath(path.map(([x,z,d])=>[x,z,-d]),e.w,.05,e.c,0,0,0,e.paving);
     }
   }
   const plen = (P) => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; };
@@ -2686,8 +2855,8 @@ function buildNeihu(V, opt = {}) {
       else if (w0 >= 6.4) line(P, 0, 0.12, y, YEL, 4, 6, t0, t1);
       const lanes = Math.floor((w0 / 2 - 0.5) / 3.1); for (let k = 1; k < lanes; k++) for (const s of [-1, 1]) line(P, s * k * (hw / lanes), 0.12, y, WHT, 4, 6, t0, t1);
     } else { const lanes = Math.max(1, Math.floor((w0 - 0.6) / 3.1)); for (let k = 1; k < lanes; k++) line(P, -hw + (k * r.w) / lanes, 0.12, y, WHT, 4, 6, t0, t1); }
-    if (r.cls <= 3) { line(P, -hw + 0.3, 0.15, y, WHT, 0, 0, t0, t1); line(P, hw - 0.3, 0.15, y, WHT, 0, 0, t0, t1); }
-    else if (w0 >= 4.5 && hh(ri, 1) < 0.55) { const c = hh(ri, 2) < 0.7 ? RED : YEL; line(P, -hw + 0.25, 0.12, y, c, 0, 0, t0, t1); line(P, hw - 0.25, 0.12, y, c, 0, 0, t0, t1); } // 紅線（不能停車）
+    if (r.cls <= 3) edgePair(P,ia,ib,hw-.3,.15,WHT,t0,t1,r.cls<=2 ? ASPH : ASPH2);
+    else if (w0 >= 4.5 && hh(ri,1)<.55) edgePair(P,ia,ib,hw-.25,.12,hh(ri,2)<.7 ? RED : YEL,t0,t1,ASPH2);
     // 停止線（大路口前面，自己這個方向那半邊）
     if (r.cls <= 3) for (const [end, ni] of [[1, ib], [0, ia]]) {
       if (deg[ni] < 3) continue; if (r.ow === 1 && !end) continue; if (r.ow === -1 && end) continue;
@@ -2695,6 +2864,7 @@ function buildNeihu(V, opt = {}) {
       const lo = end ? from : -to, hi = end ? to : -from; line(P, (lo + hi) / 2, hi - lo, y, WHT, 0, 0, s - 0.25, s + 0.25);
     }
   });
+  paintEdges();
   // 江南街兩處巷口的黃網線，行穿線留在網線外。
   for(const [x,z,ang] of [[580,1415.4,-.56],[625,1386.8,-.68]]) {
     const c=Math.cos(ang), s=Math.sin(ang);
@@ -2711,7 +2881,13 @@ function buildNeihu(V, opt = {}) {
     }
   }
   // 聯外道路的標線
-  { const P = LKP, L = plen(P), Ls = plen(LKP.slice(0, LK.nS + 1)); line(P, -0.13, 0.13, 0.05, YEL, 0, 0, 6, L - 20); line(P, 0.13, 0.13, 0.05, YEL, 0, 0, 6, L - 20); line(P, -6.45, 0.15, 0.05, WHT, 0, 0, 6, Ls); line(P, 6.45, 0.15, 0.05, WHT, 0, 0, 6, Ls); }
+  {
+    const L=plen(LKP);
+    for (const side of [-1,1]) {
+      line(LKP,side*.13,.13,.05,YEL,0,0,6,L-20);
+      paintPath(roadSlice(LKP,LK.w.map(w=>side*(w/2-.3)),6,L),.15,.05,WHT,0,0,0,ASPH);
+    }
+  }
   // 斑馬線
   for (const c of N.cross) {
     const ux = Math.cos(c.ang), uz = Math.sin(c.ang), vx = -uz, vz = ux, n = Math.max(3, Math.floor((c.w - 0.6) / 1.0)), g = bank('paint', c.p[0], c.p[1], TG);
@@ -2743,7 +2919,7 @@ function buildNeihu(V, opt = {}) {
     if (schoolGround.length && mrtHits(schoolGround, [[cx,cz]])) continue;
     if (areaOut(a)) continue; // 第 27 批：跑出山的格子外面的（河濱公園一路到 x −2664）：外面是海，不鋪
     if (LMSKIP.some((q) => Math.hypot(q[0] - cx, q[1] - cz) < 2.5)) continue;
-    flatPoly(bank('area', cx, cz, TG), a.P, AY[a.t] || 0.01, 4, AC[a.t] || WHITE); }
+    flatPoly(bank('area', cx, cz, TG), a.outline || a.P, a.outline ? 0.15 : AY[a.t] || 0.01, 4, AC[a.t] || WHITE); }
 
   // ==== 山的網格：x 西邊 600、東邊 700 公尺外，z 北邊 850、南邊 600 公尺外；格線對齊「邊外 12 公尺」那一圈（裡面不要）；
   //      世界本來的草地上（worldGround）平的格子不畫（草地已經有了），山腳平的點壓低 6 公分（草地蓋過去，不會閃）====
@@ -3798,7 +3974,7 @@ function buildNeihu(V, opt = {}) {
   let nSkipT = 0;
   for (const [x, z, s] of N.trees) { if (inGate(x,z) || NS.noTree(x, z) || (N.mrtIn && N.mrtIn(x, z))) { nSkipT++; continue; } addTree(x, 0, z, s); if (inBox(x, z)) { const c = { t: 'circle', x, z, r: 0.25, h: 3, tk: Math.floor((x - AX) / TT) + ',' + Math.floor((z - AZ) / TT), ti: treeTiles.get(Math.floor((x - AX) / TT) + ',' + Math.floor((z - AZ) / TT)).length / 4 - 1 }; colliders.push(c); treeCols.push(c); } }
   // 第 72 批：路邊的東西（機車、停著的車、大王椰子、路燈、公車亭、紅綠燈、變電箱、圍牆、擋土牆、工地、路牌、腳踏車站、燈箱招牌）；要在 signMesh 做出來以前（工地的「施工」牌用 plate）
-  const NSB = nhStreetBuild({ S: NS, N, nx, nz, deg, jR, bank, boxG, wallQ, quad3, flatPoly, colliders, addTree, TB, TG, inBox, cv, fitFont, mats, aniso, Geo, workUV: SA.uv['b' + bIdx((b) => b.t === 'work')], GB, roadAt, AX, AZ, names: D.names, plate, shopPlate, shopUV: () => shopUV(shopN++) }); // 第 76 批：三條街的燈箱六成用每家店自己的招牌
+  const NSB = nhStreetBuild({ S: NS, N, nx, nz, deg, jR, bank, boxG, cylG, wallQ, quad3, flatPoly, colliders, addTree, TB, TG, inBox, cv, fitFont, mats, aniso, Geo, workUV: SA.uv['b' + bIdx((b) => b.t === 'work')], GB, roadAt, AX, AZ, names: D.names, plate, shopPlate, shopUV: () => shopUV(shopN++) }); // 第 76 批：三條街的燈箱六成用每家店自己的招牌
   const signMesh = new THREE.Mesh(sg.geometry(), mats.sign); signMesh.name = 'nh-signs'; signMesh.matrixAutoUpdate = false;
   const shopMesh = new THREE.Mesh(shg.geometry(), mats.shop); shopMesh.name = 'nh-shops'; shopMesh.matrixAutoUpdate = false; // 第 76 批：店的招牌一個 mesh（跟路名牌一樣）
   { // 山上的樹（遠遠看的）：範圍外面一圈，山腳 4 公尺以上；近的密一點
@@ -3871,6 +4047,53 @@ function buildNeihu(V, opt = {}) {
     if (inBox(x, z, -20)) { const i = Math.floor((x - SX0) / 2), j = Math.floor((z - SZ0) / 2); if (i >= 0 && j >= 0 && i < SNX && j < SNZ) { const k = j * SNX + i; let v = SM[k]; if (v === 255) v = SM[k] = surfCalc(SX0 + (i + 0.5) * 2, SZ0 + (j + 0.5) * 2); return v; } }
     if (inLink(x, z)) return 0;
     return surf0 ? surf0(x, z) : 0;
+  };
+
+  // 站下分隔島與四座交通島。提早開啟懸吊，前輪到路緣前就開始取樣。
+  // 地形每個物理步會問很多次，不使用兩公尺的地面種類快取。
+  const hBase = V.heightAt, tBase = V.terrainAt, nBase = V.normalAt;
+  const inIslandBox = (x,z,b,pad) => x>=b[0]-pad && z>=b[1]-pad && x<=b[2]+pad && z<=b[3]+pad;
+  function nearIsland(x, z) {
+    if (Math.abs(x - 613) < 60 && Math.abs(z - 1110) < 60) {
+      for (const island of trafficIslands) if (inIslandBox(x,z,island.bounds,5)) return true;
+    }
+    if (!station) return false;
+    const dx = x - station.x, dz = z - station.z;
+    if (Math.abs(dx) > 215 || Math.abs(dz) > 215) return false;
+    const u = dx * station.ux + dz * station.uz;
+    return u > -209 && u < 182 && Math.abs(dz * station.ux - dx * station.uz) < 9;
+  }
+  function islandHeight(x, z) {
+    if (!nearIsland(x,z)) return 0;
+    if (station) {
+      const dx = x - station.x, dz = z - station.z;
+      const h = gqMedianHeight(dx * station.ux + dz * station.uz, dz * station.ux - dx * station.uz);
+      if (h) return h;
+    }
+    if (Math.abs(x - 613) > 55 || Math.abs(z - 1110) > 55) return 0;
+    for (const {outline:P,bounds} of trafficIslands) {
+      if (!inIslandBox(x,z,bounds,.4)) continue;
+      if (inPoly(P, x, z)) return 0.15;
+      let d2 = Infinity;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        const a = P[j], b = P[i];
+        d2 = Math.min(d2, segD2(x,z,a[0],a[1],b[0],b[1]));
+      }
+      if (d2 < 0.16) return 0.15 * ss(0.4, 0, Math.sqrt(d2));
+    }
+    return 0;
+  }
+  V.nhMedianAt = islandHeight;
+  V.heightAt = (x,z) => islandHeight(x,z) || (hBase ? hBase(x,z) : 0);
+  V.terrainAt = (x,z) => nearIsland(x,z) || !!(tBase && tBase(x,z));
+  const islandNormal = [0,1,0], up = [0,1,0];
+  V.normalAt = (x,z) => {
+    if (!nearIsland(x,z)) return nBase ? nBase(x,z) : up;
+    const dx = islandHeight(x-.05,z) - islandHeight(x+.05,z);
+    const dz = islandHeight(x,z-.05) - islandHeight(x,z+.05);
+    const length = Math.hypot(dx,.1,dz);
+    islandNormal[0] = dx/length; islandNormal[1] = .1/length; islandNormal[2] = dz/length;
+    return islandNormal;
   };
 
   // ==== 路網、路線（V.route）====
@@ -4042,7 +4265,7 @@ function buildNeihu(V, opt = {}) {
       else { detail?.dispose(); detail=null; }
       return detail;
     }),
-    bridgeY:N.bridgeY, group, info, inside, update, uncull, place, routeTo, roadName, bigSigns,
+    jiangnanShops, bridgeY:N.bridgeY, group, info, inside, update, uncull, place, routeTo, roadName, bigSigns,
     names: D.names, link: LK, destNode, pathTo: (x, z) => pathTo(x, z, destNode), data: N, hillH, inBox,
     roadAt: (x, z) => { const r = roadAt2(x, z); return r ? { d: r.d, w: r.r.w, sw: r.r.sw, nm: r.r.nm >= 0 ? D.names[r.r.nm][0] : '' } : null; }, // 第 78 批：最近的路（離路中線幾公尺、幾寬、人行道）：mrt.js 的柱子不放在車道上
     street: NSB.spots, // 第 72 批：街景的東西在哪裡（測試、截圖）
@@ -4060,5 +4283,5 @@ function buildNeihu(V, opt = {}) {
   return P;
 }
 
-return { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP };
+return { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP, nhRoadStroke };
 })();

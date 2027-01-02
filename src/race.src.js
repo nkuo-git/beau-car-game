@@ -174,7 +174,7 @@ function buildTrack() {
   }) }), dark, dark, dark, dark]); // 有字的那面朝起點（-x）
   banner.position.set(0, 6.2, 0); gantry.add(banner);
   // 路燈（兩邊，每 60 公尺一支）
-  const poleGeo = new THREE.CylinderGeometry(0.09, 0.14, 9, 8); poleGeo.translate(0, 4.5, 0);
+  const poleGeo = new THREE.CylinderGeometry(0.12, 0.12, 9, 12); poleGeo.translate(0, 4.5, 0);
   const lampGeo = new THREE.BoxGeometry(1.4, 0.25, 0.5); lampGeo.translate(0, 9, 0);
   const n = Math.ceil(LEN / 60) * 2, poles = new THREE.InstancedMesh(poleGeo, mat({ color: 0x8d9197, roughness: 0.5, metalness: 0.5 }), n), lamps = new THREE.InstancedMesh(lampGeo, dark, n);
   const m4 = new THREE.Matrix4();

@@ -561,10 +561,11 @@ console.log('  jump button:', JSON.stringify(jbt));
 check(jbt && jbt.above && jbt.n === 1 && jbt.top > 0.4 && jbt.jy === 0, `the 跳 button sits right above 揍 and pressing it jumps once (${JSON.stringify(jbt)})`);
 const fpw = await p.evaluate(() => { const D = window.__D(), w = D.walker, C = w.character; w.setCamera({ mode: 'eye', pitch: 0.2 }); window.__H.step(30);
   const hd = C.bones[5]; hd.updateWorldMatrix(true, false); const sc = new D.dcam.position.constructor(); hd.getWorldScale(sc); D.dcam.updateMatrixWorld();
-  const on = (b) => { const v = C.bones[b].getWorldPosition(D.dcam.position.clone()).project(D.dcam); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; };
-  const r = { vis: C.group.visible, fp: !!C.fpOn, head: +sc.x.toFixed(4), handL: [9, 10, 11, 12].some(on), handR: [16, 17, 18, 19].some(on) }; /* 手腕、手指、指尖、大拇指：有一個在畫面裡 */ w.setCamera({ mode: 'follow' }); window.__H.step(20); r.back = { vis: C.group.visible, fp: !!C.fpOn }; return r; });
-console.log('  first person on foot:', JSON.stringify(fpw));
-check(fpw.vis && fpw.fp && fpw.head < 0.01 && fpw.handL && fpw.handR && fpw.back.vis && !fpw.back.fp, 'first person on foot: your body is drawn with the head folded away and both hands are on screen; back in the follow view the head is back');
+  const arms = () => [7,14].map(i=>C.bones[i].scale.x);
+  const r = { vis:C.group.visible, fp:C.fpOn, head:sc.x, arms:arms() };
+  w.setCamera({mode:'follow'}); window.__H.step(20);
+  r.back = {vis:C.group.visible, fp:C.fpOn, arms:arms()}; return r; });
+check(fpw.vis && fpw.fp && fpw.head < .01 && fpw.arms.every(x=>x<.01) && fpw.back.vis && !fpw.back.fp && fpw.back.arms.every(x=>x===1), '步行第一人稱隱藏雙臂，切回跟隨還原');
 await drawAndShot('2-foot-jump');
 if (process.env.B1_STOP === 'fold') { console.log('B1_STOP=fold: stopping here;', fails.length ? `${fails.length} FAIL` : 'ALL CHECKS OK so far'); await b.close(); srv.close(); process.exit(fails.length ? 1 : 0); } // 只看這一段（第 75 批）
 // 碰撞：後牆、關著的鐵捲門（裡面）、停著的車（GC8）

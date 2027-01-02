@@ -405,12 +405,12 @@ function buildViaduct(V, opts = {}) {
   const lb = qb(false), lampsX = [], lampK = [], GLOW = qb(false);
   { let side = 1;
     for (let s = 20; s < L - 10; s += 40, side = -side) { // 第 94 批：48 → 40 公尺（路寬了）
-      const i = Math.round(s / 2), y = Y[i], base = P3(i, side * (HW - 0.1), y + 1), top = y + 10, arm = P3(i, side * (HW - 2), top), nr = nrmAt(i); // 第 94 批：路變寬：燈高一點、手臂長一點
+      const i = Math.round(s / 2), y = Y[i], base = P3(i, side * (HW - 0.1), y + 1), top = y + 10, nr = nrmAt(i); // 第 94 批：路變寬：燈高一點、手臂長一點
       if (inOther(VD_PATH, base[0], base[2], y, 1.2) || !barOn(VD_PATH, i, side)) continue; // 第 92 批：交流道接在旁邊那段沒有護欄：不放
-      boxAt(lb, base[0], base[2], 0.11, base[1], top, COL.pole);
-      const tip = P3(i, side * (HW - 3.6), top - 0.05); lbar(lb, base[0], base[2], tip[0], tip[2], top - 0.25, top, 0.09, COL.pole);
+      lampTube(lb, base, [base[0],top,base[2]], 0.11, COL.pole);
+      lampTube(lb, [base[0],top-.14,base[2]], P3(i, side * (HW - 4), top-.14), .09, COL.pole);
       const head = P3(i, side * (HW - 4.0), top - 0.3); glowBox(head[0], head[2], top - 0.38, top - 0.18, nr);
-      lampsX.push(head[0], top - 0.4, head[2]); lampK.push(1.4); void arm;
+      lampsX.push(head[0], top - 0.4, head[2]); lampK.push(1.4);
     }
   }
   for (const r of ROADS) { // 交流道：48 公尺一支，右手邊（外面）；接在主線旁邊那段不放
@@ -419,8 +419,8 @@ function buildViaduct(V, opts = {}) {
       const i = Math.round((s / r.L) * (r.n - 1)); if (att(r, i) || !barOn(r, i, 1)) continue;
       const y = r.Y[i], P = (u, yy) => [r.X[i] - r.TZ[i] * u, yy, r.Z[i] + r.TX[i] * u], base = P(RHW - 0.12, y + 1), top = y + 8.5;
       if (inOther(r, base[0], base[2], y, 1.2)) continue;
-      boxAt(lb, base[0], base[2], 0.1, base[1], top, COL.pole);
-      const tip = P(RHW - 2.6, top - 0.05); lbar(lb, base[0], base[2], tip[0], tip[2], top - 0.25, top, 0.08, COL.pole);
+      lampTube(lb, base, [base[0],top,base[2]], 0.1, COL.pole);
+      lampTube(lb, [base[0],top-.14,base[2]], P(RHW - 3, top-.14), .08, COL.pole);
       const head = P(RHW - 3.0, top - 0.3); glowBox(head[0], head[2], top - 0.38, top - 0.18); lampsX.push(head[0], top - 0.4, head[2]); lampK.push(1.2);
     }
   }
@@ -471,7 +471,7 @@ function buildViaduct(V, opts = {}) {
   group.add(...lotCars.meshes);
   for (const c of lotCars.cols) cols.push(c);
   // 9b) 第 92 批：休息站（vdrest.js）：地面、線、主建築（便利商店走得進去：V.buildings 一棟 store）、廁所、加油站、廣場、大車、山上的字、樹、路燈
-  const rest = buildRestArea(RL, { V, qb, boxAt, lbar, renderer: opts.renderer });
+  const rest = buildRestArea(RL, { V, qb, boxAt, lampTube, renderer: opts.renderer });
   group.add(rest.group); tris += rest.tris; for (const c of rest.cols) cols.push(c);
   for (let k = 0; k < rest.lamps.length; k += 3) { lampsX.push(rest.lamps[k], rest.lamps[k + 1], rest.lamps[k + 2]); lampK.push(1.3); }
   // 9c) 第 92 批：牌子（vdsign.js）：限速、前有大彎、門架（橫過路中間）、ETC 門架、休息站的出口
@@ -560,7 +560,7 @@ function buildViaduct(V, opts = {}) {
     for (let k = -4; k <= 4; k++) { const zc = C0.z + 17 * k, dz = Math.abs(zc - C0.z); if (dz < VD_LOT.rs) { const hw = Math.sqrt(VD_LOT.rs ** 2 - dz * dz); ln(C0.x - hw, zc, C0.x - VD_LOT.ais, zc, 0.12, COL.line); ln(C0.x + VD_LOT.ais, zc, C0.x + hw, zc, 0.12, COL.line); } }
     for (let z = C0.z - 80; z < CONN.z1 - 6; z += 6) if (!(z > C0.z - 2 && z < C0.z + 2)) ln(C0.x, z, C0.x, z + 3, 0.15, COL.yel); // 中間走道的中線（黃虛線）
     for (const [x, z] of [[C0.x - 45, C0.z - 70], [C0.x + 45, C0.z - 70], [C0.x - 80, C0.z], [C0.x + 80, C0.z], [C0.x - 45, C0.z + 70], [C0.x + 45, C0.z + 70]]) { // 停車場的燈（高 9 公尺）
-      boxAt(b, x, z, 0.14, y, 9, COL.pole); glowBox(x, z, 8.6, 8.85); lamps.push(x, 8.5, z);
+      lampTube(b, [x,y,z], [x,9,z], .14, COL.pole); glowBox(x, z, 8.6, 8.85); lamps.push(x, 8.5, z);
     }
     const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); lm.name = 'vd-lot';
     const me = new THREE.Mesh(b.geo(), lm); me.name = 'vd-lot'; me.receiveShadow = true; g.add(me);
@@ -699,13 +699,28 @@ function qb(uv) {
   };
   return o;
 }
+// 路燈共用圓管，與橋面、停車場或休息站的既有網格合併。支臂兩端埋入燈具。
+function lampTube(b, a, end, r, col) {
+  const vertical = end[1] !== a[1], n = vertical ? 12 : 8;
+  const axis = new THREE.Vector3().fromArray(end).sub(new THREE.Vector3().fromArray(a)).normalize();
+  const u = vertical ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0);
+  const v = new THREE.Vector3().crossVectors(axis, u);
+  const edge = (p,i) => {
+    const t = TAU * (i % n) / n, x = r * Math.cos(t), y = r * Math.sin(t);
+    return [p[0]+u.x*x+v.x*y, p[1]+u.y*x+v.y*y, p[2]+u.z*x+v.z*y];
+  };
+  for (let i=0; i<n; i++) {
+    b.quad(edge(a,i), edge(a,i+1), edge(end,i+1), edge(end,i), col);
+    if (vertical) b.tri(end, edge(end,i), edge(end,i+1), col);
+  }
+}
 function boxAt(b, x, z, r, y0, y1, col) { // 細的方柱
   const p = (a, c, y) => [x + a, y, z + c];
   b.quad(p(-r, -r, y0), p(r, -r, y0), p(r, -r, y1), p(-r, -r, y1), col, null, [0, 0, -1]); b.quad(p(r, -r, y0), p(r, r, y0), p(r, r, y1), p(r, -r, y1), col, null, [1, 0, 0]);
   b.quad(p(r, r, y0), p(-r, r, y0), p(-r, r, y1), p(r, r, y1), col, null, [0, 0, 1]); b.quad(p(-r, r, y0), p(-r, -r, y0), p(-r, -r, y1), p(-r, r, y1), col, null, [-1, 0, 0]);
   b.quad(p(-r, -r, y1), p(r, -r, y1), p(r, r, y1), p(-r, r, y1), col, null, [0, 1, 0]);
 }
-function lbar(b, x0, z0, x1, z1, y0, y1, w, col) { // 橫的細條（燈的手臂）
+function lbar(b, x0, z0, x1, z1, y0, y1, w, col) { // 指示牌的橫條
   const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, ox = (-dz / l) * w, oz = (dx / l) * w;
   b.quad([x0 - ox, y1, z0 - oz], [x1 - ox, y1, z1 - oz], [x1 + ox, y1, z1 + oz], [x0 + ox, y1, z0 + oz], col, null, [0, 1, 0]);
   b.quad([x0 - ox, y0, z0 - oz], [x1 - ox, y0, z1 - oz], [x1 - ox, y1, z1 - oz], [x0 - ox, y1, z0 - oz], col, null, [-ox, 0, -oz]);

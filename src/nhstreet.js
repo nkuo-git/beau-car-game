@@ -406,7 +406,14 @@ function nhStreetBuild(ctx) {
     const w = rd.r.w, jn = rd.key === 'jn', off = jn ? w / 2 + 0.25 : w / 2 + 0.5; let n = 0;
     along(rd, 34, 17, (x, z, ux, uz, rx, rz) => { n++; const side = n % 2 ? 1 : -1, px = x + rx * side * off, pz = z + rz * side * off; if (!ok(px, pz, 1.5) || otherRoad(px, pz, rd.r)) return;
       const fx = -rx * side, fz = -rz * side, g = wallG(px, pz), MET = [150, 154, 158];
-      boxG(g, px, pz, 0.09, 0.09, 0, 0, 7.9, MET, 20, false); boxG(g, px + fx * 1.1, pz + fz * 1.1, 1.15, 0.06, rotOf(fx, fz), 7.55, 7.68, MET, 20, false);
+      ctx.cylG(g, px, pz, .09, 0, 7.9, MET, 12);
+      // 支臂兩端藏入燈桿和燈頭，同樣併入牆面網格。
+      const arm = (i,d) => {
+        const a = TAU * (i % 8) / 8, t = .06 * Math.cos(a);
+        return [px + fx*d - fz*t, 7.615 + .06*Math.sin(a), pz + fz*d + fx*t];
+      };
+      const uv = [[.3,.3],[.7,.3],[.7,.7],[.3,.7]];
+      for (let i=0; i<8; i++) quad3(g, [arm(i,0),arm(i,2.2),arm(i+1,2.2),arm(i+1,0)], uv, 20, MET);
       boxG(g, px + fx * 2.2, pz + fz * 2.2, 0.34, 0.14, rotOf(fx, fz), 7.5, 7.68, [232, 232, 226], 20, true); plateDown(px + fx * 2.2, 7.49, pz + fz * 2.2, fx, fz, 0.64, 0.26, 'glow');
       colliders.push({ t: 'circle', x: px, z: pz, r: 0.14, h: 7.9 }); poles.push({ x: px, z: pz, fx, fz, lamp: true }); info.lamps++; });
   }

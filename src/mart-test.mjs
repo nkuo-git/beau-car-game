@@ -45,9 +45,10 @@ const srv = http.createServer((req, res) => {
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
   res.end(fs.readFileSync(f));
-}).listen(0);
+}).listen(0,'127.0.0.1');
+await new Promise(resolve=>srv.once('listening',resolve));
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ executablePath: PW_CHROME, args: ['--use-gl=angle','--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 p.setDefaultTimeout(300000);
 const errs = [], fails = [];
@@ -238,6 +239,42 @@ await p.goto(base, { waitUntil: 'domcontentloaded' }); await ready();
 await p.evaluate(() => { window.scrollTo(0, 0); document.getElementById('driveOut').click(); });
 await p.waitForFunction(() => window.__D().on && window.__D().walker && window.__D().tripS, null, { timeout: 300000 });
 await p.evaluate(() => { window.__noDraw = true; window.__H.step(30); });
+if (process.env.JN_TEST) {
+  const stats=await p.evaluate(async()=>{
+    const H=window.__H,D=window.__D(),w=D.walker,shops=D.VIL.neihu.jiangnanShops;
+    window.__hold=true;
+    const errors=[],done=[];
+    w.setCamera({mode:'eye'}); H.step(4);
+    if (![7,14].every(i=>w.character.bones[i].scale.x<.01)) errors.push('第一人稱手臂');
+    w.setCamera({mode:'follow'}); H.step(4);
+    if (![7,14].every(i=>w.character.bones[i].scale.x===1)) errors.push('還原手臂');
+    const finish=async()=>{H.step(25);await new Promise(r=>setTimeout(r,15));H.step(65);};
+    for(const s of shops) {
+      const pos={x:s.x+2.6*s.nx,z:s.z+2.6*s.nz,heading:Math.atan2(s.nz,-s.nx)};
+      w.teleport(pos);H.step(5);
+      const act=H.actText();
+      if(act!=='進入 '+s.name.split(' ')[0]){errors.push([s.name,act]);continue}
+      H.press();await finish();
+      const h=window.__IN().indoor;
+      if(!h || h.b.name!==s.name)throw Error('進店失敗 '+s.name);
+      const bag=window.__MT().MART.bag, n=bag.length,old=window.__G().money*10000+(window.__G().yuan||0);
+      const buy=H.press();H.step(2);
+      const delta=old-(window.__G().money*10000+(window.__G().yuan||0));
+      if(!buy || !(delta>0) || (n===bag.length && s.name!=='小霖髮廊')) errors.push([s.name,buy,delta]);
+      const dir=Math.atan2(-s.nz,s.nx);
+      for(let i=0;i<65 && !window.__IN().doorFade;i++) H.push(dir,1/60);
+      if(!window.__IN().doorFade) throw Error('走不出店門 '+s.name);
+      await finish();
+      const t=w.telemetry();
+      if(window.__IN().indoor || Math.hypot(t.x-pos.x,t.z-pos.z)>.5) errors.push(['離店',s.name,t.x,t.z]);
+      done.push(s.name);
+    }
+    return {errors,done};
+  });
+  console.log('江南街',JSON.stringify(stats),errs);
+  await b.close();srv.close();
+  process.exit(stats.errors.length || errs.length || stats.done.length!==39 ? 1:0);
+}
 const b0 = await L(() => { const D = window.__D(), H = window.__H, W = D.walker, c = D.tripS.car; c.updateMatrixWorld(); let act = null;
   for (const s of [1, -1]) { const q = new window.__T3.Vector3(0.2, 0, s * 2.3).applyMatrix4(c.matrixWorld); /* 第 98 批：離車門 1.25 公尺內是「開車門」：站遠一點＝走路的「上車」（走到駕駛座的門、門自己開） */ W.teleport({ x: q.x, z: q.z, heading: 0 }); H.step(20); act = H.actText(); if (/^上車/.test(act || '')) break; }
   const pressed = H.press(), r = H.board(); H.step(30); return { act, pressed, ...r, drv: !!window.__D().drv, cur: window.__D().cur }; });

@@ -62,24 +62,66 @@ export function doorProbe(S, key) {
   const F = DOOR_FIT[key] || doorMeasure(S, key), kind = doorKind(key), doors = [];
   for (const s of [-1, 1]) {
     const { xf, xr, yb, yw, yt, xat, zIn, zOut } = F;
-    doors.push(drMk(kind, s, 0, [[xr, yb], [xf, yb], [xf, yw], [xat, yt], [xr, yt]], zIn, zOut, { xf, xr, yb, yw, yt, xat, zt: F.zt, roof: F.roof }));
+    doors.push(drMk(key, kind, s, 0, [[xr, yb], [xf, yb], [xf, yw], [xat, yt], [xr, yt]], zIn, zOut, { xf, xr, yb, yw, yt, xat, zt: F.zt, roof: F.roof }, !!S.trialRoot));
     if (F.xr2 != null) { // 後門：前門後緣到後輪拱前面；窗下緣一樣、上緣到車頂
       const xr2 = F.xr2, xf2 = xr - 0.008;
-      doors.push(drMk('conv', s, 1, [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]], zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }));
+      doors.push(drMk(key, 'conv', s, 1, [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]], zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }, !!S.trialRoot));
     }
   }
   return (S._doors = { doors, kind, key, F });
 }
 
-// 鉸鏈和打開的樣子：rig＝{ pivot:[x,y,z], at(t, g) } g＝鉸鏈的 Group（position＝pivot），t 0 關～1 開
-function drMk(kind, s, row, poly, zIn, zOut, m) {
-  const D = { kind, side: s, row, poly, zIn, zOut, m };
-  const z = s * (zOut - 0.03);
-  if (kind === 'scissor') { D.pivot = [m.xf - 0.08, m.yw - 0.05, z]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(0, 0, 0); g.rotateY(s * 0.12 * e); g.rotateZ(-1.2 * e); }; }
-  else if (kind === 'butterfly') { D.pivot = [m.xat + 0.05, m.yt - 0.02, s * (zIn + 0.05)]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(0, 0, 0); g.rotateY(s * 0.42 * e); g.rotateZ(-0.95 * e); g.rotateX(-s * 0.3 * e); }; }
-  else if (kind === 'gull') { D.pivot = [(m.xf + m.xr) / 2, m.yt, s * Math.max(zIn, (m.zt ?? zIn) - 0.02)]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(-s * 1.25 * e, 0, 0); }; } // 鷗翼：窗的上緣（車頂的邊）當軸往上掀
-  else if (kind === 'dihedral') { D.pivot = [m.xf - 0.06, m.yb + 0.3, z]; D.at = (t, g) => { const a = drEase(Math.min(1, t / 0.4)), b = drEase(Math.max(0, (t - 0.3) / 0.7)); g.rotation.set(0, s * 0.3 * a, -1.3 * b, 'ZYX'); }; } // 先往外轉（前面當軸），再照車子的橫軸翻上來：站起來的時候還在外面（以前先翻再轉＝跟剪刀門差不多，只往外 4 公分）
-  else { D.pivot = [m.xf - 0.04, 0, z]; D.at = (t, g) => { g.rotation.set(0, s * 1.08 * drEase(t), 0); }; } // 一般的門：前面當軸往外（後緣往外 62 度）
+// 車身座標以公尺計。行程角度是遊戲調校值，鉸鏈位置對準各版車身的門縫。
+// 固定軸用一次旋轉，避免先偏航再上翻時，門尾在快開到底時又往車身內收。
+function drHinge(D, trial) {
+  const { key, kind, side: s, m, zOut, zIn } = D;
+  D.trial = trial;
+  function hinge(x, y, z, ax, ay, az, degrees) {
+    D.pivot = [x, y, s * z];
+    // 左右鏡射時，旋轉軸的 x、y 分量反號。
+    const axis = new THREE.Vector3(s * ax, s * ay, az).normalize();
+    const angle = degrees * Math.PI / 180;
+    D.at = (t, g) => g.quaternion.setFromAxisAngle(axis, angle * drEase(t));
+  }
+  if (kind === 'scissor') {
+    // AV12 前端近水平的軸，稍微外傾，門尾向上時避開車頂。
+    hinge(trial ? .73 : m.xf - .02, .71, .88, .115, .105, -1, 70);
+  } else if (kind === 'butterfly') {
+    // 沿前柱斜軸向外、向上展開。下緣與門尾都要離開門檻。
+    const slope = key === 'senna' ? .72 : key === 'sp3' ? .64 : .62;
+    hinge(m.xat + .05, m.yt - .04, zIn + .05, -.34, slope, -.62, 74);
+  } else if (kind === 'gull') {
+    // HY 的鉸鏈在車頂，沿車長方向，沒有前後擺動。
+    hinge((m.xf + m.xr) / 2, m.roof - .03, m.zt - .15, -1, 0, 0, 76);
+  } else if (kind === 'dihedral') {
+    // JESKO 的鉸鏈也在動：先橫移離開門檻，接著往前上方翻轉。
+    const x = m.xf - .06, y = m.yb + .30, z = zOut - .03;
+    D.pivot = [x, y, s * z];
+    D.at = (t, g) => {
+      const out = drEase(t / .54), lift = drEase((t - .14) / .86);
+      g.position.set(x + .09 * lift, y + .08 * lift, s * (z + .24 * out));
+      g.rotation.set(0, s * .16 * out, -1.46 * lift, 'ZYX');
+    };
+  } else {
+    // 一般門的軸接近垂直，略向車內傾。長雙門、前後排的開度分別調整。
+    const rows = trial && DR_PANELS[key]?.rows;
+    const x = (rows ? rows[D.row] : m.xf) - .02, y = m.yw - .12, z = zOut - .02;
+    if (key === 'supra') hinge(trial ? .515 : .755, .72, .845, 0, 1, -.032, 64);
+    else if (key === 'gtr') hinge(trial ? .65 : .735, .73, .811, 0, 1, -.022, 61);
+    else if (D.row) hinge(x, y, z, 0, 1, -.014, 58);
+    else if (key === 'jp4' || key === 'k2' || key === 'p8') hinge(x, y, z, 0, 1, 0, 67);
+    else hinge(x, y, z, 0, 1, -.022, DOOR_FOUR[key] ? 63 : 62);
+  }
+}
+
+function drMk(key, kind, s, row, poly, zIn, zOut, m, trial) {
+  const D = { key, kind, row, zOut, m, ...drVolume(s, poly, zIn) };
+  drHinge(D, trial);
+  return D;
+}
+
+function drVolume(s, poly, zIn) {
+  const D = { side: s, poly, zIn };
   // 切的範圍＝側面的多邊形（每一個邊一個面）＋ |z| > zIn
   const P = []; const n = poly.length;
   for (let i = 0; i < n; i++) { const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % n], ex = x1 - x0, ey = y1 - y0, L = Math.hypot(ex, ey) || 1; const nx = ey / L, ny = -ex / L; P.push([nx, ny, 0, nx * x0 + ny * y0]); } // 逆時針：外面的法線 (ey, −ex)
@@ -95,25 +137,128 @@ export function doorCut(S, D) {
   D.cut = D.cut || new Map();
   const car = S.body; S.car.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), parts = [];
-  const cut=doorSection(S,D);
+  const cut = doorSection(S, D), panels = DR_PANELS[D.key];
   const skip = (o) => !!o.userData.seated || o.name === 'mart-trunk' || o.name === 'door-rig' || /^z2-rider|^seat-me|^lid-|^door-/.test(o.name);
   for (const ob of drMeshes(S.body, skip)) {
     if (!ob.geometry.attributes.position) continue;
-    const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry, key = g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
+    const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry;
+    const type = ob.name === 'glass' ? (D.row ? 'rearGlass' : 'glass') : 'skin';
+    const bounds = panels?.[type];
+    const panel = bounds && ob.parent === S.trialRoot && g.index && !g.groups.length;
+    // Supra 車窗下的膠條與固定窗框連成一片，只帶走窗底和鏡框。
+    const seal = panel && D.key === 'supra' && ob.name === 'trim';
+    const speaker = panels?.skin && ob.name === 'cabin-face';
+    const mode = speaker ? 'speaker' : !panel ? 'cut' : seal ? 'seal' : type;
+    const key = mode + g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
     let sp = D.cut.get(key);
-    if (sp === undefined) { sp = drSplit(g, rel, cut); D.cut.set(key, sp); }
+    if (sp === undefined) {
+      if (speaker) {
+        // 座艙貼圖還有儀表、通風口，只有門板下方的喇叭要動。
+        const lower = drVolume(D.side, [[0,.25],[.55,.25],[.55,.52],[0,.52]], .59);
+        sp = drSplit(g, rel, lower);
+      } else if (seal) {
+        const band = drVolume(D.side, [[-.73,.72],[.35,.72],[.35,1.01],[.15,1.01],[-.73,.932]], .69);
+        band.planes.push([.04, 0, -D.side, -.725]); // 往車尾內縮，避開前擋下緣
+        sp = drSplit(g, rel, band);
+      } else if (panel) sp = drPanelSplit(g, rel, D.side, bounds);
+      else sp = drSplit(g, rel, cut);
+      D.cut.set(key, sp);
+    }
     if (sp) parts.push({ mesh: ob, g0: g, sp, rel });
   }
   return parts;
 }
-// 超高畫質的雙門車後緣依門把位置調整。只改切割面，鉸鏈、座位與上車距離不變。
-function doorSection(S,D) {
-  const shape=S.body.userData.doorSection;
-  if(shape) return drMk(D.kind,D.side,D.row,shape,D.zIn,D.zOut,D.m);
-  const edge=S.body.userData.doorEdge;
-  if(edge===undefined) return D;
-  const poly=D.poly.map(([x,y])=>[x===D.m.xr ? edge : x,y]);
-  return drMk(D.kind,D.side,D.row,poly,D.zIn,D.zOut,D.m);
+// 精細車身把同材質的零件放在同一張網格裡。利用原有三角形連接關係，
+// 整片取出門皮、門把、後視鏡、側玻璃，保留門縫、固定三角窗與前葉子板。
+// 各檔 GLB 的車身座標範圍 [後, 前, 下, 上, 距中線]，單位公尺。
+// 玻璃往車頂收，比門檻更靠中線，不能跟著內裝一起用 zIn 切。
+const DR_PANELS = {
+  aventador: { skin: [-.57, .78, .269, .95, .74], glass: [-.4, .6, .72, 1.08, .59] },
+  supra:     { skin: [-.80, .58, .28, 1.01, .71], glass: [-.73, .33, .88, 1.23, .53] },
+  gtr:       { skin: [-.67, .74, .29, 1.28, .50], glass: [-.56, .42, .88, 1.28, .54] },
+  // 其餘精細車款只分離有獨立網格的側窗，鈑金仍沿原來的輪廓切。
+  gc8:       { glass: [-.48,.78,.86,1.35,.50] },
+  yaris:     { glass: [-.51,.56,.94,1.36,.57] },
+  ae86:      { glass: [-.50,.51,.80,1.23,.52] },
+  rx7:       { glass: [-.79,.33,.80,1.20,.49] },
+  p918:      { glass: [-.40,.53,.76,1.11,.51] },
+  chiron:    { glass: [-.27,.95,.78,1.09,.63] },
+  sp3:       { glass: [-.35,.77,.62,1.06,.47] },
+  senna:     { glass: [-.51,.75,.31,1.12,.49] }, // 下半部也有透明門板
+  laferrari: { glass: [-.31,.65,.71,1.04,.48] },
+  jesko:     { glass: [-.38,.55,.73,1.04,.47] },
+  // rows 對準前門前緣、中柱和後門後緣，前後窗各自跟門轉。
+  civic: { rows: [.78,-.38,-1.15], glass: [-.37,.58,.92,1.36,.61], rearGlass: [-1.15,-.40,.97,1.36,.61] },
+  evo:   { rows: [.85,-.28,-1.23], glass: [-.293,.70,.89,1.41,.57], rearGlass: [-1.24,-.29,.93,1.42,.56] },
+  altis: { rows: [.93,-.20,-1.21], glass: [-.24,1.04,.89,1.37,.54], rearGlass: [-1.20,-.20,.95,1.37,.54] },
+};
+function drPanelSplit(g, rel, s, bounds) {
+  const [rear, front, low, high, inner] = bounds;
+  const I = g.index.array, pos = g.attributes.position, n = pos.count;
+  // 排除車頭、車尾及對側的零件，第一次開門才需要找連通面。
+  if (!g.boundingBox) g.computeBoundingBox();
+  const bb = g.boundingBox.clone().applyMatrix4(rel);
+  if (bb.max.x < rear || bb.min.x > front || bb.max.y < low || bb.min.y > high ||
+      (s > 0 ? bb.max.z : -bb.min.z) < inner) return null;
+  const parent = new Uint32Array(n);
+  function find(i) {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+    return i;
+  }
+  for (let i = 0; i < n; i++) parent[i] = i;
+  for (let i = 0; i < I.length; i += 3) {
+    const a = find(I[i]);
+    parent[find(I[i + 1])] = a;
+    parent[find(I[i + 2])] = a;
+  }
+  // 只要有一個點超出這扇門的範圍，就讓整個相連零件固定在車身上。
+  const fixed = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const root = parent[i] = find(i);
+    if (fixed[root]) continue;
+    const p = DR_V.fromBufferAttribute(pos, i).applyMatrix4(rel);
+    if (p.x < rear || p.x > front || p.y < low || p.y > high || s * p.z < inner) fixed[root] = 1;
+  }
+  const lid = [], rest = [];
+  for (let i = 0; i < I.length; i += 3) {
+    (fixed[parent[I[i]]] ? rest : lid).push(I[i], I[i + 1], I[i + 2]);
+  }
+  if (!lid.length) return null;
+  return splitCarGeometry(g, n, [], lid, rest, [], []);
+}
+
+// 原車的門把與門縫依 masks.js 的 LINES、gtr-model.js 的 SEAMS_SIDE。
+// 精細版另外指定 doorSection 或 doorEdge，座艙仍照門的輪廓切。
+function doorSection(S, D) {
+  const { doorSection: shape, doorEdge: edge } = S.body.userData;
+  if (shape) return drVolume(D.side, shape, D.zIn);
+  const rows = S.trialRoot && DR_PANELS[D.key]?.rows;
+  if (rows) {
+    const front = rows[D.row] - (D.row ? .008 : 0), rear = rows[D.row + 1];
+    const poly = D.poly.map(([x,y]) => {
+      const t = (x - D.m.xr) / (D.m.xf - D.m.xr);
+      return [rear + (front - rear) * t, y];
+    });
+    return drVolume(D.side, poly, D.zIn);
+  }
+  // 兩款精細車身的前緣比原車靠後，內側也要避開防火牆與儀表。
+  if (S.trialRoot && D.key === 'supra') return drVolume(D.side, [
+    [-.73,.285],[.53,.285],[.53,.90],[-.73,.90]
+  ], .686);
+  if (S.trialRoot && D.key === 'gtr') return drVolume(D.side, [
+    [-.58,.285],[.67,.285],[.67,.93],[-.64,.93],[-.64,.55]
+  ], .66);
+  if (!S.trialRoot) {
+    if (D.key === 'gtr') return drVolume(D.side, [
+      [-.40,.285],[.765,.285],[.769,.415],[.767,.636],[.76,.70],[.731,.817],
+      [.36,1.252],[-.475,1.252],[-.627,.925],[-.62,.591],[-.569,.428],[-.46,.31]
+    ], D.zIn);
+    if (D.key === 'supra') return drVolume(D.side, [
+      [-.57,.275],[.795,.275],[.795,.62],[.765,.94],[.08,1.20],[-.47,1.20]
+    ], D.zIn);
+  }
+  if (edge === undefined) return D;
+  return drVolume(D.side, D.poly.map(([x,y]) => [x === D.m.xr ? edge : x, y]), D.zIn);
 }
 function drSplit(g, rel, D) {
   const pos = g.attributes.position, n = pos.count, C = new Float32Array(n * 3), inside = new Uint8Array(n);
@@ -204,11 +349,19 @@ export function doorRig(S, key) {
     const seen = new Map();
     for (const d of DS) {
       if (!d.on) continue;
-      if (!d.g) { d.g = new THREE.Group(); d.g.name = 'door-hinge'; d.g.position.set(...d.D.pivot); root.add(d.g); d.inner = new THREE.Group(); d.inner.position.set(-d.D.pivot[0], -d.D.pivot[1], -d.D.pivot[2]); d.g.add(d.inner); }
+      if (!d.g) {
+        d.g = new THREE.Group(); d.g.name = 'door-hinge'; root.add(d.g);
+        d.inner = new THREE.Group(); d.g.add(d.inner);
+      }
+      // 開著門換車身，鉸鏈要對準新的門縫，保留原本的進度。
+      if (d.D.trial !== !!S.trialRoot) drHinge(d.D, !!S.trialRoot);
+      d.g.position.set(...d.D.pivot);
+      d.inner.position.copy(d.g.position).negate();
+      d.D.at(d.t, d.g);
       for (const p of doorCut(S, d.D)) {
         if (!seen.has(p.mesh)) { seen.set(p.mesh, p.g0); base.push({ mesh: p.mesh, g0: p.g0 }); }
-        const cur = p.mesh.geometry === p.g0 ? p.sp : null; // 這個網格已經被前一個門切過了：再切剩下的那一份
-        const sp = cur || drSplit(p.mesh.geometry, p.rel, doorSection(S,d.D)); if (!sp) continue;
+        // doorCut 讀的是前面幾扇門切完的剩餘網格。
+        const sp = p.sp;
         p.mesh.geometry = sp.rest;
         const m = new THREE.Mesh(sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'door-' + (p.mesh.name || 'part'); m.frustumCulled = false;
         if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];
