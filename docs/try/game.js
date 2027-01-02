@@ -2432,7 +2432,7 @@ supraRim.own=true;
 // ---- supra-trial.js ----
 // 網站的精細車身。車身的署名與改作說明見各車的 -credits.txt。
 // 切回原車時，同一份存檔、座椅、方向盤、輪組和改裝設定繼續使用。
-function trialHyper(key) { return ['chiron','jesko','sp3','laferrari','p918','senna'].includes(key); }
+function trialHyper(key) { return ['chiron','jesko','sp3','laferrari','p918','senna','huayra'].includes(key); }
 function trialSport(key) { return ['civic','rx7','evo','altis'].includes(key); }
 function mountTrialBody(car, root, key, level) {
   const av = key==='aventador', supra = key==='supra';
@@ -2480,6 +2480,12 @@ function mountTrialBody(car, root, key, level) {
   const hyper=trialHyper(key);
   if(hyper) materials.grille=metal(0x121418,.38,.46);
   if(key==='ae86' || key==='rx7') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
+  if(key==='huayra') {
+    const leather=metal(0x854122,.04,.5);
+    for(const side of ['L','R']) Object.assign(materials,{
+      ['glass'+side]:windowMat,['paint'+side]:paint,['carbon'+side]:materials.carbon,['leather'+side]:leather
+    });
+  }
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
   car.trialRoot=root;
   root.traverse(o=>{
@@ -2875,6 +2881,8 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
 function fitTrialWagon(root,metal,add,materials) {
   trialPlate(root,metal,'BEAU 25',-2.284,.804,.492,.106,-.18);
   trialPlate(root,metal,'BEAU 25',2.405,.487,.492,.106);
+  const enamel=metal(0x102e62,.25,.105);
+  add(enamel,new THREE.SphereGeometry(1,36,16).scale(.012,.038,.076).rotateZ(.36).translate(2.364,.703,0));
   // 消音管出口的內壁和管底，從左後方看得到深度。
   const bore=new THREE.CylinderGeometry(.038,.038,.078,28,1,true).rotateZ(Math.PI/2);
   add(materials.dark,bore.translate(-2.272,.348,-.551));
@@ -3086,9 +3094,49 @@ function fitTrialHyper({key,level,car,root,materials,metal,add,box}) {
     trialPlate(root,metal,'BEAU 16',-2.105,.408,.312,.116);
   } else if(jesko) {
     trialPlate(root,metal,'BEAU K',-2.224,.359,.301,.113);
-  } else if(key==='sp3') {
-    trialPlate(root,metal,'BEAU 3',-2.287,.319,.31,.122);
-    shift(wings.gt,0,-.108);
+  } else if(key==='huayra') {
+    trialPlate(root,metal,'BEAU HY',-2.303,.404,.331,.106);
+    // 照原車天窗中央脊梁轉動，左右各自帶起整扇門和皮革內板。
+    body.userData.gullHinge=[1.155,.054];
+    offsets.push(()=>delete body.userData.gullHinge);
+    const {chrome,redTail,grille}=materials;
+    for(const s of [-1,1]){
+      // 細鏡腳落在前葉子板上，內側方向燈與外側兩只紅燈各有不同的燈座。
+      const stem=new THREE.CatmullRomCurve3([[1.205,.746,.84],[1.204,.824,.878],[1.167,.896,.961]]
+        .map(([x,y,z])=>new THREE.Vector3(x,y,z*s)));
+      add(carbon,new THREE.TubeGeometry(stem,8,.013,8,false));
+      for(const [x,y,z] of [[-2.016,.793,.819],[-2.106,.782,.703],[-2.074,.677,.827]]){
+        const m=y<.7?materials.amber:redTail;
+        add(m,new THREE.SphereGeometry(.026,level?24:12,10).scale(.39,1,1).translate(x,y,s*z));
+        if(level) add(chrome,new THREE.TorusGeometry(.027,.0018,5,28).rotateY(-Math.PI/2).translate(x,y,s*z));
+      }
+      // 四支尾管分上下兩排，順著後蓋的斜度錯開。
+      for(const [x,y] of [[-2.192,.707],[-2.212,.624]]){
+        const z=.043*s;
+        add(dark,new THREE.CircleGeometry(.034,28).rotateY(-Math.PI/2).translate(x,y,z));
+        add(chrome,new THREE.TorusGeometry(.034,.0035,6,32).rotateY(-Math.PI/2).rotateZ(-.19).translate(x-.002,y,z));
+      }
+    }
+    if(level){
+      const canvas=document.createElement('canvas');
+      canvas.width=112;canvas.height=64;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#090b0e';ctx.fillRect(0,0,112,64);
+      ctx.lineWidth=4;ctx.strokeStyle='#42464b';
+      for(const [u,v] of [[0,0],[112,0],[56,32],[0,64],[112,64]]){
+        ctx.beginPath();
+        for(let i=0;i<6;i++) ctx.lineTo(u+37.33*Math.cos(i*Math.PI/3),v+36.95*Math.sin(i*Math.PI/3));
+        ctx.closePath();ctx.stroke();
+      }
+      grille.color.setHex(0xffffff);
+      grille.map=new THREE.CanvasTexture(canvas);
+      grille.map.wrapS=grille.map.wrapT=THREE.RepeatWrapping;
+      grille.map.colorSpace=THREE.SRGBColorSpace;
+      grille.onBeforeCompile=sh=>{
+        sh.vertexShader=sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+          vMapUv=vec2(position.z+position.x*.41,position.y)*vec2(24.,42.);`);
+      };
+    }
   } else {
     body.userData.doorEdge={laferrari:-.52,p918:-.46,senna:-.55}[key];
     // 原車收起的活動翼和引擎蓋連在一起，升起時沿用遊戲可動支架。
@@ -5313,7 +5361,7 @@ const CABIN3D = (() => {
     }
 
     // ---- 門板：貼著車門內側，從地板到側窗下緣；扶手、門把、喇叭 ----
-    {
+    if (!spec.hasDoorCards) {
       const x0 = xr(0.8) + 0.06, x1 = xRear + 0.02, yAr = yH + 0.19;
       for (const s of [-1, 1]) {
         const secs = [], xs = [];
@@ -5855,6 +5903,9 @@ function doorCut(S, D) {
   for (const ob of drMeshes(S.body, skip)) {
     if (!ob.geometry.attributes.position) continue;
     const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry;
+    // HY 硬頂車身已按左右門縫分件，整片帶起側窗及內飾。
+    const whole = S.body.userData.gullHinge;
+    if (whole && ob.userData.doorSide !== D.side) continue;
     const type = ob.name === 'glass' ? (D.row ? 'rearGlass' : 'glass') : 'skin';
     const bounds = panels?.[type];
     const panel = bounds && ob.parent === S.trialRoot && g.index && !g.groups.length;
@@ -5865,7 +5916,9 @@ function doorCut(S, D) {
     const key = mode + g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
     let sp = D.cut.get(key);
     if (sp === undefined) {
-      if (speaker) {
+      if (whole) {
+        sp = splitCarGeometry(g, g.attributes.position.count, [], g.index.array, [], [], []);
+      } else if (speaker) {
         // 座艙貼圖還有儀表、通風口，只有門板下方的喇叭要動。
         const lower = drVolume(D.side, [[0,.25],[.55,.25],[.55,.52],[0,.52]], .59);
         sp = drSplit(g, rel, lower);
@@ -6069,7 +6122,9 @@ function doorRig(S, key) {
       }
       // 開著門換車身，鉸鏈要對準新的門縫，保留原本的進度。
       if (d.D.trial !== !!S.trialRoot) drHinge(d.D, !!S.trialRoot);
-      d.g.position.set(...d.D.pivot);
+      const hinge = S.body.userData.gullHinge;
+      if (hinge) d.g.position.set(d.D.pivot[0], hinge[0], d.D.side * hinge[1]);
+      else d.g.position.set(...d.D.pivot);
       d.inner.position.copy(d.g.position).negate();
       d.D.at(d.t, d.g);
       for (const p of doorCut(S, d.D)) {
@@ -101395,7 +101450,8 @@ const BODY_MODELS = {
     p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
     civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
     road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
-    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',113]
+    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',113],
+    huayra:['huayra','Mona x Supercars',114]
   } : {})
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
@@ -101485,6 +101541,10 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
     // 第一次選 AV12 用素色，下面照常載入已存的車色和拉花。
     if (WEB_BODIES) {
       Object.assign(CARS.aventador.state, {livery:'none',paint:'#c8141e'});
+      if (TRIAL_FREE) {
+        CARS.huayra.btn[1]='風神 · 硬頂';
+        Object.assign(CARS.huayra.state,{paint:'#b9bdc2',livery:'none'});
+      }
       CARS.ae86.state.livery='tofu';
       const look=CARS.ae86.spec.look;
       CARS.ae86.spec.look={...look,livery:(sd,style)=>look.livery(sd,style,'藤源豆腐店')};
@@ -101668,7 +101728,7 @@ async function loadCar(key, look = CARS[key].state) {
     };
   }
   car.body.position.y = +look.height;
-  const cab = buildCabin(key, C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
+  const cab = buildCabin(key, detailed && trial && key==='huayra' ? {...C.spec,hasDoorCards:true} : C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
   if (cab.children.length) {
     const old = car.body.getObjectByName('interior');
     if (old) { car.body.remove(old); old.traverse((o) => o.geometry && o.geometry.dispose()); }
@@ -109598,7 +109658,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 113; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 114; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

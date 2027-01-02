@@ -81,7 +81,7 @@ if (glbUrls.length !== glbs.length) throw new Error(`game.js 裡的車身檔網�
 const folder = TRY ? 'try' : 'bodies', target = TRY ? out : path.join(out, folder);
 fs.mkdirSync(target, {recursive:true});
 const bodyFiles = {};
-for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko','sp3',...(TRY ? ['laferrari','p918','senna','civic','rx7','evo','road','mtb','altis','legacy'] : [])]) {
+for (const id of ['supra-a80','av12','gc8','gtr','yaris','ae86','chiron','jesko','sp3',...(TRY ? ['laferrari','p918','senna','civic','rx7','evo','road','mtb','altis','legacy','huayra'] : [])]) {
   for (const asset of [id+'.glb',id+'-high.glb',id+'-normal.glb',(id==='supra-a80'?'supra':id)+'-credits.txt']) {
     const source = path.join(dir, '../docs', folder, asset);
     fs.accessSync(source);

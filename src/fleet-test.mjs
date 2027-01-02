@@ -6,7 +6,7 @@ import {serve} from './lod-serve.mjs';
 import pw, {PW_CHROME} from './pw.mjs';
 
 const keys=process.argv.slice(2);
-if(!keys.length) keys.push('legacy','laferrari','road','mtb','p918','senna','civic','altis','rx7','evo');
+if(!keys.length) keys.push('huayra','legacy','laferrari','road','mtb','p918','senna','civic','altis','rx7','evo');
 const srv=await serve(path.join(import.meta.dirname,'../docs'));
 const browser=await pw.chromium.launch({executablePath:PW_CHROME,args:[
   '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'
@@ -62,6 +62,14 @@ try {
         await S.setDetailQuality(lv);
         if(S.trialRoot?.name!==k+['-normal','-high','-ultra'][lv]) throw Error('車身精度 '+lv);
         if(S.paint.envMap?.image.width!==[256,1024,2048][lv]) throw Error('反射貼圖 '+lv);
+        if(k==='huayra') {
+          const d=window.fleet().doorRig(S,k);
+          for(const [i,s] of ['L','R'].entries()) {
+            d.snap(i,1);
+            if(!d.open(i) || !S.body.getObjectByName('door-paint'+s) || !S.body.getObjectByName('door-glass'+s)) throw Error('鷗翼門 '+s);
+            d.snap(i,0);
+          }
+        }
         if(k==='legacy') {
           // 每扇窗要整片跟著自己的門走，不可把玻璃切成兩半。
           const f=window.fleet(), glass=S.trialRoot.getObjectByName('glass').geometry;
@@ -118,6 +126,8 @@ try {
       fs.mkdirSync(out,{recursive:true});
       const bike=['road','mtb'].includes(key), d=bike ? 3.3 : 7.15;
       const views=[['front',38,d,bike?1.14:1.65,.11],['rear',144,d,bike?1.14:1.66,-.16]];
+      if(key==='huayra')views.push(['side',90,4.87,1.15,0],['doors',41,8.02,1.87,0]);
+      if(key==='legacy')views.push(['nose',8,3.9,1.04,1.68]);
       if(key==='legacy')views.push(['side',90,4.87,1.15,0],['hatch',145,7.95,1.63,-.37],['doors',57,7.85,1.68,0]);
       if(key==='rx7')views.push(['open',28,6.5,1.59,.21]);
       for(const [name,a,dist,h,x] of views) {
@@ -128,12 +138,12 @@ try {
           }
           if(open==='doors'){
             f.trunkDrop();
-            const d=f.doorRig(f.S,'legacy');
-            for(const i of [0,1,2,3]) d.snap(i,1);
+            const d=f.doorRig(f.S,f.cur);
+            for(const i of d.doors.keys()) d.snap(i,1);
           }
           if(open==='open'){const p=f.S.body.getObjectByName('popup').userData.pop;p.set(true);p.step(1);}
           return f.shot(...args);
-        },{args:[a*Math.PI/180,dist,h,x,bike ? .56 : name==='hatch'?1.04:.72],open:name});
+        },{args:[a*Math.PI/180,dist,h,x,bike ? .56 : name==='hatch'||name==='doors'&&key==='huayra'?1.04:.72],open:name});
         console.log(name,calls,tris);
         fs.writeFileSync(path.join(out,key+'-'+name+'.png'),Buffer.from(data.split(',')[1],'base64'));
       }

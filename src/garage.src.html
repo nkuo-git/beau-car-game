@@ -454,7 +454,8 @@ const BODY_MODELS = {
     p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
     civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
     road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
-    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',113]
+    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',113],
+    huayra:['huayra','Mona x Supercars',114]
   } : {})
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
@@ -544,6 +545,10 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
     // 第一次選 AV12 用素色，下面照常載入已存的車色和拉花。
     if (WEB_BODIES) {
       Object.assign(CARS.aventador.state, {livery:'none',paint:'#c8141e'});
+      if (TRIAL_FREE) {
+        CARS.huayra.btn[1]='風神 · 硬頂';
+        Object.assign(CARS.huayra.state,{paint:'#b9bdc2',livery:'none'});
+      }
       CARS.ae86.state.livery='tofu';
       const look=CARS.ae86.spec.look;
       CARS.ae86.spec.look={...look,livery:(sd,style)=>look.livery(sd,style,'藤源豆腐店')};
@@ -727,7 +732,7 @@ async function loadCar(key, look = CARS[key].state) {
     };
   }
   car.body.position.y = +look.height;
-  const cab = buildCabin(key, C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
+  const cab = buildCabin(key, detailed && trial && key==='huayra' ? {...C.spec,hasDoorCards:true} : C.spec, car.mats); // 細的車內（儀表、方向盤、座椅⋯）換掉原本簡單的
   if (cab.children.length) {
     const old = car.body.getObjectByName('interior');
     if (old) { car.body.remove(old); old.traverse((o) => o.geometry && o.geometry.dispose()); }
