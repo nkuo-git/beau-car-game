@@ -101757,7 +101757,7 @@ const BODY_MODELS = {
     p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
     civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
     road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
-    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',113],
+    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',117],
     huayra:['huayra','Mona x Supercars',114]
   } : {})
 };
@@ -109965,7 +109965,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 116; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 117; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
