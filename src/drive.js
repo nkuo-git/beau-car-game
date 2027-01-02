@@ -13,7 +13,7 @@
 //     hudParent: stage,       HUD 放在這個元素裡（要 position: relative）；沒給就沒有 HUD（測試用）
 //     onZone(name, inside, place)   開進／開出任何一個 places.<name>.zone（這一幀算完才叫；開出去要離開範圍 2.5 公尺才算，在邊上晃不會一直叫）
 //     onShift(gear), onBump(strength)   升檔（接引擎聲 voice.shift()）、撞到東西（撞進去的速度 m/s，可以拿來震動）
-//     onBlip(gear)                     第 74 批：手排降檔放開離合器轉速衝上去那一下（接引擎聲 voice.shift()：補油、放炮）
+//     onBlip(gear)                     手排降檔接上時呼叫 voice.blip()。revMatchAudio 另讓自排降檔也發事件，由合成器控制補油時間。
 //     onLand(e)               第 4 批：落地（飛起來 0.25 秒以上再碰到地）e＝{ speed（往下撞地的速度 m/s）, air（飛了幾秒）, drop（最高離地幾公尺）, x, z, v（水平速度）, hard（超過這台車受得了的）}
 //     halfW                   第 4 批：碰撞的半寬（可省略；輪胎比車身寬的車，怪獸卡車 1.905）；perf.gears：自己的六個齒比（可省略）
 //     onImpact(e)             撞壞用（damage.js：onImpact: (e) => dmg.hit(e)）：這一幀最大的一下（撞進去 1.5 m/s 以上；0.2 秒內只叫一次，除非更大力）
@@ -588,13 +588,23 @@ function createDrive(o) {
   // 第 97 批（Nick 2026-11-17「降檔聲稍微不要那麼頓挫」）：補油的 load 以前一下子跳到 1、0.55 秒後從 0.6 一下子掉到 0（兩下「頓」）；
   //   現在 BLIP_A 秒滑上去、整段照 smoothstep 慢慢退到 0（BLIP_T 0.55 → 0.7）；聲音那邊不斷油、轉速滑上去（sound.js blip()）
   const blipEnv = (e) => { const a = clamp(e / BLIP_A, 0, 1), u = clamp(e / BLIP_T, 0, 1); return a * a * (3 - 2 * a) * (1 - u * u * (3 - 2 * u)); };
+  // 記住踩離合器前的檔位，避免慢升檔、空檔或倒車接合誤播降檔聲。
+  let clutchFrom = 0;
   function mtStep(h, inp) {
+    if (st.cluPrev >= 0.5 && inp.clu > 0.5) clutchFrom = st.mg;
     const want = inp.clu > 0.5 ? 0 : 1;
     st.clu = want <= st.clu ? want : Math.min(1, st.clu + h / 0.12); // 踩下去馬上分開，放開 0.12 秒接上
     if (st.cluPrev < 0.5 && st.clu >= 0.5 && st.mg !== 0 && !st.stall) { // 放開的那一下
       const x = st.rev ? 0.14 + Math.min(1, Math.abs(st.v) / 4.5) * 0.3 : xOf(st.v, st.gear);
       if (x < 0.12 && inp.thr < 0.15 && !st.noStall) { st.stall = true; st.crank = 0; st.cut = 0; events.push(['engine', false]); }
-      else if (x > st.rpm) { if (x > st.rpm + 0.06) { st.blip = BLIP_T; events.push(['blip', st.mg]); } st.rpm = Math.min(1.08, x); } // 第 69 批：降檔接上＝轉速瞬間衝上去（不慢慢爬）；第 74 批：那一下引擎聲大聲（blip，Nick「降檔時的聲浪太小」）
+      else if (x > st.rpm) {
+        if (o.revMatchAudio) {
+          if (clutchFrom > st.mg && st.mg > 0 && x > st.rpm + 0.03) events.push(['blip', st.mg]);
+        } else if (x > st.rpm + 0.06) {
+          st.blip = BLIP_T; events.push(['blip', st.mg]);
+        }
+        st.rpm = Math.min(1.08, x);
+      }
     }
     st.cluPrev = st.clu;
     while (st.shq.length) {
@@ -693,7 +703,12 @@ function createDrive(o) {
       if (MT) { /* 手排：自己換（mtStep） */ }
       else if (st.cut <= 0 && st.gear < NG - 1 && x > (pedal ? 0.64 + 0.34 * dem : 0.98)) {
         st.gear++; st.cut = 0.08 + 0.1 * dem; st.cutLoad = st.load > 0.9 ? 0 : st.load * 0.35; st.shifts++; events.push(['shift', st.gear + 1]); // 全油門換檔：油門放掉一下（洩壓、放炮，跟賽道一樣）
-      } else if (st.gear > 0 && (x < (go > 0.05 ? 0.36 : 0.4) || (dem > 0.9 && xOf(un, st.gear - 1) < 0.8))) st.gear--;
+      } else if (st.gear > 0 && (x < (go > 0.05 ? 0.36 : 0.4) || (dem > 0.9 && xOf(un, st.gear - 1) < 0.8))) {
+        st.gear--;
+        // 只送聲音事件。煞停、熄火滑行、空轉接檔都不補油。
+        if (o.revMatchAudio && !st.stall && x > 0.2 && xOf(un, st.gear) > st.rpm + 0.025)
+          events.push(['blip', st.gear + 1]);
+      }
     } else st.cut = 0;
     const xr = st.rev ? 0.14 + Math.min(1, Math.abs(un) / 4.5) * 0.3 : Math.max(0.13, xOf(un, st.gear));
     const slip = st.rev ? 0.1 * go : st.gear === 0 ? 0.34 * go * clamp(1 - xr / 0.5, 0, 1) : 0; // 起步半離合：一踩轉速就起來（聲音馬上出來）

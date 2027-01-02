@@ -5746,24 +5746,66 @@ function doorProbe(S, key) {
   const F = DOOR_FIT[key] || doorMeasure(S, key), kind = doorKind(key), doors = [];
   for (const s of [-1, 1]) {
     const { xf, xr, yb, yw, yt, xat, zIn, zOut } = F;
-    doors.push(drMk(kind, s, 0, [[xr, yb], [xf, yb], [xf, yw], [xat, yt], [xr, yt]], zIn, zOut, { xf, xr, yb, yw, yt, xat, zt: F.zt, roof: F.roof }));
+    doors.push(drMk(key, kind, s, 0, [[xr, yb], [xf, yb], [xf, yw], [xat, yt], [xr, yt]], zIn, zOut, { xf, xr, yb, yw, yt, xat, zt: F.zt, roof: F.roof }, !!S.trialRoot));
     if (F.xr2 != null) { // 後門：前門後緣到後輪拱前面；窗下緣一樣、上緣到車頂
       const xr2 = F.xr2, xf2 = xr - 0.008;
-      doors.push(drMk('conv', s, 1, [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]], zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }));
+      doors.push(drMk(key, 'conv', s, 1, [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]], zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }, !!S.trialRoot));
     }
   }
   return (S._doors = { doors, kind, key, F });
 }
 
-// 鉸鏈和打開的樣子：rig＝{ pivot:[x,y,z], at(t, g) } g＝鉸鏈的 Group（position＝pivot），t 0 關～1 開
-function drMk(kind, s, row, poly, zIn, zOut, m) {
-  const D = { kind, side: s, row, poly, zIn, zOut, m };
-  const z = s * (zOut - 0.03);
-  if (kind === 'scissor') { D.pivot = [m.xf - 0.08, m.yw - 0.05, z]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(0, 0, 0); g.rotateY(s * 0.12 * e); g.rotateZ(-1.2 * e); }; }
-  else if (kind === 'butterfly') { D.pivot = [m.xat + 0.05, m.yt - 0.02, s * (zIn + 0.05)]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(0, 0, 0); g.rotateY(s * 0.42 * e); g.rotateZ(-0.95 * e); g.rotateX(-s * 0.3 * e); }; }
-  else if (kind === 'gull') { D.pivot = [(m.xf + m.xr) / 2, m.yt, s * Math.max(zIn, (m.zt ?? zIn) - 0.02)]; D.at = (t, g) => { const e = drEase(t); g.rotation.set(-s * 1.25 * e, 0, 0); }; } // 鷗翼：窗的上緣（車頂的邊）當軸往上掀
-  else if (kind === 'dihedral') { D.pivot = [m.xf - 0.06, m.yb + 0.3, z]; D.at = (t, g) => { const a = drEase(Math.min(1, t / 0.4)), b = drEase(Math.max(0, (t - 0.3) / 0.7)); g.rotation.set(0, s * 0.3 * a, -1.3 * b, 'ZYX'); }; } // 先往外轉（前面當軸），再照車子的橫軸翻上來：站起來的時候還在外面（以前先翻再轉＝跟剪刀門差不多，只往外 4 公分）
-  else { D.pivot = [m.xf - 0.04, 0, z]; D.at = (t, g) => { g.rotation.set(0, s * 1.08 * drEase(t), 0); }; } // 一般的門：前面當軸往外（後緣往外 62 度）
+// 車身座標以公尺計。行程角度是遊戲調校值，鉸鏈位置對準各版車身的門縫。
+// 固定軸用一次旋轉，避免先偏航再上翻時，門尾在快開到底時又往車身內收。
+function drHinge(D, trial) {
+  const { key, kind, side: s, m, zOut, zIn } = D;
+  D.trial = trial;
+  function hinge(x, y, z, ax, ay, az, degrees) {
+    D.pivot = [x, y, s * z];
+    // 左右鏡射時，旋轉軸的 x、y 分量反號。
+    const axis = new THREE.Vector3(s * ax, s * ay, az).normalize();
+    const angle = degrees * Math.PI / 180;
+    D.at = (t, g) => g.quaternion.setFromAxisAngle(axis, angle * drEase(t));
+  }
+  if (kind === 'scissor') {
+    // AV12 前端近水平的軸，稍微外傾，門尾向上時避開車頂。
+    hinge(trial ? .73 : m.xf - .02, .71, .88, .115, .105, -1, 70);
+  } else if (kind === 'butterfly') {
+    // 沿前柱斜軸向外、向上展開。下緣與門尾都要離開門檻。
+    const slope = key === 'senna' ? .72 : key === 'sp3' ? .64 : .62;
+    hinge(m.xat + .05, m.yt - .04, zIn + .05, -.34, slope, -.62, 74);
+  } else if (kind === 'gull') {
+    // HY 的鉸鏈在車頂，沿車長方向，沒有前後擺動。
+    hinge((m.xf + m.xr) / 2, m.roof - .03, m.zt - .15, -1, 0, 0, 76);
+  } else if (kind === 'dihedral') {
+    // JESKO 的鉸鏈也在動：先橫移離開門檻，接著往前上方翻轉。
+    const x = m.xf - .06, y = m.yb + .30, z = zOut - .03;
+    D.pivot = [x, y, s * z];
+    D.at = (t, g) => {
+      const out = drEase(t / .54), lift = drEase((t - .14) / .86);
+      g.position.set(x + .09 * lift, y + .08 * lift, s * (z + .24 * out));
+      g.rotation.set(0, s * .16 * out, -1.46 * lift, 'ZYX');
+    };
+  } else {
+    // 一般門的軸接近垂直，略向車內傾。長雙門、前後排的開度分別調整。
+    const rows = trial && DR_PANELS[key]?.rows;
+    const x = (rows ? rows[D.row] : m.xf) - .02, y = m.yw - .12, z = zOut - .02;
+    if (key === 'supra') hinge(trial ? .515 : .755, .72, .845, 0, 1, -.032, 64);
+    else if (key === 'gtr') hinge(trial ? .65 : .735, .73, .811, 0, 1, -.022, 61);
+    else if (D.row) hinge(x, y, z, 0, 1, -.014, 58);
+    else if (key === 'jp4' || key === 'k2' || key === 'p8') hinge(x, y, z, 0, 1, 0, 67);
+    else hinge(x, y, z, 0, 1, -.022, DOOR_FOUR[key] ? 63 : 62);
+  }
+}
+
+function drMk(key, kind, s, row, poly, zIn, zOut, m, trial) {
+  const D = { key, kind, row, zOut, m, ...drVolume(s, poly, zIn) };
+  drHinge(D, trial);
+  return D;
+}
+
+function drVolume(s, poly, zIn) {
+  const D = { side: s, poly, zIn };
   // 切的範圍＝側面的多邊形（每一個邊一個面）＋ |z| > zIn
   const P = []; const n = poly.length;
   for (let i = 0; i < n; i++) { const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % n], ex = x1 - x0, ey = y1 - y0, L = Math.hypot(ex, ey) || 1; const nx = ey / L, ny = -ex / L; P.push([nx, ny, 0, nx * x0 + ny * y0]); } // 逆時針：外面的法線 (ey, −ex)
@@ -5779,25 +5821,128 @@ function doorCut(S, D) {
   D.cut = D.cut || new Map();
   const car = S.body; S.car.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), parts = [];
-  const cut=doorSection(S,D);
+  const cut = doorSection(S, D), panels = DR_PANELS[D.key];
   const skip = (o) => !!o.userData.seated || o.name === 'mart-trunk' || o.name === 'door-rig' || /^z2-rider|^seat-me|^lid-|^door-/.test(o.name);
   for (const ob of drMeshes(S.body, skip)) {
     if (!ob.geometry.attributes.position) continue;
-    const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry, key = g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
+    const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry;
+    const type = ob.name === 'glass' ? (D.row ? 'rearGlass' : 'glass') : 'skin';
+    const bounds = panels?.[type];
+    const panel = bounds && ob.parent === S.trialRoot && g.index && !g.groups.length;
+    // Supra 車窗下的膠條與固定窗框連成一片，只帶走窗底和鏡框。
+    const seal = panel && D.key === 'supra' && ob.name === 'trim';
+    const speaker = panels?.skin && ob.name === 'cabin-face';
+    const mode = speaker ? 'speaker' : !panel ? 'cut' : seal ? 'seal' : type;
+    const key = mode + g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
     let sp = D.cut.get(key);
-    if (sp === undefined) { sp = drSplit(g, rel, cut); D.cut.set(key, sp); }
+    if (sp === undefined) {
+      if (speaker) {
+        // 座艙貼圖還有儀表、通風口，只有門板下方的喇叭要動。
+        const lower = drVolume(D.side, [[0,.25],[.55,.25],[.55,.52],[0,.52]], .59);
+        sp = drSplit(g, rel, lower);
+      } else if (seal) {
+        const band = drVolume(D.side, [[-.73,.72],[.35,.72],[.35,1.01],[.15,1.01],[-.73,.932]], .69);
+        band.planes.push([.04, 0, -D.side, -.725]); // 往車尾內縮，避開前擋下緣
+        sp = drSplit(g, rel, band);
+      } else if (panel) sp = drPanelSplit(g, rel, D.side, bounds);
+      else sp = drSplit(g, rel, cut);
+      D.cut.set(key, sp);
+    }
     if (sp) parts.push({ mesh: ob, g0: g, sp, rel });
   }
   return parts;
 }
-// 超高畫質的雙門車後緣依門把位置調整。只改切割面，鉸鏈、座位與上車距離不變。
-function doorSection(S,D) {
-  const shape=S.body.userData.doorSection;
-  if(shape) return drMk(D.kind,D.side,D.row,shape,D.zIn,D.zOut,D.m);
-  const edge=S.body.userData.doorEdge;
-  if(edge===undefined) return D;
-  const poly=D.poly.map(([x,y])=>[x===D.m.xr ? edge : x,y]);
-  return drMk(D.kind,D.side,D.row,poly,D.zIn,D.zOut,D.m);
+// 精細車身把同材質的零件放在同一張網格裡。利用原有三角形連接關係，
+// 整片取出門皮、門把、後視鏡、側玻璃，保留門縫、固定三角窗與前葉子板。
+// 各檔 GLB 的車身座標範圍 [後, 前, 下, 上, 距中線]，單位公尺。
+// 玻璃往車頂收，比門檻更靠中線，不能跟著內裝一起用 zIn 切。
+const DR_PANELS = {
+  aventador: { skin: [-.57, .78, .269, .95, .74], glass: [-.4, .6, .72, 1.08, .59] },
+  supra:     { skin: [-.80, .58, .28, 1.01, .71], glass: [-.73, .33, .88, 1.23, .53] },
+  gtr:       { skin: [-.67, .74, .29, 1.28, .50], glass: [-.56, .42, .88, 1.28, .54] },
+  // 其餘精細車款只分離有獨立網格的側窗，鈑金仍沿原來的輪廓切。
+  gc8:       { glass: [-.48,.78,.86,1.35,.50] },
+  yaris:     { glass: [-.51,.56,.94,1.36,.57] },
+  ae86:      { glass: [-.50,.51,.80,1.23,.52] },
+  rx7:       { glass: [-.79,.33,.80,1.20,.49] },
+  p918:      { glass: [-.40,.53,.76,1.11,.51] },
+  chiron:    { glass: [-.27,.95,.78,1.09,.63] },
+  sp3:       { glass: [-.35,.77,.62,1.06,.47] },
+  senna:     { glass: [-.51,.75,.31,1.12,.49] }, // 下半部也有透明門板
+  laferrari: { glass: [-.31,.65,.71,1.04,.48] },
+  jesko:     { glass: [-.38,.55,.73,1.04,.47] },
+  // rows 對準前門前緣、中柱和後門後緣，前後窗各自跟門轉。
+  civic: { rows: [.78,-.38,-1.15], glass: [-.37,.58,.92,1.36,.61], rearGlass: [-1.15,-.40,.97,1.36,.61] },
+  evo:   { rows: [.85,-.28,-1.23], glass: [-.293,.70,.89,1.41,.57], rearGlass: [-1.24,-.29,.93,1.42,.56] },
+  altis: { rows: [.93,-.20,-1.21], glass: [-.24,1.04,.89,1.37,.54], rearGlass: [-1.20,-.20,.95,1.37,.54] },
+};
+function drPanelSplit(g, rel, s, bounds) {
+  const [rear, front, low, high, inner] = bounds;
+  const I = g.index.array, pos = g.attributes.position, n = pos.count;
+  // 排除車頭、車尾及對側的零件，第一次開門才需要找連通面。
+  if (!g.boundingBox) g.computeBoundingBox();
+  const bb = g.boundingBox.clone().applyMatrix4(rel);
+  if (bb.max.x < rear || bb.min.x > front || bb.max.y < low || bb.min.y > high ||
+      (s > 0 ? bb.max.z : -bb.min.z) < inner) return null;
+  const parent = new Uint32Array(n);
+  function find(i) {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+    return i;
+  }
+  for (let i = 0; i < n; i++) parent[i] = i;
+  for (let i = 0; i < I.length; i += 3) {
+    const a = find(I[i]);
+    parent[find(I[i + 1])] = a;
+    parent[find(I[i + 2])] = a;
+  }
+  // 只要有一個點超出這扇門的範圍，就讓整個相連零件固定在車身上。
+  const fixed = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const root = parent[i] = find(i);
+    if (fixed[root]) continue;
+    const p = DR_V.fromBufferAttribute(pos, i).applyMatrix4(rel);
+    if (p.x < rear || p.x > front || p.y < low || p.y > high || s * p.z < inner) fixed[root] = 1;
+  }
+  const lid = [], rest = [];
+  for (let i = 0; i < I.length; i += 3) {
+    (fixed[parent[I[i]]] ? rest : lid).push(I[i], I[i + 1], I[i + 2]);
+  }
+  if (!lid.length) return null;
+  return splitCarGeometry(g, n, [], lid, rest, [], []);
+}
+
+// 原車的門把與門縫依 masks.js 的 LINES、gtr-model.js 的 SEAMS_SIDE。
+// 精細版另外指定 doorSection 或 doorEdge，座艙仍照門的輪廓切。
+function doorSection(S, D) {
+  const { doorSection: shape, doorEdge: edge } = S.body.userData;
+  if (shape) return drVolume(D.side, shape, D.zIn);
+  const rows = S.trialRoot && DR_PANELS[D.key]?.rows;
+  if (rows) {
+    const front = rows[D.row] - (D.row ? .008 : 0), rear = rows[D.row + 1];
+    const poly = D.poly.map(([x,y]) => {
+      const t = (x - D.m.xr) / (D.m.xf - D.m.xr);
+      return [rear + (front - rear) * t, y];
+    });
+    return drVolume(D.side, poly, D.zIn);
+  }
+  // 兩款精細車身的前緣比原車靠後，內側也要避開防火牆與儀表。
+  if (S.trialRoot && D.key === 'supra') return drVolume(D.side, [
+    [-.73,.285],[.53,.285],[.53,.90],[-.73,.90]
+  ], .686);
+  if (S.trialRoot && D.key === 'gtr') return drVolume(D.side, [
+    [-.58,.285],[.67,.285],[.67,.93],[-.64,.93],[-.64,.55]
+  ], .66);
+  if (!S.trialRoot) {
+    if (D.key === 'gtr') return drVolume(D.side, [
+      [-.40,.285],[.765,.285],[.769,.415],[.767,.636],[.76,.70],[.731,.817],
+      [.36,1.252],[-.475,1.252],[-.627,.925],[-.62,.591],[-.569,.428],[-.46,.31]
+    ], D.zIn);
+    if (D.key === 'supra') return drVolume(D.side, [
+      [-.57,.275],[.795,.275],[.795,.62],[.765,.94],[.08,1.20],[-.47,1.20]
+    ], D.zIn);
+  }
+  if (edge === undefined) return D;
+  return drVolume(D.side, D.poly.map(([x,y]) => [x === D.m.xr ? edge : x, y]), D.zIn);
 }
 function drSplit(g, rel, D) {
   const pos = g.attributes.position, n = pos.count, C = new Float32Array(n * 3), inside = new Uint8Array(n);
@@ -5888,11 +6033,19 @@ function doorRig(S, key) {
     const seen = new Map();
     for (const d of DS) {
       if (!d.on) continue;
-      if (!d.g) { d.g = new THREE.Group(); d.g.name = 'door-hinge'; d.g.position.set(...d.D.pivot); root.add(d.g); d.inner = new THREE.Group(); d.inner.position.set(-d.D.pivot[0], -d.D.pivot[1], -d.D.pivot[2]); d.g.add(d.inner); }
+      if (!d.g) {
+        d.g = new THREE.Group(); d.g.name = 'door-hinge'; root.add(d.g);
+        d.inner = new THREE.Group(); d.g.add(d.inner);
+      }
+      // 開著門換車身，鉸鏈要對準新的門縫，保留原本的進度。
+      if (d.D.trial !== !!S.trialRoot) drHinge(d.D, !!S.trialRoot);
+      d.g.position.set(...d.D.pivot);
+      d.inner.position.copy(d.g.position).negate();
+      d.D.at(d.t, d.g);
       for (const p of doorCut(S, d.D)) {
         if (!seen.has(p.mesh)) { seen.set(p.mesh, p.g0); base.push({ mesh: p.mesh, g0: p.g0 }); }
-        const cur = p.mesh.geometry === p.g0 ? p.sp : null; // 這個網格已經被前一個門切過了：再切剩下的那一份
-        const sp = cur || drSplit(p.mesh.geometry, p.rel, doorSection(S,d.D)); if (!sp) continue;
+        // doorCut 讀的是前面幾扇門切完的剩餘網格。
+        const sp = p.sp;
         p.mesh.geometry = sp.rest;
         const m = new THREE.Mesh(sp.lid, p.mesh.material); m.matrixAutoUpdate = false; m.matrix.copy(p.rel); m.castShadow = p.mesh.castShadow; m.receiveShadow = p.mesh.receiveShadow; m.renderOrder = p.mesh.renderOrder; m.name = 'door-' + (p.mesh.name || 'part'); m.frustumCulled = false;
         if (m.morphTargetInfluences) m.morphTargetInfluences[0] = p.mesh.morphTargetInfluences[0];
@@ -7341,7 +7494,7 @@ function buildApt() {
 //                         載入合成器。可以叫很多次，回傳 Promise<boolean>（true＝有聲音）
 //   audio.setMuted(bool)  靜音；audio.muted 讀現在的狀態；audio.setVolume(0–1) 總音量；audio.mode：'worklet'｜'script'｜'off'
 //   const v = audio.voice(key, { gain: 1, pan: 0, parts: [] })
-//                         一台車一個聲音。key：gc8 yaris supra gtr p918 sp3 jesko（其他的用 supra）
+//                         一台車一個聲音。key：gc8 yaris supra gtr p918 sp3 jesko（未列車型沿用舊的預設直六）
 //                         parts：裝了哪些引擎零件（車庫的 partsOf(key)）：exhaust、intake／filter、turbo、ecu、cams、
 //                         header（GC8 等長頭段）、sc（SP3 機械增壓）、motorF／motorR／battery（918）會改變聲音
 //                         同時最多兩個（你＋對手），第三個會把最舊的收掉；resume() 之前建也可以（有聲音以後才開始響）
@@ -7351,7 +7504,7 @@ function buildApt() {
 //       speed    車速 m/s（可省略；918 前輪電動馬達的聲音跟車速走）
 //       limit    斷油轉速÷紅線（預設 1；起跑線上兩段式起步控制給 0.6，轉速頂在那裡「啪啪啪」）
 //   v.shift()             升檔那一下：斷油、洩壓閥（渦輪車）、GT-R 的渦輪回流「嘟嘟嘟」、放炮、雙離合的「啵」
-//   v.blip()              第 97 批：手排降檔接上那一下：不斷油、轉速滑上去、補完油零星一兩聲小「啵」
+//   v.blip()              降檔補油，AV12 和 SUPRA 的自排也會送這個事件。轉速滑上去，不斷油。
 //   v.setGain(0–1)  v.setPan(−1–1)  v.dispose()（0.1 秒淡出）  v.alive
 //   audio.crash({ strength, glass, pan })   撞車的聲音（damage.js 撞的時候叫）：strength 0–1（多大力：0.1 輕輕擦到、1 高速撞牆），
 //                         glass 0–1（有沒有玻璃、燈碎掉：叮叮噹噹）、pan −1–1；金屬擠壓＋悶響、玻璃是合成的（resume() 之後在背景先算好，4 種大小＋玻璃）
@@ -7437,6 +7590,8 @@ function SND_core(P, sr, seed) {
   const I = P.intake, iBP1 = bq(2, I.f, I.q), iBP2 = bq(2, I.f2, I.q2), ihC = op(2500), iPh = N / 720, iTone = I.tone, iMix = I.mix2;
   // 渦輪、洩壓閥、回流（flutter）
   const T = P.turbo, tw = !!(T && T.n > 1), bvHiss = T ? T.hiss : 0;
+  const sequential = T && T.sequential;
+  let spool2 = 0, join = 0;
   const wBP = bq(2, 3000, 5), whBP = bq(2, 1200, 0.7), bvBP = bq(2, 2500, 1.2), flBP = bq(2, 1100, 1.3), flLP = bq(0, 500, 0.8);
   // 放炮、馬達、機械增壓
   const PP = P.pops, pHP = bq(1, 1500, 0.7), M = P.motor, SC = P.sc;
@@ -7460,8 +7615,15 @@ function SND_core(P, sr, seed) {
   let mcw = 1, msw = 0, mA = 0, mrcw = 1, mrsw = 0, mrA = 0, sccw = 1, scsw = 0, scA = 0;
   const sm = P.smooth || 0.01, kR = kc(sm), kTu = kc(0.025), kTd = kc(0.04), kSp = kc(0.06), kG = kc(0.012), kWn = kc(0.3), kAw = kc(0.15), kOvU = kc(0.18), kOvD = kc(0.05); // 第 79 批：放油門的聲浪 0.18 秒起來（先讓油門那一下掉下去）、踩油門 0.05 秒收掉
   const kBu = kc(0.12), kBd = kc(0.045);
-  const kRg = kc(0.04); let glT = 0; // 第 97 批：降檔補油：轉速 0.04 秒（兩段）滑上去，不是 0.01 秒跳上去
-  // 第 97 批（Nick 2026-11-17「AV12 低轉速時聲浪要低沉越高轉越高亢越大聲」）：P.tone＝跟著轉速變的音色、音量（只有 AV12 有）：
+  const box = P.gearSound;
+  const kRg = kc(box ? box.glide : 0.04); let glT = 0;
+  // 由原本的逐缸壓力脈衝激發進氣共鳴。音高跟曲軸走，管長決定哪些泛音會冒出來。
+  const mouth = box && bq(2, box.mouth, 1.8);
+  const caseLow = box && bq(2, box.knock, 2.1), caseHigh = box && bq(2, box.click, 1.5);
+  let upAge = 1, downAge = 1, strength = 0, bite = 0, matched = 0, valve = 0;
+  const kValve = kc(0.045);
+  const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  // 第 97 批（Nick 2026-11-17「AV12 低轉速時聲浪要低沉越高轉越高亢越大聲」）：P.tone＝跟著轉速變的音色、音量（AV12 和 SUPRA）：
   //   一階低通分成低（×bass）、高（×treb）兩半再加回來：低轉低通 f[0]、低的多、高的少（低沉）→ 高轉 f[1]、高的多（高亢）；
   //   lev＝[[轉速, dB]…] 照轉速補的音量（量出來的：排氣管的共鳴讓某些轉速比較小聲，補成越高轉越大聲）
   const TN = P.tone || null; let tnC = 0, tnB = 1, tnK = 1, tnG = 1;
@@ -7483,6 +7645,18 @@ function SND_core(P, sr, seed) {
   }
   function doShift() {
     cutT = P.cut;
+    if (box) {
+      // 升檔先卸載。快換的單離合在高負載下縮短斷油，直六手排留較長的空檔。
+      strength = (0.23 + 0.77 * thr) * cl(rn * 1.25, 0.15, 1);
+      cutT -= box.faster * strength;
+      bite = cutT;
+      upAge = 0; downAge = 1; glT = matched = 0;
+      liftArm = false; popSeq = pqN = 0;
+      blow(bst);
+      if (strength > 0.48 && rnd() < PP.shift * strength)
+        qpop(0.012, PP.lvl * strength * 0.62, 0.0036);
+      return;
+    }
     blow(bst);
     if (PP.shift > 0 && rn > 0.45 && rnd() < PP.shift) {
       let n = 1 + ((rnd() * 2.2 * PP.shift) | 0);
@@ -7493,7 +7667,12 @@ function SND_core(P, sr, seed) {
   // 第 97 批（Nick 2026-11-17「降檔聲稍微不要那麼頓挫」）：手排降檔接上那一下：以前用 doShift（斷油一段＝聲音斷掉、洩壓、放炮一串）；
   //   現在不斷油、不洩壓，轉速滑上去（glT），補完油才零星一兩聲小小的「啵」
   function doBlip() {
-    glT = 0.18;
+    glT = box ? box.attack + box.release : 0.18;
+    if (box) {
+      // 快速連降時換掉前一次的尾音，不堆疊補油或延遲放炮。
+      downAge = 0; upAge = 1; cutT = popSeq = pqN = 0; liftArm = false;
+      return;
+    }
     if (PP.shift > 0 && rnd() < 0.6 * PP.shift) {
       let n = 1 + ((rnd() * 1.2 * PP.shift) | 0);
       while (n-- > 0) qpop(0.22 + rnd() * 0.3, PP.lvl * (0.3 + 0.25 * rnd()), 0.002);
@@ -7510,7 +7689,7 @@ function SND_core(P, sr, seed) {
     else if (fuelCut && cutT <= 0 && aO > aM) { amp[i] = aO * ca[i] * (1 + 0.35 * gs()); rr[i] = 0.3; sh[i] = 0.35; } // 第 79 批：斷油的時候排氣管還是「轟轟」（放油門的聲浪）
     else {
       amp[i] = aM * ca[i] * (1 + 0.2 * gs()); rr[i] = 0.4; sh[i] = 0;
-      if (cutT > 0 && PP.shift > 0 && rnd() < 0.1 * PP.shift) qpop(0.003 + 0.01 * rnd(), PP.lvl * 0.45 * (0.5 + rnd()), 0.002);
+      if (!box && cutT > 0 && PP.shift > 0 && rnd() < 0.1 * PP.shift) qpop(0.003 + 0.01 * rnd(), PP.lvl * 0.45 * (0.5 + rnd()), 0.002);
     }
     if (amp[i] < 0) amp[i] = 0;
     rI[i] = 1 / rr[i]; dI[i] = 1 / (1 - rr[i]);
@@ -7521,8 +7700,19 @@ function SND_core(P, sr, seed) {
     gE += (tG - gE) * kG;
     if (tG < 0.5 && gE < 1e-4) dead = true;
     const kr = glT > 0 ? kRg : kR; if (glT > 0) glT -= dtc;
-    r1 += (tR - r1) * kr; r2 += (r1 - r2) * kr;
-    thr += (tT - thr) * (tT > thr ? kTu : kTd);
+    let pedal = tT, target = tR;
+    if (box) {
+      if (upAge < 1) upAge += dtc;
+      if (downAge < 1) downAge += dtc;
+      // 降檔時以平滑包絡開節氣門。補油略超過接合轉速再落回，實際檔位和車速仍由遊戲決定。
+      const pulse = glT > 0 ? ease(downAge / box.attack) * (1 - ease((downAge - box.attack) / box.release)) : 0;
+      matched = pulse * cl(0.26 + tR, 0.3, 1);
+      pedal = Math.max(pedal, matched);
+      target += Math.min(Math.max(0, 1 - tR), matched * box.flare);
+      if (cutT > 0) pedal = 0;
+    }
+    r1 += (target - r1) * kr; r2 += (r1 - r2) * kr;
+    thr += (pedal - thr) * (pedal > thr ? kTu : kTd);
     if (tS >= 0) spd += (tS - spd) * kSp;
     const idl = cl((0.26 - r2) * 10, 0, 1); // 1＝怠速附近
     wn += (1.7 * nz() - wn) * kWn;
@@ -7535,12 +7725,12 @@ function SND_core(P, sr, seed) {
       g1 = g1Lo + (g1Hi - g1Lo) * k;
       for (let i = 0; i < N; i++) if (bank[i]) fire[i] = P.fire[i] + u;
     }
-    fuelCut = tT < 0.04 && thr < 0.08 && rn > 0.22; // 引擎煞車：斷油
+    fuelCut = pedal < 0.04 && thr < 0.08 && rn > 0.22; // 引擎煞車：斷油
     if (cutT > 0) cutT -= dtc;
     limOn = tT > 0.5 && rn >= tL - 0.004;
     limP = 0.15 + 0.75 * cl((rn - tL + 0.004) * 50, 0, 1);
     // 第 79 批（Nick「油門放開後的聲浪要大一點」）：放油門（引擎煞車、斷油）排氣還是很大聲，轉速越高越大（以前跟著負載掉到 0.18，比怠速還小聲）
-    const ovT = tT < 0.15 ? P.over * (0.7 + 0.3 * cl((rn - 0.2) / 0.55, 0, 1)) * cl((rn - 0.14) * 12, 0, 1) : 0;
+    const ovT = pedal < 0.15 && !(box && cutT > 0) ? P.over * (0.7 + 0.3 * cl((rn - 0.2) / 0.55, 0, 1)) * cl((rn - 0.14) * 12, 0, 1) : 0;
     ovr += (ovT - ovr) * (ovT > ovr ? kOvU : kOvD);
     const ldA = Math.max(ld, ovr);
     const aR = 0.28 + 0.72 * Math.min(rn, 1.05);
@@ -7558,14 +7748,19 @@ function SND_core(P, sr, seed) {
     flowA = P.flow * (0.12 + 0.88 * ldA) * (0.15 + 0.85 * Math.min(rn, 1)) * (fuelCut ? 0.75 : 1);
     iA = I.lvl * (0.12 + 0.88 * thr) * (0.25 + 0.75 * rn) * (fuelCut ? 0.6 : 1);
     hsA = I.hiss * (0.1 + 0.9 * thr) * rn;
+    if (box) {
+      valve += (ease((rn - box.open) / 0.3) * thr - valve) * kValve;
+      iA *= (0.68 + 0.32 * valve + 0.45 * matched);
+    }
     // 放油門
     thrPk = Math.max(thrPk - dtc * 2.5, tT);
-    if (tT > 0.5) liftArm = true;
+    if (box && (upAge < bite || downAge < box.attack + box.release)) liftArm = false;
+    else if (tT > 0.5) liftArm = true;
     else if (liftArm && tT < 0.15) {
       liftArm = false;
       if (thrPk > 0.45) { blow(bst); if (PP.lift > 0 && rn > 0.4) { popSeq = PP.dur; popRate = PP.rate * PP.lift; } }
     }
-    if (fuelCut && P.burble > 0 && rn > 0.35 && rnd() < P.burble * (rn - 0.3) * dtc) pop(PP.lvl * (0.18 + 0.3 * rnd()), 0.001 + 0.002 * rnd()); // 第 79 批：放油門排氣管裡「啵啵」的小爆（聲浪）
+    if (fuelCut && (!box || cutT <= 0) && P.burble > 0 && rn > 0.35 && rnd() < P.burble * (rn - 0.3) * dtc) pop(PP.lvl * (0.18 + 0.3 * rnd()), 0.001 + 0.002 * rnd()); // 第 79 批：放油門排氣管裡「啵啵」的小爆（聲浪）
     if (popSeq > 0) {
       popSeq -= dtc;
       if (tT < 0.15 && rn > 0.3 && rnd() < popRate * dtc * Math.min(1, (2 * popSeq) / PP.dur)) pop(PP.lvl * (0.35 + 0.75 * rnd()), 0.0015 + 0.003 * rnd());
@@ -7578,18 +7773,30 @@ function SND_core(P, sr, seed) {
     }
     // 渦輪：增壓跟著油門、轉速慢慢上來（遲滯），放油門慢慢轉慢；哨音高低跟著渦輪轉速（增壓×流量）
     if (T) {
-      const u = cl((rn - T.on[0]) / (T.on[1] - T.on[0]), 0, 1), tg = tT > 0.1 ? u * u * (3 - 2 * u) * (0.2 + 0.8 * thr) : 0.03 * rn;
+      const u = cl((rn - T.on[0]) / (T.on[1] - T.on[0]), 0, 1), tg = tT > 0.1 && !(box && cutT > 0) ? u * u * (3 - 2 * u) * (0.2 + 0.8 * thr) : 0.03 * rn;
       sp += (tg - sp) * (tg > sp ? dtc / T.up : dtc / T.down);
-      const pb = thr > 0.3 ? sp : 0;
+      // 2JZ-GTE 的二號機先由排氣預轉，再隨一號機壓力、負載和轉速漸進接通。
+      if (sequential) {
+        const pre = ease((rn - 0.36) / 0.23) * ease((sp - 0.2) / 0.5) * thr;
+        spool2 += (pre - spool2) * dtc / (pre > spool2 ? 0.19 : 0.6);
+        const open = ease((rn - 0.48) / 0.14) * ease((spool2 - 0.21) / 0.46) * ease((thr - 0.29) / 0.38);
+        join += (open - join) * dtc / (open > join ? 0.084 : 0.047);
+      }
+      const pb = thr > 0.3 && !(box && cutT > 0) ? sp * (sequential ? 0.68 + 0.32 * join : 1) : 0;
       bst += (pb - bst) * (pb > bst ? kBu : kBd);
       const fw = T.w[0] + (T.w[1] - T.w[0]) * sp * (0.45 + 0.55 * Math.min(rn, 1)), w = (TAU * fw) / sr;
       wcw = Math.cos(w); wsw = Math.sin(w);
       let m = 1.5 - 0.5 * (Z[WC] * Z[WC] + Z[WS] * Z[WS]); Z[WC] *= m; Z[WS] *= m;
-      if (tw) { wcw2 = Math.cos(w * 1.0065); wsw2 = Math.sin(w * 1.0065); m = 1.5 - 0.5 * (Z[WC2] * Z[WC2] + Z[WS2] * Z[WS2]); Z[WC2] *= m; Z[WS2] *= m; }
+      if (tw) {
+        const w2 = w * (sequential ? 0.61 + 0.402 * spool2 : 1.0065);
+        wcw2 = Math.cos(w2); wsw2 = Math.sin(w2);
+        m = 1.5 - 0.5 * (Z[WC2] * Z[WC2] + Z[WS2] * Z[WS2]); Z[WC2] *= m; Z[WS2] *= m;
+      }
       const lv = sp * Math.sqrt(sp) * (0.25 + 0.75 * thr) * T.whistle;
       wA = 0.16 * lv; wNz = 1.1 * lv;
       sbq(wBP, 2, fw, 6);
       whA = T.whoosh * 0.9 * sp * (0.15 + 0.85 * thr) * (0.3 + 0.7 * rn);
+      if (sequential) { wNz *= 0.65 + 0.35 * join; whA *= 0.58 + 0.42 * join; }
       sbq(whBP, 2, 600 + 1700 * sp, 0.7);
       tdC = op(9000 * (1 - T.damp * (0.3 + 0.7 * bst)));
       if (bvA > 0) sbq(bvBP, 2, T.bovF[1] + (T.bovF[0] - T.bovF[1]) * Math.exp(-Z[BT] / 0.12), T.bovQ);
@@ -7706,6 +7913,12 @@ function SND_core(P, sr, seed) {
         }
         Z[RH] = rh;
       }
+      if (box) {
+        const g = box.ring * (0.13 + 0.87 * valve + 0.45 * matched) * mxI;
+        for (let j = 0; j < m; j++) U[j] = E0[j] + E1[j];
+        bqb(mouth, U, U, m);
+        for (let j = 0; j < m; j++) Y[j] += U[j] * g;
+      }
       // 6. 進氣：跟著每一缸吸氣起伏的雜訊＋一點點音調；嘶嘶聲
       {
         let ip = Z[IP];
@@ -7734,7 +7947,10 @@ function SND_core(P, sr, seed) {
         for (let j = 0; j < m; j++) {
           let x = wc * a - ws * b; ws = ws * a + wc * b; wc = x;
           let wv = ws;
-          if (tw) { x = wc2 * a2 - ws2 * b2; ws2 = ws2 * a2 + wc2 * b2; wc2 = x; wv = 0.6 * (ws + 0.8 * ws2); }
+          if (tw) {
+            x = wc2 * a2 - ws2 * b2; ws2 = ws2 * a2 + wc2 * b2; wc2 = x;
+            wv = sequential ? (0.74 - 0.16 * join) * ws + (0.14 * spool2 + 0.32 * join) * ws2 : 0.6 * (ws + 0.8 * ws2);
+          }
           Y[j] += wv * wa;
           U[j] = NB[j * 8 + 5]; V[j] = NB[j * 8 + 6];
         }
@@ -7790,8 +8006,24 @@ function SND_core(P, sr, seed) {
         for (let j = 0; j < m; j++) { const x = c * a - d * b; d = d * a + c * b; c = x; Y[j] += (d + 0.6 * d * c) * g; }
         Z[SCC] = c; Z[SCS] = d;
       }
+      // 換檔機構短促的金屬聲與傳動接合的低頻震動。激發同一副殼體的兩個共振，
+      // 只在事件附近運算。控制時間依取樣數推進，不依畫面更新率。
+      if (box && (upAge < bite + 0.24 || downAge < 0.32)) {
+        const up = upAge < downAge;
+        const age = Math.max(0, (up ? upAge : downAge) - ctlN * isr);
+        const level = up ? strength : 0.17 + 0.33 * rn;
+        for (let j = 0; j < m; j++) {
+          const now = age + j * isr, hit = now - (up ? bite : box.attack + 0.047);
+          const click = Math.max(0, 1 - now / 0.017);
+          const body = hit < 0 ? 0 : Math.max(0, 1 - hit / 0.034);
+          U[j] = body * body * (0.6 + 0.4 * NB[8 * j + 6]);
+          V[j] = NB[8 * j + 3] * (click * click + 0.46 * body * body);
+        }
+        bqb(caseLow, U, U, m); bqb(caseHigh, V, V, m);
+        for (let j = 0; j < m; j++) Y[j] += level * (box.thump * U[j] + 0.32 * V[j]);
+      }
       // 9. 音量、去直流、輸出
-      if (TN) { // 第 97 批：AV12 跟著轉速的音色、音量
+      if (TN) { // 第 97 批：跟著轉速的音色、音量
         let z = Z[TZ]; const c = tnC, kb = tnB * tnG, kt = tnK * tnG;
         for (let j = 0; j < m; j++) { const x = Y[j]; z += c * (x - z); Y[j] = kb * z + kt * (x - z); }
         Z[TZ] = z;
@@ -7809,7 +8041,7 @@ function SND_core(P, sr, seed) {
     set(r, th, s, l, g) {
       if (r === r && r != null) {
         tR = cl(r, 0, 1.2);
-        // 傳進來的怠速固定 0.13。AV12 在這裡換成約 900 轉，到 0.2 就跟轉速表一致。
+        // 遊戲怠速 0.13 換成各車的怠速，到 0.2 就跟轉速表一致。
         if (TN && tR > P.idle && tR < 0.2) tR = P.idle + (0.2 - P.idle) * Math.max(0, tR - 0.13) / 0.07;
       }
       if (th === th && th != null) tT = cl(th, 0, 1);
@@ -7821,7 +8053,8 @@ function SND_core(P, sr, seed) {
     blip: doBlip,
     render,
     dead: () => dead,
-    info: () => ({ rpm: rn, throttle: thr, load: ld, over: ovr, spool: sp, boost: bst, cut: cutT > 0, pops: pqN }),
+    info: () => ({ rpm: rn, throttle: thr, load: ld, over: ovr, spool: sp, boost: bst, cut: cutT > 0, pops: pqN,
+      spool2, join, matched, relief: bvA > 0 || flA > 0 }),
   };
 }
 
@@ -7832,6 +8065,8 @@ function SND_core(P, sr, seed) {
 // lp／eq／hp：消音器低通、共鳴峰 [Hz, Q, dB]、管口高通；drive：失真（顆粒感）；rasp：燃燒沙沙聲
 // turbo：on＝增壓從幾轉開始到幾轉滿（轉速÷紅線）、up／down＝渦輪轉起來／轉慢的秒數、w＝哨音頻率範圍、bov＝洩壓閥種類
 // pops：lift＝放油門放炮、shift＝換檔放炮、als＝撞斷油的時候放炮（起步控制「啪啪啪」）、burp＝雙離合升檔的「啵」
+// gearSound：faster 是重踩時縮短的斷油時間，glide、attack、release 都以秒計。flare 是補油額外轉速比。
+// knock、click 是傳動接合低鳴和機械聲的中心頻率，mouth 是進氣共鳴頻率（Hz）。皆為聽感調音參數。
 // gain：音量校正（七台車用 K 加權響度對齊，見 sound-analyze.mjs）
 const SND_BASE = {
   idle: 0.12, width: 120, rise: 0.08, decay: 0.8, vari: 0.05, jit: 0.8, wob: 0.012, uel: 0, cylAmp: null,
@@ -7842,6 +8077,19 @@ const SND_BASE = {
   over: 0.5, burble: 6, // 第 79 批：放油門的聲浪（負載的下限 0–1）、斷油的時候每秒幾個小爆（照轉速）
 };
 const SND_I6 = [0, 120, 240, 360, 480, 600], SND_V8 = [0, 90, 180, 270, 360, 450, 540, 630];
+// 保留其他車原先的預設音色，J4 和 P8 不繼承 SUPRA 的渦輪及換檔設定。
+const SND_fallback = {
+  name: '2JZ 直列六缸單顆大渦輪', red: 7200, idle: 0.12, gain: 0.92, idleGain: 1.75,
+  fire: SND_I6, bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.99, 1, 0.985, 0.995, 1],
+  width: 135, rise: 0.1, decay: 0.7, vari: 0.045, jit: 0.7, wob: 0.01,
+  grp: [{ ms: 2.0, fb: -0.4, lp: 3500, gain: 1 }, { ms: 2.15, fb: -0.4, lp: 3300, gain: 0.96 }],
+  pipe: [{ ms: 13.2, fb: -0.42, lp: 1600 }, { ms: 8.3, fb: -0.3, lp: 2200 }],
+  lp: 2400, eq: [[120, 1, 5], [480, 1.3, 3], [1400, 2, 1.5]], hp: 80, drive: 1.3, rasp: 0.18, raspHz: 2000,
+  intake: { lvl: 0.08 },
+  turbo: { n: 1, on: [0.45, 0.78], up: 0.85, down: 1.8, w: [1400, 4200], whistle: 0.9, whoosh: 0.55, damp: 0.3, bov: 'atmo', bovLvl: 1.3, bovDur: 0.2, bovF: [2600, 1300], bovQ: 1.1, hiss: 0.6 },
+  pops: { lift: 0.2, shift: 0.1, lvl: 0.6, rate: 5 },
+  cut: 0.14,
+};
 const SND_CARS = {
   gc8: {
     name: 'EJ20 水平對臥四缸渦輪', red: 8000, idle: 0.11, gain: 0.94, idleGain: 2.7,
@@ -7868,16 +8116,21 @@ const SND_CARS = {
     cut: 0.12,
   },
   supra: {
-    name: '2JZ 直列六缸單顆大渦輪', red: 7200, idle: 0.12, gain: 0.92, idleGain: 1.75,
-    fire: SND_I6, bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.99, 1, 0.985, 0.995, 1],
-    width: 135, rise: 0.1, decay: 0.7, vari: 0.045, jit: 0.7, wob: 0.01,
-    grp: [{ ms: 2.0, fb: -0.4, lp: 3500, gain: 1 }, { ms: 2.15, fb: -0.4, lp: 3300, gain: 0.96 }],
-    pipe: [{ ms: 13.2, fb: -0.42, lp: 1600 }, { ms: 8.3, fb: -0.3, lp: 2200 }],
-    lp: 2400, eq: [[120, 1, 5], [480, 1.3, 3], [1400, 2, 1.5]], hp: 80, drive: 1.3, rasp: 0.18, raspHz: 2000,
-    intake: { lvl: 0.08 },
-    turbo: { n: 1, on: [0.45, 0.78], up: 0.85, down: 1.8, w: [1400, 4200], whistle: 0.9, whoosh: 0.55, damp: 0.3, bov: 'atmo', bovLvl: 1.3, bovDur: 0.2, bovF: [2600, 1300], bovQ: 1.1, hiss: 0.6 },
-    pops: { lift: 0.2, shift: 0.1, lvl: 0.6, rate: 5 },
-    cut: 0.14,
+    ...SND_fallback,
+    name: '2JZ 直列六缸雙渦輪', gain: 0.96, idleGain: 1.78,
+    width: 114, rise: 0.097, decay: 0.75,
+    grp: [{ ms: 1.89, fb: -0.25, lp: 3800, gain: 1 }, { ms: 2.17, fb: -0.28, lp: 3400, gain: 0.94 }],
+    pipe: [{ ms: 12.4, fb: -0.24, lp: 1750 }, { ms: 9.45, fb: -0.185, lp: 2150 }],
+    gearSound: { faster: 0.025, glide: 0.041, attack: 0.078, release: 0.23, flare: 0.021,
+      knock: 102, click: 870, thump: 0.81, open: 0.28, mouth: 940, ring: 0.55 },
+    burble: 1.4, over: 0.59, flow: 0.29, flowLP: 2700,
+    lp: 3150, eq: [[145, 0.86, 4.6], [410, 1.3, 2.4], [1250, 1.6, 2.1]], hp: 80, drive: 1.38, rasp: 0.16, raspHz: 2000,
+    intake: { lvl: 0.145, f: 480, q: 1.4, f2: 1250, mix2: 0.56, tone: 0.59 },
+    turbo: { n: 2, sequential: true, on: [0.2, 0.48], up: 0.26, down: 0.81, w: [1150, 3560], whistle: 0.29, whoosh: 0.49, damp: 0.42, bov: 'recirc', bovLvl: 0.77, bovDur: 0.102, bovF: [1800, 770], bovQ: 1.27, hiss: 0.16 },
+    // 低轉厚實，中段抑制兩段排氣管重合的共鳴，增壓後進氣聲逐漸清楚。
+    tone: { r: [0.35, 0.85], f: [450, 1350], bass: [1.05, 1], treb: [0.75, 1.23],
+      lev: [[0.13, 0], [0.3, 1.2], [0.38, -0.35], [0.5, -0.3], [0.55, -0.9],
+        [0.64, 0.65], [0.7, -0.45], [0.76, -2], [0.8, -1.2], [0.89, 1.2], [0.96, -0.4]] },
   },
   gtr: {
     name: 'RB26 直列六缸雙渦輪', red: 8000, idle: 0.12, gain: 0.98, idleGain: 2.1,
@@ -7948,10 +8201,12 @@ Object.assign(SND_CARS, {
     width: 78, rise: 0.055, decay: 0.82, vari: 0.05, jit: 0.55, wob: 0.014,
     grp: [{ ms: 1.84, fb: -0.31, lp: 6100, gain: 1 }, { ms: 2.03, fb: -0.32, lp: 5800, gain: 0.57, gainHi: 0.28 }],
     pipe: [{ ms: 5.55, fb: -0.24, lp: 5000 }, { ms: 2.7, fb: -0.21, lp: 5650 }],
-    lp: 7600, eq: [[402, 3, 7], [1260, 6, 7], [3050, 1.3, 9.5]], hp: 62, drive: 1.87, rasp: 0.48, raspHz: 3000, flow: 0.32,
+    lp: 7600, eq: [[402, 3, 7], [1260, 6, 7], [3050, 1.3, 9.5]], hp: 62, drive: 1.87, rasp: 0.45, raspHz: 3000, flow: 0.32,
     intake: { lvl: 0.46, f: 790, q: 1.6, f2: 2150, mix2: 0.52, tone: 0.85, hiss: 0.09 },
     pops: { lift: 0.62, shift: 0.55, lvl: 0.82, rate: 11, dur: 0.54, als: 0, crack: 0.4, burp: 0.6 },
     over: 0.78, burble: 4, dct: false, cut: 0.15,
+    gearSound: { faster: 0.095, glide: 0.029, attack: 0.052, release: 0.17, flare: 0.038,
+      knock: 142, click: 1320, thump: 1.15, open: 0.41, mouth: 2480, ring: 0.64 },
     // 依全油門每 2.5% 轉速量出的音量補償，避免掃過排氣管共鳴時忽大忽小。
     tone: { r: [0.3, 0.79], f: [390, 1550], bass: [1.45, 1], treb: [0.37, 2.64], lev: [
       [0.125, -0.4], [0.15, -1.1], [0.175, -1.7], [0.2, 0], [0.225, 0.4], [0.25, 0.8], [0.275, 0.5],
@@ -7964,9 +8219,9 @@ Object.assign(SND_CARS, {
   laferrari: { ...SND_CARS.sp3, name: '6.3 V12＋電動馬達', red: 9250, motor: SND_CARS.p918.motor },
   huayra: { ...SND_CARS.sp3, name: '6.0 V12 雙渦輪', red: 6000, fire: SND_V12, lp: 5000, turbo: { ...SND_CARS.jesko.turbo, whoosh: 0.9, bov: 'atmo', bovLvl: 1.1 } },
   // 第 48 批：吉普車：60 度 V6 自然進氣（每 120 度點火一次，比直六粗一點、低一點）；換了 6.4 V8（零件 swap）就變成十字曲軸 V8 的咕嚕聲
-  jp4: { ...SND_CARS.supra, name: '3.6 V6 自然進氣', red: 6600, gain: 1.0, fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.98, 1.01, 0.97, 1, 0.99],
+  jp4: { ...SND_fallback, name: '3.6 V6 自然進氣', red: 6600, gain: 1.0, fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.98, 1.01, 0.97, 1, 0.99],
     width: 140, vari: 0.05, jit: 0.8, turbo: null, lp: 2200, eq: [[110, 1, 5], [420, 1.3, 3], [1200, 2, 1.5]], drive: 1.35, rasp: 0.22, raspHz: 1800,
-    intake: { lvl: 0.18, f: 380, q: 1.4, f2: 1200 }, pops: { ...SND_CARS.supra.pops, lift: 0.15, shift: 0.1, lvl: 0.4 },
+    intake: { lvl: 0.18, f: 380, q: 1.4, f2: 1200 }, pops: { ...SND_fallback.pops, lift: 0.15, shift: 0.1, lvl: 0.4 },
     swap: { name: '6.4 V8 自然進氣（換過）', fire: [0, 90, 180, 270, 360, 450, 540, 630], bank: [0, 1, 1, 0, 1, 0, 0, 1], cylAmp: [1, 0.97, 1.02, 0.98, 1, 0.96, 1.03, 0.99],
       width: 130, lp: 2000, gain: 1.05, rasp: 0.3, raspHz: 1600 } },
   // 第 51 批：小越野車：1.5 直列四缸自然進氣（小小的、嗡嗡的，不兇；轉不高、沒有 4A-GE 那麼尖）；加了機械增壓（零件 sc）會多增壓器的嗚嗚聲
@@ -7989,7 +8244,7 @@ SND_CARS.mtb = { ...SND_CARS.yaris, name: '沒有引擎（用腳踩）', gain: 0
 SND_CARS.road = SND_CARS.mtb;
 // 車庫的引擎零件會改變聲音
 function SND_profile(key, parts) {
-  const B = SND_CARS[key] || SND_CARS.supra;
+  const B = SND_CARS[key] || SND_fallback;
   const P = JSON.parse(JSON.stringify({ ...SND_BASE, ...B, intake: { ...SND_BASE.intake, ...B.intake }, pops: { ...SND_BASE.pops, ...B.pops } }));
   const has = (id) => Array.isArray(parts) && parts.includes(id);
   if (has('swap') && B.swap) Object.assign(P, JSON.parse(JSON.stringify(B.swap))); // 第 48 批：換引擎（吉普車換 6.4 V8）先換底，下面的零件再照著改
@@ -7999,7 +8254,13 @@ function SND_profile(key, parts) {
   if (has('cams')) { P.vari *= 1.4; P.wob *= 2; P.rasp *= 1.1; } // 高角度凸輪軸：怠速抖
   if (has('header') && P.uel) { P.uel = 0; P.uelHi = 0; P.grp[1] = { ...P.grp[0] }; P.cylAmp = null; } // 等長頭段：咕嚕聲變順
   if (has('turbo')) {
-    if (P.turbo) { // 大渦輪：哨音低一點、大聲、比較晚才來
+    if (key === 'supra') {
+      // 車庫零件把原本兩顆換成單顆，進氣、空濾的調整保留。
+      P.name = '2JZ 直列六缸單顆大渦輪';
+      Object.assign(P.turbo, { n: 1, sequential: false, on: [0.39, 0.72], up: 0.54, down: 1.14,
+        w: [940, 3010], whistle: P.turbo.whistle * 1.84, whoosh: P.turbo.whoosh * 1.38,
+        damp: 0.32, bov: 'atmo', bovLvl: 1.34, bovDur: 0.177, bovF: [2910, 1160], bovQ: 1.08, hiss: 0.49 });
+    } else if (P.turbo) { // 大渦輪：哨音低一點、大聲、比較晚才來
       const T = P.turbo;
       T.w = T.w.map((f) => f * 0.82); T.whistle *= 1.35; T.whoosh *= 1.3; T.up *= 1.35; T.on = T.on.map((x) => Math.min(0.9, x + 0.05)); T.bovLvl *= 1.25; T.bovDur *= 1.2;
     } else P.turbo = { n: 2, on: [0.4, 0.66], up: 0.6, down: 1.4, w: [2000, 5600], whistle: 0.5, whoosh: 0.55, damp: 0.3, bov: 'atmo', bovLvl: 0.8, bovDur: 0.14, bovF: [3000, 1600], bovQ: 1.2, hiss: 0.4 };
@@ -10779,7 +11040,7 @@ const FAR_CARS = {"supra":{"p":"fPfcAGn9fPfcAJcCLvevAXUCTvfuAtr9R/cSAloAb/crA5oB
 // 進出（viaduct.js VD_RAMPS 的 WX／WE／EX／EE）：往西的從 WX 下來接南邊那條路（往西）→ WE 上去；往東的從 EX（跨過主線）下來接北邊那條路（往東）→ EE（再跨過主線）上去。
 //   兩條路中間：西邊、東邊兩條連接的路（雙向）、停車場兩條走道。
 // 用法：const RL = restLayout(VD_REST)（viaduct.js：橋墩不放在休息站的路上、停車格給 lotFar）；buildRestArea(RL, ctx) → { group, tris, cols, lamps, store, walk }
-//   ctx：{ V, qb, boxAt, lbar, renderer }
+//   ctx：{ V, qb, boxAt, lampTube, renderer }
 
 const { restLayout, buildRestArea, REST_TEXT } = (() => {
 const REST_TEXT = '大便龍服務區超商市集熱食便當伴手禮24H伴手禮麵包茶美食街咖啡男女親子無障礙加油站洗手間無鉛超級柴油客運物流大型車限速婦幼專用出口入口往東西';
@@ -10981,8 +11242,8 @@ function buildRestArea(L, ctx) {
   return { group, tris, cols, lamps, store, walk: L.walk, buses: buses.list, fixtures, wcs: L.wcs };
 
   function lampPole(x, z, h, side = 0) { // 路燈：柱子＋燈頭（晚上亮：look.js V.lampsX）
-    boxAt(cb, x, z, 0.13, y, y + h, C.pole); colCirc(x, z, 0.22, h);
-    const hx = x, hzz = z + side * 1.4; if (side) ctx.lbar(cb, x, z, hx, hzz, y + h - 0.15, y + h, 0.06, C.pole);
+    ctx.lampTube(cb, [x,y,z], [x,y+h,z], .13, C.pole); colCirc(x, z, 0.22, h);
+    const hx = x, hzz = z + side * 1.4; if (side) ctx.lampTube(cb, [x,y+h-.1,z], [hx,y+h-.1,hzz], .06, C.pole);
     glow.quad([hx - 0.4, y + h - 0.25, hzz - 0.22], [hx + 0.4, y + h - 0.25, hzz - 0.22], [hx + 0.4, y + h - 0.25, hzz + 0.22], [hx - 0.4, y + h - 0.25, hzz + 0.22], [1, 1, 1], null, [0, -1, 0]);
     lamps.push(hx, y + h - 0.3, hzz);
   }
@@ -12449,12 +12710,12 @@ function buildViaduct(V, opts = {}) {
   const lb = qb(false), lampsX = [], lampK = [], GLOW = qb(false);
   { let side = 1;
     for (let s = 20; s < L - 10; s += 40, side = -side) { // 第 94 批：48 → 40 公尺（路寬了）
-      const i = Math.round(s / 2), y = Y[i], base = P3(i, side * (HW - 0.1), y + 1), top = y + 10, arm = P3(i, side * (HW - 2), top), nr = nrmAt(i); // 第 94 批：路變寬：燈高一點、手臂長一點
+      const i = Math.round(s / 2), y = Y[i], base = P3(i, side * (HW - 0.1), y + 1), top = y + 10, nr = nrmAt(i); // 第 94 批：路變寬：燈高一點、手臂長一點
       if (inOther(VD_PATH, base[0], base[2], y, 1.2) || !barOn(VD_PATH, i, side)) continue; // 第 92 批：交流道接在旁邊那段沒有護欄：不放
-      boxAt(lb, base[0], base[2], 0.11, base[1], top, COL.pole);
-      const tip = P3(i, side * (HW - 3.6), top - 0.05); lbar(lb, base[0], base[2], tip[0], tip[2], top - 0.25, top, 0.09, COL.pole);
+      lampTube(lb, base, [base[0],top,base[2]], 0.11, COL.pole);
+      lampTube(lb, [base[0],top-.14,base[2]], P3(i, side * (HW - 4), top-.14), .09, COL.pole);
       const head = P3(i, side * (HW - 4.0), top - 0.3); glowBox(head[0], head[2], top - 0.38, top - 0.18, nr);
-      lampsX.push(head[0], top - 0.4, head[2]); lampK.push(1.4); void arm;
+      lampsX.push(head[0], top - 0.4, head[2]); lampK.push(1.4);
     }
   }
   for (const r of ROADS) { // 交流道：48 公尺一支，右手邊（外面）；接在主線旁邊那段不放
@@ -12463,8 +12724,8 @@ function buildViaduct(V, opts = {}) {
       const i = Math.round((s / r.L) * (r.n - 1)); if (att(r, i) || !barOn(r, i, 1)) continue;
       const y = r.Y[i], P = (u, yy) => [r.X[i] - r.TZ[i] * u, yy, r.Z[i] + r.TX[i] * u], base = P(RHW - 0.12, y + 1), top = y + 8.5;
       if (inOther(r, base[0], base[2], y, 1.2)) continue;
-      boxAt(lb, base[0], base[2], 0.1, base[1], top, COL.pole);
-      const tip = P(RHW - 2.6, top - 0.05); lbar(lb, base[0], base[2], tip[0], tip[2], top - 0.25, top, 0.08, COL.pole);
+      lampTube(lb, base, [base[0],top,base[2]], 0.1, COL.pole);
+      lampTube(lb, [base[0],top-.14,base[2]], P(RHW - 3, top-.14), .08, COL.pole);
       const head = P(RHW - 3.0, top - 0.3); glowBox(head[0], head[2], top - 0.38, top - 0.18); lampsX.push(head[0], top - 0.4, head[2]); lampK.push(1.2);
     }
   }
@@ -12515,7 +12776,7 @@ function buildViaduct(V, opts = {}) {
   group.add(...lotCars.meshes);
   for (const c of lotCars.cols) cols.push(c);
   // 9b) 第 92 批：休息站（vdrest.js）：地面、線、主建築（便利商店走得進去：V.buildings 一棟 store）、廁所、加油站、廣場、大車、山上的字、樹、路燈
-  const rest = buildRestArea(RL, { V, qb, boxAt, lbar, renderer: opts.renderer });
+  const rest = buildRestArea(RL, { V, qb, boxAt, lampTube, renderer: opts.renderer });
   group.add(rest.group); tris += rest.tris; for (const c of rest.cols) cols.push(c);
   for (let k = 0; k < rest.lamps.length; k += 3) { lampsX.push(rest.lamps[k], rest.lamps[k + 1], rest.lamps[k + 2]); lampK.push(1.3); }
   // 9c) 第 92 批：牌子（vdsign.js）：限速、前有大彎、門架（橫過路中間）、ETC 門架、休息站的出口
@@ -12604,7 +12865,7 @@ function buildViaduct(V, opts = {}) {
     for (let k = -4; k <= 4; k++) { const zc = C0.z + 17 * k, dz = Math.abs(zc - C0.z); if (dz < VD_LOT.rs) { const hw = Math.sqrt(VD_LOT.rs ** 2 - dz * dz); ln(C0.x - hw, zc, C0.x - VD_LOT.ais, zc, 0.12, COL.line); ln(C0.x + VD_LOT.ais, zc, C0.x + hw, zc, 0.12, COL.line); } }
     for (let z = C0.z - 80; z < CONN.z1 - 6; z += 6) if (!(z > C0.z - 2 && z < C0.z + 2)) ln(C0.x, z, C0.x, z + 3, 0.15, COL.yel); // 中間走道的中線（黃虛線）
     for (const [x, z] of [[C0.x - 45, C0.z - 70], [C0.x + 45, C0.z - 70], [C0.x - 80, C0.z], [C0.x + 80, C0.z], [C0.x - 45, C0.z + 70], [C0.x + 45, C0.z + 70]]) { // 停車場的燈（高 9 公尺）
-      boxAt(b, x, z, 0.14, y, 9, COL.pole); glowBox(x, z, 8.6, 8.85); lamps.push(x, 8.5, z);
+      lampTube(b, [x,y,z], [x,9,z], .14, COL.pole); glowBox(x, z, 8.6, 8.85); lamps.push(x, 8.5, z);
     }
     const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); lm.name = 'vd-lot';
     const me = new THREE.Mesh(b.geo(), lm); me.name = 'vd-lot'; me.receiveShadow = true; g.add(me);
@@ -12743,13 +13004,28 @@ function qb(uv) {
   };
   return o;
 }
+// 路燈共用圓管，與橋面、停車場或休息站的既有網格合併。支臂兩端埋入燈具。
+function lampTube(b, a, end, r, col) {
+  const vertical = end[1] !== a[1], n = vertical ? 12 : 8;
+  const axis = new THREE.Vector3().fromArray(end).sub(new THREE.Vector3().fromArray(a)).normalize();
+  const u = vertical ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0);
+  const v = new THREE.Vector3().crossVectors(axis, u);
+  const edge = (p,i) => {
+    const t = TAU * (i % n) / n, x = r * Math.cos(t), y = r * Math.sin(t);
+    return [p[0]+u.x*x+v.x*y, p[1]+u.y*x+v.y*y, p[2]+u.z*x+v.z*y];
+  };
+  for (let i=0; i<n; i++) {
+    b.quad(edge(a,i), edge(a,i+1), edge(end,i+1), edge(end,i), col);
+    if (vertical) b.tri(end, edge(end,i), edge(end,i+1), col);
+  }
+}
 function boxAt(b, x, z, r, y0, y1, col) { // 細的方柱
   const p = (a, c, y) => [x + a, y, z + c];
   b.quad(p(-r, -r, y0), p(r, -r, y0), p(r, -r, y1), p(-r, -r, y1), col, null, [0, 0, -1]); b.quad(p(r, -r, y0), p(r, r, y0), p(r, r, y1), p(r, -r, y1), col, null, [1, 0, 0]);
   b.quad(p(r, r, y0), p(-r, r, y0), p(-r, r, y1), p(r, r, y1), col, null, [0, 0, 1]); b.quad(p(-r, r, y0), p(-r, -r, y0), p(-r, -r, y1), p(-r, r, y1), col, null, [-1, 0, 0]);
   b.quad(p(-r, -r, y1), p(r, -r, y1), p(r, r, y1), p(-r, r, y1), col, null, [0, 1, 0]);
 }
-function lbar(b, x0, z0, x1, z1, y0, y1, w, col) { // 橫的細條（燈的手臂）
+function lbar(b, x0, z0, x1, z1, y0, y1, w, col) { // 指示牌的橫條
   const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, ox = (-dz / l) * w, oz = (dx / l) * w;
   b.quad([x0 - ox, y1, z0 - oz], [x1 - ox, y1, z1 - oz], [x1 + ox, y1, z1 + oz], [x0 + ox, y1, z0 + oz], col, null, [0, 1, 0]);
   b.quad([x0 - ox, y0, z0 - oz], [x1 - ox, y0, z1 - oz], [x1 - ox, y1, z1 - oz], [x0 - ox, y1, z0 - oz], col, null, [-ox, 0, -oz]);
@@ -14315,7 +14591,7 @@ NODES.H6 = [HOME_SITES[5].x + TOWER.DX1 + 2.5, 0]; ROADS.push({ a: 'HI', b: 'H6'
 DEST_NODE.garst = 'GST';
 // ==== 第 3 批 end ====
 const HWK = new Set(['hwyO', 'hwyI']); // 快速道路的兩條（一圈）：路線圖用
-function roundPoly(pts, r, n = 6) { // 轉角改成圓弧（二次貝茲）
+function roundPoly(pts, r, n = 24) { // 轉角改成圓弧（二次貝茲）
   if (!r || pts.length < 3) return pts.map((p) => p.slice());
   const out = [pts[0].slice()];
   for (let i = 1; i < pts.length - 1; i++) {
@@ -14472,15 +14748,23 @@ function buildVillage(opts = {}) {
     const w = Array.isArray(r.w) ? Math.max(r.w[Math.min(i, r.w.length - 1)], r.w[Math.min(i + 1, r.w.length - 1)]) : r.w;
     roadSegs.push({ ax: r.pts[i][0], az: r.pts[i][1], bx: r.pts[i + 1][0], bz: r.pts[i + 1][1], hw: w / 2, r });
   }
+  // 路面貼圖和路緣石共用斷面。先正規化前後方向，長直線不會拉歪短弧的法線。
+  const roadSide = (pts,i) => {
+    const tangent = j => {
+      const x=pts[j+1][0]-pts[j][0], z=pts[j+1][1]-pts[j][1];
+      const len=Math.hypot(x,z)||1;
+      return [x/len,z/len];
+    };
+    const a=tangent(Math.max(0,i-1)), b=tangent(Math.min(i,pts.length-2));
+    const k=1/Math.max(.5,1+a[0]*b[0]+a[1]*b[1]);
+    return [(a[1]+b[1])*k,-(a[0]+b[0])*k];
+  };
   const ribbon = (r) => { // 路面：沿著折線的帶子（轉角斜接），u 橫向、v 沿路
     const pts = r.kind === 'main' && r.a === 'E0' ? [[-59.4, 0], ...r.pts.slice(1)] : r.kind === 'main' && r.b === 'HJ' ? [...r.pts.slice(0, -1), [-518.3, 0]] : r.pts; // 蓋過賽道柏油的邊一點點（接縫看不出來）；快速道路那頭接到路口的柏油
     const n = pts.length, [u0, u1] = RU[r.kind], ws = pts.map((p, i) => (Array.isArray(r.w) ? r.w[Math.min(i, r.w.length - 1)] : r.w));
     let v = 0; const L = [], Rt = [], V = [];
     for (let i = 0; i < n; i++) {
-      const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-      let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
-      let k = 1; if (i > 0 && i < n - 1) { const sx = pts[i][0] - pts[i - 1][0], sz = pts[i][1] - pts[i - 1][1], sl = Math.hypot(sx, sz); k = 1 / Math.max(0.5, (sx * tx + sz * tz) / sl); }
-      const lx = tz, lz = -tx, hw = (ws[i] / 2) * k; // 左邊＝(tz, −tx)
+      const p = pts[i], [lx,lz] = roadSide(pts,i), hw = ws[i] / 2;
       if (i > 0) v += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
       L.push([p[0] + lx * hw, 0.03, p[1] + lz * hw]); Rt.push([p[0] - lx * hw, 0.03, p[1] - lz * hw]); V.push(v / 10);
     }
@@ -14657,12 +14941,12 @@ function buildVillage(opts = {}) {
   // ---- 電線桿、路燈、電線 ----
   const pole = (x, z, fx, fz, lamp, trans) => { // (fx, fz)：朝路中間的方向（路燈的手臂伸過去）
     B.at(x, z); const T = frame(x, 0, z, Math.atan2(fx, fz)); // 本地 +z 朝路
-    cyl('main', T, 0, 0, 0, 10.4, 0.17, 0.12, 6, C('#b9b8b2'), null, true);
+    cyl('main', T, 0, 0, 0, 10.4, 0.15, 0.15, 12, C('#b9b8b2'), null, true);
     box('main', T, [-1.05, 9.5, -0.06, 1.05, 9.64, 0.06], C('#5f6166'));
     const ins = [-0.9, 0, 0.9].map((dx) => { box('main', T, [dx - 0.05, 9.64, -0.05, dx + 0.05, 9.84, 0.05], C('#e8e8e4')); return T.p(dx, 9.82, 0); });
     if (trans) { cyl('main', T, 0, -0.42, 6.8, 8.0, 0.32, 0.32, 8, C('#8f9398'), null, true); box('main', T, [-0.06, 7.0, -0.25, 0.06, 7.8, -0.12], C('#5f6166')); }
     if (lamp) { // 路燈手臂＋燈頭
-      const a = T.p(0, 7.4, 0.1), b = T.p(0, 7.9, 1.9); tube('main', a, b, 0.05, 0.05, 4, C('#8d9197'));
+      const a = T.p(0, 7.4, 0.1), b = T.p(0, 7.9, 1.9); tube('main', a, b, 0.05, 0.05, 8, C('#8d9197'));
       const H = T.sub(0, 7.8, 2.2); box('main', H, [-0.18, -0.08, -0.45, 0.18, 0.06, 0.45], C('#6f7378'), { ny: dotUV(U.white) }); box('glow', H, [-0.14, -0.1, -0.38, 0.14, -0.08, 0.38], [1.1, 1.05, 0.95], { _: dotUV(GU.warm), ny: dotUV(GU.warm) });
     }
     addCircle(x, z, 0.24, 10.4);
@@ -14861,8 +15145,8 @@ function buildVillage(opts = {}) {
     }
     for (const x of [X0 + 0.6 + 5, X0 + 12.1, X0 + 22.1, X0 + 28.6]) for (const [z0] of segs) flat('decal', x, z0 + 11.25, 0, 1, 22.5, 0.12, 0.05, DU.start); // 靠走道那邊不畫；後面（靠牆、背對背）畫一條
     flat('decal', X0 + 17.1, (Z0 + Z1) / 2, 0, 1, Z1 - Z0 - 6, 0.12, 0.05, DU.start); // 中間兩排背對背的分隔線
-    const lamp = (x, z) => { B.at(x, z); const t = frame(x, 0, z); cyl('main', t, 0, 0, 0, 0.35, 0.22, 0.2, 8, C('#c9ccd0'), null, true); cyl('main', t, 0, 0, 0.35, 6.6, 0.09, 0.07, 6, C('#5b6066'), null, false);
-      box('main', t, [-0.7, 6.55, -0.12, 0.7, 6.75, 0.12], C('#5b6066')); for (const s of [-1, 1]) box('glow', t, [s * 0.75 - 0.32, 6.42, -0.16, s * 0.75 + 0.32, 6.56, 0.16], [1.5, 1.5, 1.5], { _: dotUV(GU.warm) }); addCircle(x, z, 0.24, 6.8); };
+    const lamp = (x, z) => { B.at(x, z); const t = frame(x, 0, z); cyl('main', t, 0, 0, 0, 0.35, 0.22, 0.2, 8, C('#c9ccd0'), null, true); cyl('main', t, 0, 0, 0.35, 6.6, 0.085, 0.085, 12, C('#5b6066'), null, false);
+      tube('main', t.p(-0.75,6.65,0), t.p(0.75,6.65,0), 0.1, 0.1, 10, C('#5b6066')); for (const s of [-1, 1]) box('glow', t, [s * 0.75 - 0.32, 6.42, -0.16, s * 0.75 + 0.32, 6.56, 0.16], [1.5, 1.5, 1.5], { _: dotUV(GU.warm) }); addCircle(x, z, 0.24, 6.8); };
     for (const z of [Z0 + 1.5, (Z0 + Z1) / 2, Z1 - 1.5]) lamp(X0 + 17.1, z); // 中間那條線上（頭尾在格子外面、中間在橫的走道）
     for (const x of [X0 + 2.2, X1 - 2.2]) lamp(x, (Z0 + Z1) / 2);
     PARK = { name: '大停車場', x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, hx: (X1 - X0) / 2, hz: (Z1 - Z0) / 2, stalls: n, lamps: 5 }; // V.parking（測試、以後用）
@@ -14884,7 +15168,7 @@ function buildVillage(opts = {}) {
       for (let k = 0; k < 5; k++) shrub((x0 + x1) / 2 + (rnd() - 0.5) * 1.6, -85.4 + k * 1.15, 1.1, rnd);
       const t = (x0 + x1) / 2; tree(t, -83.2, 0.8, rnd, false); addBox(t, -83, (x1 - x0) / 2, 3, 0, 0.62);
     }
-    for (const x of [-308.2, -291.8]) { B.at(x, -78.6); const t = frame(x, 0, -78.6); cyl('main', t, 0, 0, 0, 0.8, 0.1, 0.1, 6, C('#2a2c30'), null, false); cyl('glow', t, 0, 0, 0.8, 0.95, 0.1, 0.1, 6, [1.5, 1.5, 1.5], dotUV(GU.warm), true); addCircle(x, -78.6, 0.12, 1); } // 車道口的矮燈柱
+    for (const x of [-308.2, -291.8]) { B.at(x, -78.6); const t = frame(x, 0, -78.6); cyl('main', t, 0, 0, 0, 0.8, 0.1, 0.1, 12, C('#2a2c30'), null, false); cyl('glow', t, 0, 0, 0.8, 0.95, 0.1, 0.1, 12, [1.5, 1.5, 1.5], dotUV(GU.warm), true); addCircle(x, -78.6, 0.12, 1); } // 車道口的矮燈柱
     if (opts.garagePlaceholder) { // 測試用的假車庫殼：牆、6 公尺寬 3.8 公尺高的門洞、屋頂；碰撞跟真的模組差不多
       const wc = C('#f4f3ef'), trim = C('#9a9b9d'); B.at(-300, -101);
       floor('main', T, -12.7, -12.7, 5, 12.7, 0.03, dotUV(U.conc), C('#f7f6f2'));
@@ -15406,9 +15690,9 @@ function buildVillage(opts = {}) {
   for (let s = 30; s <= HL - 25; s += 60) {
     const p = hwyAt(s), T = frame(p.x, 0, p.z, p.th); B.at(p.x, p.z); // 本地 +x 沿路、+z 往右
     if (inTunnel(p.x, p.z, 3)) continue; // 第 27 批：隧道裡面不要（燈比拱頂高；隧道有自己的燈）
-    cyl('main', T, 0, 0, 0.82, 11.2, 0.13, 0.09, 6, GREY, null, true);
+    cyl('main', T, 0, 0, 0.82, 11.2, 0.11, 0.11, 12, GREY, null, true);
     for (const sd of [1, -1]) {
-      tube('main', T.p(0, 10.75, 0), T.p(0, 11.2, sd * 2.35), 0.06, 0.05, 4, GREY);
+      tube('main', T.p(0, 10.75, 0), T.p(0, 11.2, sd * 2.35), 0.06, 0.06, 8, GREY);
       const H = T.sub(0, 11.2, sd * 2.65); box('main', H, [-0.5, -0.07, -0.22, 0.5, 0.08, 0.22], C('#6f7378'), { ny: false });
       ceil('glow', H, -0.42, -0.16, 0.42, 0.16, -0.075, dotUV(GU.amber), [1.2, 1.2, 1.2]);
     }
@@ -15536,10 +15820,7 @@ function buildVillage(opts = {}) {
     const edge = (r) => { // 跟 ribbon 一樣算路的左右邊（轉角斜接）
       const pts = r.pts, n = pts.length, ws = pts.map((p, i) => (Array.isArray(r.w) ? r.w[Math.min(i, r.w.length - 1)] : r.w)), L = [], Rt = [];
       for (let i = 0; i < n; i++) {
-        const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-        let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
-        let k = 1; if (i > 0 && i < n - 1) { const sx = pts[i][0] - pts[i - 1][0], sz = pts[i][1] - pts[i - 1][1], sl = Math.hypot(sx, sz); k = 1 / Math.max(0.5, (sx * tx + sz * tz) / sl); }
-        const lx = tz, lz = -tx, hw = (ws[i] / 2) * k;
+        const p = pts[i], [lx,lz] = roadSide(pts,i), hw = ws[i] / 2;
         L.push([p[0] + lx * hw, p[1] + lz * hw]); Rt.push([p[0] - lx * hw, p[1] - lz * hw]);
       }
       return [L, Rt];
@@ -17019,7 +17300,7 @@ const occupy = (F, x0, z0, x1, z1) => F.occ.push({ x0: Math.min(x0, x1), x1: Mat
 const BIZ = [['檳榔', 'betel'], ['雜貨', 'grocery'], ['自助餐', 'buffet'], ['便當', 'buffet'], ['滷味', 'noodle'], ['碳烤', 'noodle'], ['麵', 'noodle'], ['機車', 'scooter'], ['理髮', 'barber'], ['美髮', 'barber'], ['剪髮', 'barber'],
   ['冰', 'ice'], ['豆花', 'ice'], ['早餐', 'breakfast'], ['紅茶', 'tea'], ['茶飲', 'tea'], ['飲料', 'tea'], ['藥', 'pharmacy'], ['五金', 'hardware'], ['水電', 'hardware'], ['冷氣', 'hardware'],
   ['洗衣', 'laundry'], ['眼鏡', 'optical'], ['當舖', 'pawn'], ['診所', 'clinic'], ['補習', 'school']];
-const BIZ_NAME = { grocery: '雜貨店', noodle: '麵店', scooter: '機車行', barber: '理髮廳', ice: '冰店', breakfast: '早餐店', pharmacy: '藥局', betel: '檳榔攤',
+const BIZ_NAME = { print: '印刷店', mobile: '手機配件', grocery: '雜貨店', noodle: '麵店', scooter: '機車行', barber: '理髮廳', ice: '冰店', breakfast: '早餐店', pharmacy: '藥局', betel: '檳榔攤',
   buffet: '自助餐', tea: '飲料店', hardware: '五金行', laundry: '洗衣店', optical: '眼鏡行', pawn: '當舖', clinic: '診所', school: '補習班' };
 // 只有直立招牌（沒有店名）的：照招牌的字取名字
 const SIGN_NAME = { 早餐: '早餐店', 麵店: '麵店', 機車: '機車行', 機車行: '機車行', 理髮: '理髮廳', 美髮: '美髮院', 冰店: '冰店', 藥局: '藥局', 檳榔: '檳榔攤', 雜貨店: '雜貨店',
@@ -17029,6 +17310,7 @@ const CNUM = ['', '一', '二', '三', '四', '五', '六'];
 const WALLC = ['#f3efe6', '#eef3ea', '#e8eff4', '#f6ecdf', '#f3e9ec', '#fbf8f0', '#e6efe9', '#f4f1e1', '#eef0f3'];
 const seedOf = (b) => (Math.imul(Math.round(b.x * 10), 73856093) ^ Math.imul(Math.round(b.z * 10), 19349663)) >>> 0;
 function bizOf(b) {
+  if (b.shopBiz && Object.hasOwn(BIZ_NAME,b.shopBiz)) return b.shopBiz;
   const t = b.name || b.sign || ''; for (const [k, v] of BIZ) if (t.includes(k)) return v;
   if (b.kind === 'shop') return ['grocery', 'noodle', 'scooter'][(hash2(Math.round(b.x), Math.round(b.z)) * 3) | 0]; // 舊版 village.js 沒記店名
   return null;
@@ -17622,7 +17904,30 @@ function shopFront(c) {
     let k = 0;
     for (const u of [W - 0.5, 0.5, W - 1.9, W / 2]) for (let z = zP + 0.95; z <= ZF - 1.0; z += 0.2) { if (k >= n) return; if (place(F, [frame(X(u), 0, z, 0)], [-0.42, -0.95, 0.42, 0.95], (T) => eatTable(F, T, { stool, room: rm }))) k++; }
   };
-  if (biz === 'grocery') {
+  if (biz === 'print' || biz === 'mobile') {
+    const print = biz === 'print';
+    const deskAt = frame(X(1.65),0,zP+1.38,0);
+    counter(F,deskAt,2.5,{room:rm,stripe:print?'#317a89':'#d4ac4b'});
+    // 影印機的掃描蓋、出紙口及紙匣，或玻璃櫃上立起來的手機殼。
+    if (print) {
+      bx(F,'prop',deskAt,[.05,1,-.58,1.11,1.5,-.04],'#ebe9e3');
+      bx(F,'prop',deskAt,[.08,1.5,-.55,1.08,1.57,-.06],'#303942');
+      bx(F,'prop',deskAt,[.17,1.26,-.045,.98,1.38,-.03],'#25313d');
+      bx(F,'prop',deskAt,[.32,1.26,-.03,.82,1.28,.09],WHITE);
+      for (let i=0;i<3;i++) bx(F,'prop',deskAt,[.12,1.05+i*.06,-.04,1.04,1.06+i*.06,-.02],'#87949c');
+    } else {
+      for (let i=0;i<7;i++) {
+        const x=-.12+i*.18;
+        bx(F,'prop',deskAt,[x,1,-.2,x+.122,1.23,-.17],['#547391','#e8a689','#849988'][i%3]);
+        bx(F,'prop',deskAt,[x+.011,1.169,-.17,x+.058,1.215,-.16],'#1f2832');
+      }
+    }
+    for(let row=0;row<3;row++) for(let j=0;j<7;j++){
+      const y=.95+row*.36,x=(j-3)*.33;
+      bx(F,'prop',deskAt,[x-.138,y,-1.34,x+.138,y+.29,-1.3],['#f1c05a','#417686','#ca5f44','#f0eadc'][(row+j)%4]);
+      bx(F,'prop',deskAt,[x-.094,y+.05,-1.3,x+.094,y+.085,-1.29],WHITE);
+    }
+  } else if (biz === 'grocery') {
     // 櫃台（老闆站在櫃台和牆中間，牆上是香菸櫃）：遠的牆靠前面，不行就靠後面的隔間牆（通往家裡的門旁邊）
     const cu = Math.max(0.95, (dwU - dww / 2) / 2);
     place(F, [faceU(H, W, ZF - 1.6, -1).sub(0, 0, 1.5), faceU(H, W, ZF - 2.2, -1).sub(0, 0, 1.5), frame(X(cu), 0, zP + 1.5, 0), faceU(H, W, zP + 1.3, -1).sub(0, 0, 1.5)], [-0.7, -1.5, 0.7, 0.3], (T) => { counter(F, T, 1.3, { top: '#b89a6a', front: '#c9a878', h: 0.9, room: rm }); bx(F, 'prop', T.sub(0, 0, -1.45), [-0.6, 0, -0.05, 0.6, 1.5, 0.0], WHITE, { pz: PU('cig'), _: dotUV(PU('white')) }); colT(F, T.sub(0, 0, -1.45), -0.6, -0.05, 0.6, 0, 1.5); });
@@ -18543,6 +18848,8 @@ function createRide(o) {
   const W = S.spec.wheels, susp = typeof S.spec.susp === 'function' ? S.spec.susp : null;
   const cls = P.offroad ? (susp ? 'monster' : 'offroad') : 'road', C = CLS[cls], TAB = SURF[cls];
   const always = cls !== 'road'; // 越野車：村子裡也照這個算（懸吊、四輪轉向）；一般的車只有開進地形才算
+  const medianAt = world.nhMedianAt;
+  const onMedian = [false,false,false,false];
   const hasH = typeof world.heightAt === 'function';
   const xH = typeof o.extraH === 'function' ? o.extraH : null; // 第 7 批（輾扁）：臨時多出來的高度（怪獸卡車開上去的東西：crush.js 的墊子）
   const H = hasH ? (xH ? (x, z) => world.heightAt(x, z) + xH(x, z) : (x, z) => world.heightAt(x, z)) : xH ? (x, z) => xH(x, z) : () => 0;
@@ -18571,8 +18878,12 @@ function createRide(o) {
   // 輪子底下的地面（輪胎的圓碰到的最高點，換算成輪子最低點的高度）
   function ground(i, c, s) {
     const wx = st.x + c * X[i] + s * Z[i], wz = st.z - s * X[i] + c * Z[i];
-    let g = -Infinity;
-    for (const [d, dz, drop] of FT[i]) { const v = H(wx + c * d + s * dz, wz - s * d + c * dz) - drop; if (v > g) g = v; }
+    let g = -Infinity, gx, gz;
+    for (const [d, dz, drop] of FT[i]) {
+      const x = wx + c * d + s * dz, z = wz - s * d + c * dz, v = H(x,z) - drop;
+      if (v > g) { g = v; gx = x; gz = z; }
+    }
+    onMedian[i] = !!(medianAt && g > 0 && g <= .27 && medianAt(gx,gz) > 0);
     return g;
   }
   function setFromGround() { // 照地面擺好（teleport、剛開進地形）
@@ -18608,7 +18919,8 @@ function createRide(o) {
     let fs = 0, mp = 0, mr = 0, nw = 0, td = 0; pen = 0;
     for (let i = 0; i < 4; i++) {
       const g = ground(i, c, s);
-      GD[i] = first ? 0 : clamp((g - G4[i]) / h, -15, 15); G4[i] = g; // 地面往上的速度（石頭的邊、跳台口）：最多 15 m/s（車子突然轉向、換位置不會被彈飛）
+      // 低路緣可壓過。保留完整高度修正，限制往上的衝量，避免把直立邊當成跳台。
+      GD[i] = first ? 0 : clamp((g - G4[i]) / h, -15, onMedian[i] ? 1.1 : 15); G4[i] = g; // 地面往上的速度（石頭的邊、跳台口）：最多 15 m/s（車子突然轉向、換位置不會被彈飛）
       const a = X[i] - xc, sv = g - (R.y + a * sp - Z[i] * sr), vI = R.vy + a * R.pv - Z[i] * R.rv;
       SV[i] = sv; if (sv - C.up > pen) pen = sv - C.up;
       if (sv > -C.down) { const f = clamp(KS * (sv + C0) + DS * (GD[i] - vI), 0, FMAX); F[i] = f; fs += f; mp += f * a; mr -= f * Z[i]; nw++; if (GD[i] - vI > td) td = GD[i] - vI; } else F[i] = 0;
@@ -18616,10 +18928,11 @@ function createRide(o) {
     // 底盤碰到地（石頭、坡的頂點）：推上去、磨地變慢
     let nc = 0, scr = 0;
     for (let j = 0; j < CH.length; j++) {
-      const [x, zz, cl] = CH[j], gh = H(st.x + c * x + s * zz, st.z - s * x + c * zz);
-      CGd[j] = first ? 0 : clamp((gh - CG[j]) / h, -15, 15); CG[j] = gh;
+      const [x, zz, cl] = CH[j], gx = st.x + c * x + s * zz, gz = st.z - s * x + c * zz, gh = H(gx,gz);
+      const curb = medianAt && gh > 0 && gh <= .27 && medianAt(gx,gz) > 0;
+      CGd[j] = first ? 0 : clamp((gh - CG[j]) / h, -15, curb ? 1.1 : 15); CG[j] = gh;
       const e = gh - (R.y + (x - xc) * sp - zz * sr + cl);
-      if (e > 0) { nc++; scr += 4 + 10 * e; pen = Math.max(pen, e); }
+      if (e > 0) { nc++; scr += curb ? 1.4 : 4 + 10 * e; pen = Math.max(pen, e); }
     }
     first = false;
     const wasAir = air;
@@ -18690,6 +19003,14 @@ function createRide(o) {
     k.lat = air ? 1e-3 : sf.lat * clamp(cA, 0.25, 1.1); // 飛的時候不是 0：drive.js 過彎那裡要除以它（0÷0 車子會不見）
     k.slope = air || nw === 0 ? 0 : -G * Math.sin(pg) * Math.min(1, nw / 2);
     k.scrape = Math.min(12, scr) * clamp(Math.abs(st.v) / 4, 0.1, 1); // 底盤磨地：快的時候磨很兇，慢慢爬只磨一點
+    // 內湖分隔島窄於車長，逐輪算滾動阻力。低速減輕，讓車能從島上起步、倒車。
+    if (medianAt && !air) {
+      let wheels = 0;
+      for (let i = 0; i < 4; i++) {
+        if (F[i] && onMedian[i]) wheels += Math.min(1, G4[i] / .12);
+      }
+      k.scrape += wheels * Math.min(1.45, Math.abs(st.v) * 0.2);
+    }
     if (susp) { const r4 = clamp(1 - (Math.abs(st.v) - 4) / 12, 0, 1); k.ws = 1 + r4; k.pivot = (r4 * xfA + xrA) / (1 + r4); } // 怪獸卡車：慢的時候後輪反向轉（原地迴轉），快了只有前輪
     else { k.ws = 1; k.pivot = info.xr; }
     // 一般的車開出地形、停穩了：交回給 drive.js（完全照舊）
@@ -18774,7 +19095,7 @@ return { createRide, RIDE: { CLS, SURF } };
 //     hudParent: stage,       HUD 放在這個元素裡（要 position: relative）；沒給就沒有 HUD（測試用）
 //     onZone(name, inside, place)   開進／開出任何一個 places.<name>.zone（這一幀算完才叫；開出去要離開範圍 2.5 公尺才算，在邊上晃不會一直叫）
 //     onShift(gear), onBump(strength)   升檔（接引擎聲 voice.shift()）、撞到東西（撞進去的速度 m/s，可以拿來震動）
-//     onBlip(gear)                     第 74 批：手排降檔放開離合器轉速衝上去那一下（接引擎聲 voice.shift()：補油、放炮）
+//     onBlip(gear)                     手排降檔接上時呼叫 voice.blip()。revMatchAudio 另讓自排降檔也發事件，由合成器控制補油時間。
 //     onLand(e)               第 4 批：落地（飛起來 0.25 秒以上再碰到地）e＝{ speed（往下撞地的速度 m/s）, air（飛了幾秒）, drop（最高離地幾公尺）, x, z, v（水平速度）, hard（超過這台車受得了的）}
 //     halfW                   第 4 批：碰撞的半寬（可省略；輪胎比車身寬的車，怪獸卡車 1.905）；perf.gears：自己的六個齒比（可省略）
 //     onImpact(e)             撞壞用（damage.js：onImpact: (e) => dmg.hit(e)）：這一幀最大的一下（撞進去 1.5 m/s 以上；0.2 秒內只叫一次，除非更大力）
@@ -19347,13 +19668,23 @@ function createDrive(o) {
   // 第 97 批（Nick 2026-11-17「降檔聲稍微不要那麼頓挫」）：補油的 load 以前一下子跳到 1、0.55 秒後從 0.6 一下子掉到 0（兩下「頓」）；
   //   現在 BLIP_A 秒滑上去、整段照 smoothstep 慢慢退到 0（BLIP_T 0.55 → 0.7）；聲音那邊不斷油、轉速滑上去（sound.js blip()）
   const blipEnv = (e) => { const a = clamp(e / BLIP_A, 0, 1), u = clamp(e / BLIP_T, 0, 1); return a * a * (3 - 2 * a) * (1 - u * u * (3 - 2 * u)); };
+  // 記住踩離合器前的檔位，避免慢升檔、空檔或倒車接合誤播降檔聲。
+  let clutchFrom = 0;
   function mtStep(h, inp) {
+    if (st.cluPrev >= 0.5 && inp.clu > 0.5) clutchFrom = st.mg;
     const want = inp.clu > 0.5 ? 0 : 1;
     st.clu = want <= st.clu ? want : Math.min(1, st.clu + h / 0.12); // 踩下去馬上分開，放開 0.12 秒接上
     if (st.cluPrev < 0.5 && st.clu >= 0.5 && st.mg !== 0 && !st.stall) { // 放開的那一下
       const x = st.rev ? 0.14 + Math.min(1, Math.abs(st.v) / 4.5) * 0.3 : xOf(st.v, st.gear);
       if (x < 0.12 && inp.thr < 0.15 && !st.noStall) { st.stall = true; st.crank = 0; st.cut = 0; events.push(['engine', false]); }
-      else if (x > st.rpm) { if (x > st.rpm + 0.06) { st.blip = BLIP_T; events.push(['blip', st.mg]); } st.rpm = Math.min(1.08, x); } // 第 69 批：降檔接上＝轉速瞬間衝上去（不慢慢爬）；第 74 批：那一下引擎聲大聲（blip，Nick「降檔時的聲浪太小」）
+      else if (x > st.rpm) {
+        if (o.revMatchAudio) {
+          if (clutchFrom > st.mg && st.mg > 0 && x > st.rpm + 0.03) events.push(['blip', st.mg]);
+        } else if (x > st.rpm + 0.06) {
+          st.blip = BLIP_T; events.push(['blip', st.mg]);
+        }
+        st.rpm = Math.min(1.08, x);
+      }
     }
     st.cluPrev = st.clu;
     while (st.shq.length) {
@@ -19452,7 +19783,12 @@ function createDrive(o) {
       if (MT) { /* 手排：自己換（mtStep） */ }
       else if (st.cut <= 0 && st.gear < NG - 1 && x > (pedal ? 0.64 + 0.34 * dem : 0.98)) {
         st.gear++; st.cut = 0.08 + 0.1 * dem; st.cutLoad = st.load > 0.9 ? 0 : st.load * 0.35; st.shifts++; events.push(['shift', st.gear + 1]); // 全油門換檔：油門放掉一下（洩壓、放炮，跟賽道一樣）
-      } else if (st.gear > 0 && (x < (go > 0.05 ? 0.36 : 0.4) || (dem > 0.9 && xOf(un, st.gear - 1) < 0.8))) st.gear--;
+      } else if (st.gear > 0 && (x < (go > 0.05 ? 0.36 : 0.4) || (dem > 0.9 && xOf(un, st.gear - 1) < 0.8))) {
+        st.gear--;
+        // 只送聲音事件。煞停、熄火滑行、空轉接檔都不補油。
+        if (o.revMatchAudio && !st.stall && x > 0.2 && xOf(un, st.gear) > st.rpm + 0.025)
+          events.push(['blip', st.gear + 1]);
+      }
     } else st.cut = 0;
     const xr = st.rev ? 0.14 + Math.min(1, Math.abs(un) / 4.5) * 0.3 : Math.max(0.13, xOf(un, st.gear));
     const slip = st.rev ? 0.1 * go : st.gear === 0 ? 0.34 * go * clamp(1 - xr / 0.5, 0, 1) : 0; // 起步半離合：一踩轉速就起來（聲音馬上出來）
@@ -20243,7 +20579,7 @@ const G = { x0: -52.5, z0: 74, s: 2.5, nx: 229, nz: 50 }; G.x1 = G.x0 + G.nx * G
 const FENCE = [[-50, 76], [518, 76], [518, 142.9], [500, 156], [480, 172], [455, 196], [300, 196], [275, 182], [240, 166], [200, 160], [160, 168], [130, 180], [100, 196], [-50, 196]];
 const GATE = { x: -50, z: 106, z0: 99.4, z1: 112.6 };
 // 從村子來的水泥路：農路（x −112）轉彎的地方直直往南，再往東到大門（半徑 12 的彎）
-const ACCESS = roundPoly([[-112, 44], [-112, 106], [-48, 106]], 12, 8);
+const ACCESS = roundPoly([[-112, 44], [-112, 106], [-48, 106]], 12, 24);
 // 賽道（順時針、兩個右轉髮夾彎）：控制點（向心 Catmull-Rom），起終點在 (150, 90) 朝東
 const CP = [[150, 90], [200, 90], [250, 90], [300, 90], [350, 90], [400, 90], [436, 91], [462, 95], [481, 106], [489, 122], [484, 139], [468, 149], [446, 153], [420, 153], [392, 148], [362, 139], [332, 135], [302, 137],
   [272, 140], [242, 139], [212, 135], [182, 135], [152, 137], [124, 140], [98, 137], [78, 128], [66, 114], [66, 100], [76, 92], [100, 90], [125, 90]];
@@ -22882,7 +23218,14 @@ function nhStreetBuild(ctx) {
     const w = rd.r.w, jn = rd.key === 'jn', off = jn ? w / 2 + 0.25 : w / 2 + 0.5; let n = 0;
     along(rd, 34, 17, (x, z, ux, uz, rx, rz) => { n++; const side = n % 2 ? 1 : -1, px = x + rx * side * off, pz = z + rz * side * off; if (!ok(px, pz, 1.5) || otherRoad(px, pz, rd.r)) return;
       const fx = -rx * side, fz = -rz * side, g = wallG(px, pz), MET = [150, 154, 158];
-      boxG(g, px, pz, 0.09, 0.09, 0, 0, 7.9, MET, 20, false); boxG(g, px + fx * 1.1, pz + fz * 1.1, 1.15, 0.06, rotOf(fx, fz), 7.55, 7.68, MET, 20, false);
+      ctx.cylG(g, px, pz, .09, 0, 7.9, MET, 12);
+      // 支臂兩端藏入燈桿和燈頭，同樣併入牆面網格。
+      const arm = (i,d) => {
+        const a = TAU * (i % 8) / 8, t = .06 * Math.cos(a);
+        return [px + fx*d - fz*t, 7.615 + .06*Math.sin(a), pz + fz*d + fx*t];
+      };
+      const uv = [[.3,.3],[.7,.3],[.7,.7],[.3,.7]];
+      for (let i=0; i<8; i++) quad3(g, [arm(i,0),arm(i,2.2),arm(i+1,2.2),arm(i+1,0)], uv, 20, MET);
       boxG(g, px + fx * 2.2, pz + fz * 2.2, 0.34, 0.14, rotOf(fx, fz), 7.5, 7.68, [232, 232, 226], 20, true); plateDown(px + fx * 2.2, 7.49, pz + fz * 2.2, fx, fz, 0.64, 0.26, 'glow');
       colliders.push({ t: 'circle', x: px, z: pz, r: 0.14, h: 7.9 }); poles.push({ x: px, z: pz, fx, fz, lamp: true }); info.lamps++; });
   }
@@ -65181,7 +65524,7 @@ function nhLaneSigns(N,D,SA,bigSigns,nx,nz,roadAtH,underBridge,plate,boxG,bank,T
 //   M.info                                     { meshes, tris, stations: [...], T, H }
 
 // 整個包在一個函式裡（打包是把檔案接在一起：名字不要跟別的檔案撞到）
-const { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN } = (() => {
+const { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN, gqMedianHeight } = (() => {
 
 const MRT_TEXT = '全佳世銘單車得安石尚清泉木朋瑞林光福摩絲莫宰洋七宜信議媄華楠苔灣中託銀行世季經貿國頂科技廣場公車停靠區行政歡迎蒞臨圖書館教學大樓自行車行單維修小吃便當動物醫院山泉茶坊飲料店蔬果沙拉早餐晨光蛋餅小龍饅頭餐飲小龍漢堡羊肉爐咖啡麵食藥局便利商藍天房屋雲帆經貿國頂科技廣場臺北市立內湖高級工業職業學校往文德西湖港墘南港展覽館下一班約秒站出口捷運文湖線終點請下車叮咚月台列車進了到大廳閘門嗶免費本站是路線圖動物園木柵萬芳社區醫院辛亥麟光六張犁科技大樓安忠孝復興南京中山國松山機場直劍路內湖公東軟體園區熊貓在等你學港墘阿輝改車廠馬力機開張多喝水一天杯排隊禁止跨越危險請勿進入電扶梯靠右站穩下一班車內湖科學園區港墘站文德站下車馬力機開張一天杯 Wenhu Line No Entry';
 const rotOf = (ux, uz) => Math.atan2(-uz, ux);
@@ -65666,11 +66009,35 @@ function frontageArt(g,fill) {
 
 // 地圖的兩條單行道已加寬，中央剩下的寬度不固定。用兩側路緣內縮後的
 // 控制點 [沿軌道距離, 分隔島中心, 半寬]，在港墘路口前收尾。
-function gangqianApproach(M, solid, paint) {
-  const bed = [[-203,0.85,0.72],[-185,0.61,0.56],[-156,0.18,0.37],[-109,-1.44,0.6],
+const GQ_BED = [[-203,0.85,0.72],[-185,0.61,0.56],[-156,0.18,0.37],[-109,-1.44,0.6],
     [-74,-2.21,1.28],[-30,-1.72,1.12],[60,-0.83,1.03],[139,-0.04,0.91],[176,0.38,1.2]];
+const gravelV = u => -1.28 + 0.007 * u;
+function bedIndex(u) {
+  let i = 1;
+  while (i < GQ_BED.length - 1 && GQ_BED[i][0] < u) i++;
+  return i;
+}
+// 和下方模型共用斷面。路緣在輪胎接觸寬度內漸升，綠籬與景石不當成整座高牆。
+function gqMedianHeight(u, v) {
+  if (u < -203.2 || u > 176.2 || v < -4 || v > 2) return 0;
+  let h, edge;
+  if (u >= -30 && u < 60) {
+    const start = Math.floor(u / 3) * 3;
+    h = 0.22;
+    edge = 0.85 - Math.abs(v - gravelV(start));
+  } else {
+    const i = bedIndex(u), [a, c, w] = GQ_BED[i - 1], [b, d, r] = GQ_BED[i];
+    const t = (u - a) / (b - a);
+    h = 0.26;
+    edge = w + t * (r - w) - Math.abs(v - c - t * (d - c));
+  }
+  const f = clamp((Math.min(edge, u + 203, 176 - u) + 0.2) / 0.4, 0, 1);
+  return h * f * f * (3 - 2 * f);
+}
+function gangqianApproach(M, solid, paint) {
+  const bed = GQ_BED;
   const section = u => {
-    const i=bed.findIndex(p=>p[0]>=u), [a,v,w]=bed[i-1], [b,v1,w1]=bed[i], t=(u-a)/(b-a);
+    const i=bedIndex(u), [a,v,w]=bed[i-1], [b,v1,w1]=bed[i], t=(u-a)/(b-a);
     return [v+t*(v1-v),w+t*(w1-w)];
   };
   const concrete=[0.61,0.59,0.54], seam=[0.33,0.32,0.3];
@@ -66147,7 +66514,7 @@ function gangqianStreet(M, G, LI, solid) {
   const light = [1, 0.92, 0.78];
   // 分隔島的淺灰碎石、景石、圓柱腳與雨水管。
   for(const u of [-28,-17,0,17,29,43,57]) {
-    const v=-1.28+0.007*u;
+    const v=gravelV(u);
     if(!solid(u-1.26,u+1.26,v-0.82,v+0.82,9)) continue;
     M.prism(u,v,0.84,0,9,WHITE,20);
     M.prism(u,v,0.92,0,0.78,stone,20);
@@ -66156,7 +66523,7 @@ function gangqianStreet(M, G, LI, solid) {
     M.bx(u-1.4,u+1.4,8.25,8.9,-7,7,LGRY);
   }
   for(let u=-30;u<60;u+=3) {
-    const v=-1.28+0.007*u;
+    const v=gravelV(u);
     M.bx(u,u+3,0,0.22,v-0.85,v+0.85,CONC,null,{py:stone});
     const h=0.45+0.22*Math.sin(u*4);
     for(let i=0;i<7;i++){
@@ -67302,7 +67669,7 @@ function buildMrt(V, opt = {}) {
   return P;
 }
 
-return { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN };
+return { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN, gqMedianHeight };
 })();
 
 // ---- jiangnan.js ----
@@ -70275,7 +70642,7 @@ function jiangnanDetail(parent, rows, mats, font, colliders=[], upperTiles=[]) {
 const NH_MRT_V2 = true; // 第 78 批：車站、出入口、站名牌交給 mrt.js（false＝以前畫上去的站房）
 
 // 打包（build-art.mjs、build-app.mjs）：整個包在一個函式裡，只露出下面這些名字
-const { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP } = (() => {
+const { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP, nhRoadStroke } = (() => {
 const TAU = Math.PI * 2;
 // 第 92 批：交流道下去的大馬路（buildNeihu 一開始把這幾條路變寬）：[路的號碼, 名字（對不上就不改）]
 const NH_BIG = [[67, '成功路二段456巷'], [60, '陽光街'], [4, '文德路208巷']], NH_BIG_W = 21, NH_BIG_SW = 3.6;
@@ -71211,6 +71578,84 @@ class Geo { // 長得很快的陣列：位置、uv、顏色（0–255）、貼�
 const col255 = (hex) => { const c = new THREE.Color(hex); return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]; }; // 線性的顏色（跟材質的 color 一樣）
 const shade = (c, k) => [Math.min(255, Math.round(c[0] * k)), Math.min(255, Math.round(c[1] * k)), Math.min(255, Math.round(c[2] * k))];
 
+// 先沿原路里程裁掉路口，再偏移到標線。左右邊各自取圓角，內彎不會因
+// 路半寬大於轉彎半徑而折回。相鄰兩段用同一個斷面，跨網格也沒有縫。
+function roadSlice(P, off, lo, hi) {
+  const out = [];
+  let s = 0;
+  for (let i=1; i<P.length && s<hi; i++) {
+    const a=P[i-1], b=P[i], dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
+    if (len < 1e-6) continue;
+    if (s+len > lo) {
+      const at = d => {
+        const t=d/len, offset=Array.isArray(off) ? off[i-1]+(off[i]-off[i-1])*t : off;
+        return [a[0]+dx*t, a[1]+dz*t, offset];
+      };
+      if (!out.length) out.push(at(Math.max(0,lo-s)));
+      out.push(at(Math.min(len,hi-s)));
+    }
+    s += len;
+  }
+  return out;
+}
+function roadDir(a,b) {
+  const x=b[0]-a[0], z=b[1]-a[1], len=Math.hypot(x,z);
+  return [x/(len||1), z/(len||1), len];
+}
+function roadJoin(P,i) {
+  const a=i ? roadDir(P[i-1],P[i]) : roadDir(P[0],P[1]);
+  const b=i+1<P.length ? roadDir(P[i],P[i+1]) : a;
+  const k=1/Math.max(.5,1+a[0]*b[0]+a[1]*b[1]);
+  return [-(a[1]+b[1])*k,(a[0]+b[0])*k];
+}
+function roundRoad(controls, fill) {
+  const points=[controls[0]];
+  for (let i=1; i<controls.length-1; i++) {
+    const p=controls[i], a=roadDir(controls[i-1],p), b=roadDir(p,controls[i+1]);
+    const angle=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);
+    if (Math.abs(angle)<.025 || Math.abs(angle)>3.1) { points.push(p); continue; }
+    const tan=Math.tan(angle/2), radius=angle*(p[2] || 0)<0 ? Math.max(2,Math.abs(p[2])) : 1.8;
+    const cut=Math.min(.49*a[2],.49*b[2],radius*Math.abs(tan)), r=cut/tan;
+    const x=p[0]-cut*a[0], z=p[1]-cut*a[1], n=Math.ceil(Math.abs(angle)/.095);
+    for (let j=0; j<=n; j++) {
+      const t=angle*j/n, along=r*Math.sin(t), across=r*(1-Math.cos(t));
+      const q=[x+a[0]*along-a[1]*across,z+a[1]*along+a[0]*across];
+      if (j && fill) fill(i,points[points.length-1],q);
+      points.push(q);
+    }
+  }
+  points.push(controls[controls.length-1]);
+  return points;
+}
+function nhRoadStroke(path, w, dash, gap, phase, emit, fill) {
+  if (path.length<2) return;
+  const controls = path.map(([x,z,offset],i) => {
+    const [nx,nz]=roadJoin(path,i);
+    return [x+nx*offset,z+nz*offset,offset];
+  });
+  const points=w>.6 ? controls : roundRoad(controls,fill); // 停止線是橫向寬條
+  const rows=points.map(([x,z],i) => {
+    const [nx,nz]=roadJoin(points,i), h=w/2;
+    return [[x-nx*h,z-nz*h],[x+nx*h,z+nz*h]];
+  });
+  let s=phase;
+  for (let i=1; i<rows.length; i++) {
+    const a=rows[i-1], b=rows[i], len=roadDir(points[i-1],points[i])[2];
+    if (len<1e-7) continue;
+    if (!dash) emit(a[0],b[0],b[1],a[1]);
+    else {
+      // 以整條線的距離決定虛線相位。彎中一段虛線可能橫跨好幾個斷面。
+      const at=(j,t)=>[a[j][0]+(b[j][0]-a[j][0])*t,a[j][1]+(b[j][1]-a[j][1])*t];
+      const period=dash+gap;
+      for (let start=Math.floor(s/period)*period; start<s+len; start+=period) {
+        const lo=Math.max(0,(start-s)/len), hi=Math.min(1,(start+dash-s)/len);
+        if (hi>lo) emit(at(0,lo),at(0,hi),at(1,hi),at(1,lo));
+      }
+    }
+    s+=len;
+  }
+}
+
 function buildNeihu(V, opt = {}) {
   const T0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const aniso = opt.renderer ? Math.min(8, opt.renderer.capabilities.getMaxAnisotropy()) : 4;
@@ -71441,6 +71886,7 @@ function buildNeihu(V, opt = {}) {
   }
   // 先替換臨街的舊輪廓，讓小地圖、路邊物件和碰撞都讀到同一排新房子。
   const jnPlates = [], jnSides = [], jnMenus = [], jnDiscs = [];
+  const jiangnanShops = [];
   function placeRows() {
     const rows = JN_ROWS.map(([a,b,depth,f,style,shops])=>{
       const {pt,L,ux,uz}=facade(null,a,b);
@@ -71703,7 +72149,11 @@ function buildNeihu(V, opt = {}) {
         continue;
       }
       if(name) {
-        if (b.jn) district.signed++;
+        if (b.jn) {
+          district.signed++;
+          const [x,z]=pt(u,0);
+          jiangnanShops.push({name,x,z,nx:uz,nz:-ux,width:w});
+        }
         const signStart=g.ni;
         box(u,.69,w-.04,1.36,2.88,3.93,trim);
         const [x,z]=pt(u,1.39);
@@ -72158,6 +72608,16 @@ function buildNeihu(V, opt = {}) {
   { let nk = 0; if (KO.length) N.bld.forEach((b) => { if (!b.lm && b.P && mrtHits(KO, b.P)) { b.mrt = true; nk++; } }); N.mrtGone = nk; N.mrtIn = KO.length ? (x, z) => mrtHits(KO, [[x, z]]) : null; } { const mi = N.mrtIn; if (typeof vdNear === 'function') N.mrtIn = (x, z) => (mi ? mi(x, z) : false) || vdNear(x, z, 2) || N.inBig(x, z, 0.4); } // 第 92 批：高架橋、交流道下面不放樹、路燈、招牌、機車（交流道低低的，會穿過去） // 第 80 批（Nick「可把會與捷運站重疊的房子去除」）：跟捷運站重疊的房子不蓋
   { let nv = 0; if (typeof vdNear === 'function') N.bld.forEach((b) => { if (b.lm || b.mrt || !b.P) return; const P = b.P; let hit = false; for (let i = 0; i < P.length && !hit; i++) { const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), m = Math.max(1, Math.ceil(L / 3)); for (let j = 0; j <= m && !hit; j++) hit = vdNear(a[0] + ((c[0] - a[0]) * j) / m, a[1] + ((c[1] - a[1]) * j) / m, 3); } if (hit) { b.mrt = true; nv++; } }); N.vdGone = nv; } // 第 91 批：被圓環高架橋（往內湖那段）蓋到的房子不蓋
   // 港墘路口四塊三角綠地。沿用資料裡的弧形道路，不移動跨過路口的軌道。
+  const trafficIslands = N.areas.filter(a => a.t === 'park' &&
+    a.P.every(([x,z]) => Math.hypot(x-613,z-1110) < 54));
+  // 從直線段中點閉合，第一個轉角也會切圓。路緣、草地、輪胎共用同一路徑。
+  for (const island of trafficIslands) {
+    const P=island.P, a=P[0], b=P[P.length-1], mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const outline=roundRoad([mid,...P,mid]);
+    island.outline=outline.slice(0,-1);
+    const xs=P.map(p=>p[0]), zs=P.map(p=>p[1]);
+    island.bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
+  }
   function gangqianCorners() {
     const pale=[218,216,204], ink=[41,49,58], glass=[66,86,99], concrete=[170,170,166],
       brick=[164,87,65], blue=[28,51,100], silver=[185,193,194];
@@ -72306,13 +72766,22 @@ function buildNeihu(V, opt = {}) {
       cylG(site,x+7.35*k,z,.037,14,30,ink,4);
     }
     // 路口的四個交通島。沿綠地原有邊界畫紅線，向內退兩排修剪過的花叢。
-    for(const {t,P} of N.areas) {
-      if(t!=='park' || !P.every(([x,z])=>Math.hypot(x-613,z-1110)<54)) continue;
-      const g=bank('wall',...P[0],TB);
+    for(const {P,outline} of trafficIslands) {
+      const g=bank('wall',...P[0],TB), uv=[[.3,.3],[.7,.3],[.7,.7],[.3,.7]];
+      const path=outline.concat([outline[0]]);
+      const curb=path.map(([x,z],i)=>{
+        const [nx,nz]=roadJoin(path,i);
+        return (d,y)=>[x-nx*d,y,z-nz*d];
+      });
+      for(let i=1;i<curb.length;i++) {
+        const a=curb[i-1], b=curb[i], grey=[183,174,160], red=[196,47,40];
+        quad3(g,[a(.2,.035),a(.2,.09),b(.2,.09),b(.2,.035)],uv,20,grey);
+        quad3(g,[a(.2,.09),a(.2,.17),b(.2,.17),b(.2,.09)],uv,20,red);
+        quad3(g,[a(.2,.17),a(.05,.17),b(.05,.17),b(.2,.17)],uv,20,red);
+        quad3(g,[a(.05,.17),a(-.19,.16),b(-.19,.16),b(.05,.17)],uv,20,grey);
+      }
       for(let i=0;i<P.length;i++) {
         const F=facade(g,P[i],P[(i+1)%P.length]), m=F.L/2;
-        F.box(m,0,F.L+.09,.39,.035,.16,[183,174,160]);
-        F.box(m,.13,F.L+.09,.15,.09,.172,[196,47,40]);
         if(F.L<16) continue;
         const n=Math.floor((F.L-8)/1.2);
         for(let j=0;j<n;j++) {
@@ -72885,32 +73354,99 @@ function buildNeihu(V, opt = {}) {
     }
   }
   function disc(gk, x, z, r, y, c, uvS, seg = 12) { const g = bank(gk, x, z, TG); g.grow(seg + 1, seg * 3); const k = g.v; g.vert(x, y, z, x / uvS, -z / uvS, c[0], c[1], c[2], 0); for (let i = 0; i < seg; i++) { const a = (i / seg) * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; g.vert(px, y, pz, px / uvS, -pz / uvS, c[0], c[1], c[2], 0); } for (let i = 0; i < seg; i++) g.tri(k, k + 1 + ((i + 1) % seg), k + 1 + i); }
+  // 折線外側的扇形柏油。兩條線段只補夾角，不必在每個取樣點疊一整個圓。
+  function asphaltFan(center,a,b,c) {
+    const [x,z]=center, g=bank('road',x,z,TG);
+    const cross=(a[0]-x)*(b[1]-z)-(b[0]-x)*(a[1]-z);
+    g.grow(3,3);
+    const k=g.v;
+    for (const [u,v] of [center,a,b]) g.vert(u,.03,v,u/8,-v/8,c[0],c[1],c[2],0);
+    if (cross<0) g.tri(k,k+1,k+2); else g.tri(k,k+2,k+1);
+  }
+  function outsideBend(P,i,r,c) {
+    const p=P[i], a=roadDir(P[i-1],p), b=roadDir(p,P[i+1]);
+    const angle=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);
+    if (Math.abs(angle)<1e-6) return;
+    const start=Math.atan2(a[1],a[0])-Math.sign(angle)*Math.PI/2;
+    const n=Math.ceil(Math.abs(angle)/.095);
+    let prev;
+    for (let j=0;j<=n;j++) {
+      const t=start+angle*j/n, q=[p[0]+r*Math.cos(t),p[1]+r*Math.sin(t)];
+      if (j) asphaltFan(p,prev,q,c);
+      prev=q;
+    }
+  }
   const rpts = (r) => r.n.map((i) => [nx(i), nz(i)]);
   for (const r of N.roads) {
     const P = rpts(r), cA = r.cls <= 2 ? ASPH : ASPH2;
     strip('road', P, r.w, 0.03, cA, 8, TG);
-    for (let i = 0; i < r.n.length; i++) { const ni = r.n[i]; if (deg[ni] >= 2) disc('road', nx(ni), nz(ni), (i === 0 || i === r.n.length - 1) && deg[ni] === 1 ? r.w / 2 : Math.max(r.w / 2, deg[ni] >= 3 ? jR[ni] - r.sw * 0.6 : r.w / 2), 0.03, cA, 8, deg[ni] >= 3 ? 16 : 10); }
+    for (let i=0;i<r.n.length;i++) {
+      const ni=r.n[i];
+      if (deg[ni]>=3) disc('road',...P[i],Math.max(r.w/2,jR[ni]-r.sw*.6),.03,cA,8,24);
+      else if (i>0 && i<P.length-1) outsideBend(P,i,r.w/2,cA);
+      else if (deg[ni]===2) disc('road',...P[i],r.w/2,.03,cA,8,32);
+    }
     if (r.sw > 0) { strip('walk', P, r.w + 2 * r.sw, 0.022, WHITE, 2, TG); for (const ni of r.n) disc('walk', nx(ni), nz(ni), r.w / 2 + r.sw, 0.022, WHITE, 2, 12); }
   }
   // 聯外道路（柏油、兩邊護欄）
   const LKP = [[LINK_J[0], 110], ...LK.pts.slice(1)]; // 越野車場的水泥路（寬 6、z 109 以北轉東）那段不疊：z 110 以南才鋪；接口那塊低一點點（水泥路蓋在上面）
   strip('road', LKP, [LK.w[0], ...LK.w.slice(1)], 0.03, ASPH, 8, TG); strip('road', [LINK_J, [LINK_J[0], 111]], [LK.w[0], LK.w[0]], 0.008, ASPH, 8, TG);
+  // 補聯外道路每個轉角外側的柏油，避免彎道上的白線底下露出草地。
+  for (let i=1; i<LKP.length-1; i++) outsideBend(LKP,i,LK.w[i]/2,ASPH);
   // ---- 標線 ----
   const YEL = col255('#f2c230'), WHT = [242, 242, 238], RED = [200, 40, 32];
-  function line(P, off, w, y, c, dash, gap, t0, t1) { // 沿著折線、往右 off 公尺、寬 w；dash＝0 實線
-    let s0 = 0;
-    for (let i = 1; i < P.length; i++) {
-      const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) { continue; }
-      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, vx = -uz, vz = ux, lo = Math.max(0, t0 - s0), hi = Math.min(L, t1 - s0);
-      if (hi > lo) {
-        const pieces = [];
-        if (!dash) pieces.push([lo, hi]); else { const per = dash + gap; let s = Math.ceil((s0 + lo) / per) * per - s0; for (; s < hi; s += per) { const e = Math.min(hi, s + dash); if (e > Math.max(s, lo)) pieces.push([Math.max(s, lo), e]); } }
-        const g = bank('paint', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, TG);
-        for (const [p0, p1] of pieces) { g.grow(4, 6); const k = g.v, A = [a[0] + ux * p0 + vx * off, a[1] + uz * p0 + vz * off], B = [a[0] + ux * p1 + vx * off, a[1] + uz * p1 + vz * off], hw = w / 2;
-          for (const [x, z] of [[A[0] - vx * hw, A[1] - vz * hw], [B[0] - vx * hw, B[1] - vz * hw], [B[0] + vx * hw, B[1] + vz * hw], [A[0] + vx * hw, A[1] + vz * hw]]) g.vert(x, y, z, 0, 0, c[0], c[1], c[2], 0);
-          g.tri(k, k + 2, k + 1); g.tri(k, k + 3, k + 2); }
+  function paintPath(path,w,y,c,dash=0,gap=0,phase=0,paving=null) {
+    nhRoadStroke(path,w,dash,gap,phase,(a,b,d,e) => {
+      const g=bank('paint',(a[0]+b[0])/2,(a[1]+b[1])/2,TG);
+      g.grow(4,6);
+      const k=g.v;
+      for (const [x,z] of [a,b,d,e]) g.vert(x,y,z,0,0,c[0],c[1],c[2],0);
+      g.tri(k,k+2,k+1); g.tri(k,k+3,k+2);
+    },paving && ((i,a,b)=>asphaltFan(path[i],a,b,paving))); // 內彎切圓後白線下方也要有柏油
+  }
+  function line(P,off,w,y,c,dash,gap,t0,t1) {
+    paintPath(roadSlice(P,off,t0,t1),w,y,c,dash,gap,t0);
+  }
+  // 同一條街可能拆成好幾條 way。只合併二岔接點，真正的路口保留停止線和開口。
+  const edges=[], ends=new Map();
+  function edgePair(P,ia,ib,d,w,c,t0,t1,paving) {
+    const edge={path:roadSlice(P,d,t0,t1),ia,ib,w,c,paving};
+    if (edge.path.length<2) return;
+    edges.push(edge);
+    for (const id of [ia,ib]) if (deg[id]===2) {
+      if (!ends.has(id)) ends.set(id,[]);
+      ends.get(id).push(edge);
+    }
+  }
+  function paintEdges() {
+    for (const e of edges) {
+      if (e.used) continue;
+      e.used=true;
+      const path=e.path;
+      for (let id of [e.ib,e.ia]) {
+        while (ends.has(id)) {
+          const next=ends.get(id).find(q=>!q.used && q.c===e.c);
+          if (!next) break;
+          next.used=true;
+          const q=next.path;
+          if (next.ib===id) q.reverse();
+          id=next.ia===id ? next.ib : next.ia;
+          // 寬窄路銜接時在寬的一側漸縮，接點不伸出窄路。
+          const a=path[path.length-1], b=q[0], diff=a[2]-b[2];
+          if (diff) {
+            const [dx,dz,len]=roadDir(a,diff>0 ? path[path.length-2] : q[1]);
+            const l=Math.min(len*.65,Math.max(3,Math.abs(diff)*2.5));
+            const taper=[a[0]+dx*l,a[1]+dz*l,Math.max(a[2],b[2])];
+            if (diff>0) path.splice(path.length-1,0,taper);
+            else q.splice(1,0,taper);
+            a[2]=Math.min(a[2],b[2]);
+          }
+          path.push(...q.slice(1));
+        }
+        path.reverse();
       }
-      s0 += L;
+      paintPath(path,e.w,.05,e.c,0,0,0,e.paving);
+      paintPath(path.map(([x,z,d])=>[x,z,-d]),e.w,.05,e.c,0,0,0,e.paving);
     }
   }
   const plen = (P) => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; };
@@ -72923,8 +73459,8 @@ function buildNeihu(V, opt = {}) {
       else if (w0 >= 6.4) line(P, 0, 0.12, y, YEL, 4, 6, t0, t1);
       const lanes = Math.floor((w0 / 2 - 0.5) / 3.1); for (let k = 1; k < lanes; k++) for (const s of [-1, 1]) line(P, s * k * (hw / lanes), 0.12, y, WHT, 4, 6, t0, t1);
     } else { const lanes = Math.max(1, Math.floor((w0 - 0.6) / 3.1)); for (let k = 1; k < lanes; k++) line(P, -hw + (k * r.w) / lanes, 0.12, y, WHT, 4, 6, t0, t1); }
-    if (r.cls <= 3) { line(P, -hw + 0.3, 0.15, y, WHT, 0, 0, t0, t1); line(P, hw - 0.3, 0.15, y, WHT, 0, 0, t0, t1); }
-    else if (w0 >= 4.5 && hh(ri, 1) < 0.55) { const c = hh(ri, 2) < 0.7 ? RED : YEL; line(P, -hw + 0.25, 0.12, y, c, 0, 0, t0, t1); line(P, hw - 0.25, 0.12, y, c, 0, 0, t0, t1); } // 紅線（不能停車）
+    if (r.cls <= 3) edgePair(P,ia,ib,hw-.3,.15,WHT,t0,t1,r.cls<=2 ? ASPH : ASPH2);
+    else if (w0 >= 4.5 && hh(ri,1)<.55) edgePair(P,ia,ib,hw-.25,.12,hh(ri,2)<.7 ? RED : YEL,t0,t1,ASPH2);
     // 停止線（大路口前面，自己這個方向那半邊）
     if (r.cls <= 3) for (const [end, ni] of [[1, ib], [0, ia]]) {
       if (deg[ni] < 3) continue; if (r.ow === 1 && !end) continue; if (r.ow === -1 && end) continue;
@@ -72932,6 +73468,7 @@ function buildNeihu(V, opt = {}) {
       const lo = end ? from : -to, hi = end ? to : -from; line(P, (lo + hi) / 2, hi - lo, y, WHT, 0, 0, s - 0.25, s + 0.25);
     }
   });
+  paintEdges();
   // 江南街兩處巷口的黃網線，行穿線留在網線外。
   for(const [x,z,ang] of [[580,1415.4,-.56],[625,1386.8,-.68]]) {
     const c=Math.cos(ang), s=Math.sin(ang);
@@ -72948,7 +73485,13 @@ function buildNeihu(V, opt = {}) {
     }
   }
   // 聯外道路的標線
-  { const P = LKP, L = plen(P), Ls = plen(LKP.slice(0, LK.nS + 1)); line(P, -0.13, 0.13, 0.05, YEL, 0, 0, 6, L - 20); line(P, 0.13, 0.13, 0.05, YEL, 0, 0, 6, L - 20); line(P, -6.45, 0.15, 0.05, WHT, 0, 0, 6, Ls); line(P, 6.45, 0.15, 0.05, WHT, 0, 0, 6, Ls); }
+  {
+    const L=plen(LKP);
+    for (const side of [-1,1]) {
+      line(LKP,side*.13,.13,.05,YEL,0,0,6,L-20);
+      paintPath(roadSlice(LKP,LK.w.map(w=>side*(w/2-.3)),6,L),.15,.05,WHT,0,0,0,ASPH);
+    }
+  }
   // 斑馬線
   for (const c of N.cross) {
     const ux = Math.cos(c.ang), uz = Math.sin(c.ang), vx = -uz, vz = ux, n = Math.max(3, Math.floor((c.w - 0.6) / 1.0)), g = bank('paint', c.p[0], c.p[1], TG);
@@ -72980,7 +73523,7 @@ function buildNeihu(V, opt = {}) {
     if (schoolGround.length && mrtHits(schoolGround, [[cx,cz]])) continue;
     if (areaOut(a)) continue; // 第 27 批：跑出山的格子外面的（河濱公園一路到 x −2664）：外面是海，不鋪
     if (LMSKIP.some((q) => Math.hypot(q[0] - cx, q[1] - cz) < 2.5)) continue;
-    flatPoly(bank('area', cx, cz, TG), a.P, AY[a.t] || 0.01, 4, AC[a.t] || WHITE); }
+    flatPoly(bank('area', cx, cz, TG), a.outline || a.P, a.outline ? 0.15 : AY[a.t] || 0.01, 4, AC[a.t] || WHITE); }
 
   // ==== 山的網格：x 西邊 600、東邊 700 公尺外，z 北邊 850、南邊 600 公尺外；格線對齊「邊外 12 公尺」那一圈（裡面不要）；
   //      世界本來的草地上（worldGround）平的格子不畫（草地已經有了），山腳平的點壓低 6 公分（草地蓋過去，不會閃）====
@@ -74035,7 +74578,7 @@ function buildNeihu(V, opt = {}) {
   let nSkipT = 0;
   for (const [x, z, s] of N.trees) { if (inGate(x,z) || NS.noTree(x, z) || (N.mrtIn && N.mrtIn(x, z))) { nSkipT++; continue; } addTree(x, 0, z, s); if (inBox(x, z)) { const c = { t: 'circle', x, z, r: 0.25, h: 3, tk: Math.floor((x - AX) / TT) + ',' + Math.floor((z - AZ) / TT), ti: treeTiles.get(Math.floor((x - AX) / TT) + ',' + Math.floor((z - AZ) / TT)).length / 4 - 1 }; colliders.push(c); treeCols.push(c); } }
   // 第 72 批：路邊的東西（機車、停著的車、大王椰子、路燈、公車亭、紅綠燈、變電箱、圍牆、擋土牆、工地、路牌、腳踏車站、燈箱招牌）；要在 signMesh 做出來以前（工地的「施工」牌用 plate）
-  const NSB = nhStreetBuild({ S: NS, N, nx, nz, deg, jR, bank, boxG, wallQ, quad3, flatPoly, colliders, addTree, TB, TG, inBox, cv, fitFont, mats, aniso, Geo, workUV: SA.uv['b' + bIdx((b) => b.t === 'work')], GB, roadAt, AX, AZ, names: D.names, plate, shopPlate, shopUV: () => shopUV(shopN++) }); // 第 76 批：三條街的燈箱六成用每家店自己的招牌
+  const NSB = nhStreetBuild({ S: NS, N, nx, nz, deg, jR, bank, boxG, cylG, wallQ, quad3, flatPoly, colliders, addTree, TB, TG, inBox, cv, fitFont, mats, aniso, Geo, workUV: SA.uv['b' + bIdx((b) => b.t === 'work')], GB, roadAt, AX, AZ, names: D.names, plate, shopPlate, shopUV: () => shopUV(shopN++) }); // 第 76 批：三條街的燈箱六成用每家店自己的招牌
   const signMesh = new THREE.Mesh(sg.geometry(), mats.sign); signMesh.name = 'nh-signs'; signMesh.matrixAutoUpdate = false;
   const shopMesh = new THREE.Mesh(shg.geometry(), mats.shop); shopMesh.name = 'nh-shops'; shopMesh.matrixAutoUpdate = false; // 第 76 批：店的招牌一個 mesh（跟路名牌一樣）
   { // 山上的樹（遠遠看的）：範圍外面一圈，山腳 4 公尺以上；近的密一點
@@ -74108,6 +74651,53 @@ function buildNeihu(V, opt = {}) {
     if (inBox(x, z, -20)) { const i = Math.floor((x - SX0) / 2), j = Math.floor((z - SZ0) / 2); if (i >= 0 && j >= 0 && i < SNX && j < SNZ) { const k = j * SNX + i; let v = SM[k]; if (v === 255) v = SM[k] = surfCalc(SX0 + (i + 0.5) * 2, SZ0 + (j + 0.5) * 2); return v; } }
     if (inLink(x, z)) return 0;
     return surf0 ? surf0(x, z) : 0;
+  };
+
+  // 站下分隔島與四座交通島。提早開啟懸吊，前輪到路緣前就開始取樣。
+  // 地形每個物理步會問很多次，不使用兩公尺的地面種類快取。
+  const hBase = V.heightAt, tBase = V.terrainAt, nBase = V.normalAt;
+  const inIslandBox = (x,z,b,pad) => x>=b[0]-pad && z>=b[1]-pad && x<=b[2]+pad && z<=b[3]+pad;
+  function nearIsland(x, z) {
+    if (Math.abs(x - 613) < 60 && Math.abs(z - 1110) < 60) {
+      for (const island of trafficIslands) if (inIslandBox(x,z,island.bounds,5)) return true;
+    }
+    if (!station) return false;
+    const dx = x - station.x, dz = z - station.z;
+    if (Math.abs(dx) > 215 || Math.abs(dz) > 215) return false;
+    const u = dx * station.ux + dz * station.uz;
+    return u > -209 && u < 182 && Math.abs(dz * station.ux - dx * station.uz) < 9;
+  }
+  function islandHeight(x, z) {
+    if (!nearIsland(x,z)) return 0;
+    if (station) {
+      const dx = x - station.x, dz = z - station.z;
+      const h = gqMedianHeight(dx * station.ux + dz * station.uz, dz * station.ux - dx * station.uz);
+      if (h) return h;
+    }
+    if (Math.abs(x - 613) > 55 || Math.abs(z - 1110) > 55) return 0;
+    for (const {outline:P,bounds} of trafficIslands) {
+      if (!inIslandBox(x,z,bounds,.4)) continue;
+      if (inPoly(P, x, z)) return 0.15;
+      let d2 = Infinity;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        const a = P[j], b = P[i];
+        d2 = Math.min(d2, segD2(x,z,a[0],a[1],b[0],b[1]));
+      }
+      if (d2 < 0.16) return 0.15 * ss(0.4, 0, Math.sqrt(d2));
+    }
+    return 0;
+  }
+  V.nhMedianAt = islandHeight;
+  V.heightAt = (x,z) => islandHeight(x,z) || (hBase ? hBase(x,z) : 0);
+  V.terrainAt = (x,z) => nearIsland(x,z) || !!(tBase && tBase(x,z));
+  const islandNormal = [0,1,0], up = [0,1,0];
+  V.normalAt = (x,z) => {
+    if (!nearIsland(x,z)) return nBase ? nBase(x,z) : up;
+    const dx = islandHeight(x-.05,z) - islandHeight(x+.05,z);
+    const dz = islandHeight(x,z-.05) - islandHeight(x,z+.05);
+    const length = Math.hypot(dx,.1,dz);
+    islandNormal[0] = dx/length; islandNormal[1] = .1/length; islandNormal[2] = dz/length;
+    return islandNormal;
   };
 
   // ==== 路網、路線（V.route）====
@@ -74279,7 +74869,7 @@ function buildNeihu(V, opt = {}) {
       else { detail?.dispose(); detail=null; }
       return detail;
     }),
-    bridgeY:N.bridgeY, group, info, inside, update, uncull, place, routeTo, roadName, bigSigns,
+    jiangnanShops, bridgeY:N.bridgeY, group, info, inside, update, uncull, place, routeTo, roadName, bigSigns,
     names: D.names, link: LK, destNode, pathTo: (x, z) => pathTo(x, z, destNode), data: N, hillH, inBox,
     roadAt: (x, z) => { const r = roadAt2(x, z); return r ? { d: r.d, w: r.r.w, sw: r.r.sw, nm: r.r.nm >= 0 ? D.names[r.r.nm][0] : '' } : null; }, // 第 78 批：最近的路（離路中線幾公尺、幾寬、人行道）：mrt.js 的柱子不放在車道上
     street: NSB.spots, // 第 72 批：街景的東西在哪裡（測試、截圖）
@@ -74297,7 +74887,7 @@ function buildNeihu(V, opt = {}) {
   return P;
 }
 
-return { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP };
+return { buildNeihu, neihuFonts, NEIHU_TEXT, NEIHU_KEEP, nhRoadStroke };
 })();
 
 // ---- mountain.js ----
@@ -74687,7 +75277,7 @@ function buildMountain(V, opts = {}) {
   let sRoad0 = 0; for (let i = 0; i < n; i++) if (L.Z[i] < -80) { sRoad0 = L.S[i]; break; }
   {
     const rows = [], vs = [], o = {};
-    for (let s = sRoad0; ; s += 2) {
+    for (let s = sRoad0; ; s += 1) { // 每公尺取一排，與髮夾彎中線的弧形取樣一致
       const ss2 = Math.min(s, L.len); at(ss2, o); const y = o.h + 0.05, lx = o.tz * (RW / 2), lz = -o.tx * (RW / 2);
       rows.push([[o.x + lx, y, o.z + lz], [o.x - lx, y, o.z - lz]]); vs.push(ss2 / 10);
       if (ss2 >= L.len) break;
@@ -77708,16 +78298,6 @@ function createWalker(o) {
   }
 
   // ---- 鏡頭 ----
-  // 第 90 批（Nick「第一人稱手要看的到」）：第一人稱的時候兩隻手放哪裡（角色座標：往前、高、左右各幾公尺）
-  //   照這一格鏡頭的上下角度、畫面寬高算：離鏡頭 0.34 公尺、畫面下面 6 成、左右 6 成（直拿的手機畫面窄：手最少分開 0.1）；抬頭看就跟著看不到
-  const FPH = [0, 0, 0];
-  function fpHands() {
-    const tv = Math.tan((camera.fov * Math.PI) / 360), th = tv * (camera.aspect || 1), zc = 0.34, yc = -0.6 * tv * zc, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    FPH[0] = clamp(0.12 + zc * cp + yc * sp, 0.24, 0.5);
-    FPH[1] = clamp(BH * 0.93 - zc * sp + yc * cp, BH * 0.6, BH * 0.84);
-    FPH[2] = clamp(0.6 * th * zc, 0.1, 0.17);
-    return FPH;
-  }
   const baseFov = () => clamp((2 * Math.atan(Math.tan((56 * Math.PI) / 360) / (camera.aspect || 1)) * 180) / Math.PI, 50, 70);
   function recenter(dt) {
     if (cam.hold > 0) { cam.hold -= dt; return; }
@@ -78045,7 +78625,7 @@ function createWalker(o) {
     if (ch) {
       const air = st.jy > 0 || st.vy > 0; // 第 90 批：在空中：腳收起來（不走路）、落地蹲一下
       pose0.speed = air ? 0 : st.speed; pose0.state = air && !st.play ? 'idle' : st.play || st.anim; st.play = null;
-      pose0.tuck = air ? Math.min(1, st.jy / 0.25) : 0; pose0.crouch = st.land > 0 ? Math.sin(Math.PI * (1 - st.land / LAND_T)) : 0; pose0.fp = cam.mode === 'eye'; pose0.fpAt = pose0.fp && camera ? fpHands() : null; // 第 90 批：第一人稱兩隻手舉起來、放在畫面下面兩邊
+      pose0.tuck = air ? Math.min(1, st.jy / 0.25) : 0; pose0.crouch = st.land > 0 ? Math.sin(Math.PI * (1 - st.land / LAND_T)) : 0; pose0.fp = false;
       pose0.transfer = scr && scr.side ? scr : null;
       if (pose0.transfer) { pose0.speed = 0; pose0.state = 'idle'; }
       // 用實際位移鎖腳，轉彎、側移、沿牆走不再把每一步都當成正前方。
@@ -78059,7 +78639,7 @@ function createWalker(o) {
     setEff(st.mode === 'walk' ? leadAct || gAct || (st.near && st.near.act) : null);
     setEff2(st.mode === 'walk' ? lead2 : null);
     recenter(dt); camTick(dt);
-    if (ch) { const fp = cam.mode === 'eye'; if (ch.fpHead) ch.fpHead(fp); ch.group.visible = fp || !st.close; } // 第 90 批：第一人稱看得到手和身體（頭藏起來）；跟車鏡頭貼著頭照舊整個藏起來
+    if (ch) { const fp = cam.mode === 'eye'; if (ch.fpHead) ch.fpHead(fp, fp && st.mode === 'walk' && !ch.anim?.eatD); ch.group.visible = fp || !st.close; } // 步行時藏起手臂，吃喝和搭車沿用原姿勢；跟車鏡頭貼著頭照舊整個藏起來
     zoneTick(); routeTick(dt); beaconTick(); hudTick(dt);
     flush();
   }
@@ -81033,6 +81613,8 @@ function normLook(look, prev) {
 function fpApply(C) {
   const k = C.fpOn ? 1e-3 : 1, M = C.M, A = M.restAbs; C.anim.fpOn = !!C.fpOn;
   C.bones[B.head].scale.setScalar(k);
+  // 只縮自己的手臂。拿食物、乘車和切回第三人稱會重設。
+  for (const i of [B.upL,B.upR]) C.bones[i].scale.setScalar(C.hideArms ? .001 : 1);
   C.eyes.position.set((M.headX + 0.07 * M.hs - A[B.head * 3]) / k, (M.eyeY - A[B.head * 3 + 1]) / k, 0); C.eyes.scale.setScalar(1 / k);
 }
 // ---- 做一個角色 ----
@@ -81115,7 +81697,14 @@ function buildCharacter(look = {}, opts = {}) {
     recoil() { C.anim.rec = 0; },
     eat(sec = 2) { C.anim.eatT = 0; C.anim.eatD = Math.max(0.8, sec); }, // 第 84 批：右手拿東西到嘴巴（站著、走路、坐著都可以；sec 秒，前後 0.35 秒舉起來、放下）
     get eating() { return C.anim.eatD > 0; },
-    fpHead(on) { on = !!on; if (!on) C.anim.fpArms = false; if (C.fpOn === on) return; C.fpOn = on; fpApply(C); }, // 第 90 批：第一人稱（看得到手、身體，看不到自己的頭）
+    fpHead(on, hideArms = false) {
+      on = !!on;
+      if (!on) C.anim.fpArms = false;
+      if (C.fpOn === on && C.hideArms === hideArms) return;
+      C.fpOn = on;
+      C.hideArms = hideArms;
+      fpApply(C);
+    },
     dispose() { group.removeFromParent(); mesh.geometry.dispose(); skeleton.dispose(); },
   };
   if (opts.shadow !== false) { const sh = shadowMat(); C.shadow = new THREE.Mesh(sh.geo, sh.mat); C.shadow.name = 'character-shadow'; C.shadow.position.y = 0.012; C.shadow.renderOrder = -1; group.add(C.shadow); C.info.draws = 2; }
@@ -101448,7 +102037,7 @@ function buildTrack() {
   }) }), dark, dark, dark, dark]); // 有字的那面朝起點（-x）
   banner.position.set(0, 6.2, 0); gantry.add(banner);
   // 路燈（兩邊，每 60 公尺一支）
-  const poleGeo = new THREE.CylinderGeometry(0.09, 0.14, 9, 8); poleGeo.translate(0, 4.5, 0);
+  const poleGeo = new THREE.CylinderGeometry(0.12, 0.12, 9, 12); poleGeo.translate(0, 4.5, 0);
   const lampGeo = new THREE.BoxGeometry(1.4, 0.25, 0.5); lampGeo.translate(0, 9, 0);
   const n = Math.ceil(LEN / 60) * 2, poles = new THREE.InstancedMesh(poleGeo, mat({ color: 0x8d9197, roughness: 0.5, metalness: 0.5 }), n), lamps = new THREE.InstancedMesh(lampGeo, dark, n);
   const m4 = new THREE.Matrix4();
@@ -102393,6 +102982,7 @@ function makeDrv(pose) {
   dEye = eye;
   const dmg = dmgOf(Sx, cur); // 撞爛（damage.js）：換開別台、車店買的新車第一次開才接上
   drv = createDrive({ car: Sx, scene: TR.scene, camera: dcam, perf: { ...PERF[cur], hp: hpOf(cur), vmax: vmaxOf(cur) /* 第 46 批 */ }, world: PW, colliders: meCols(), hudParent: stage,
+    revMatchAudio: cur === 'aventador' || cur === 'supra',
     onZone: arrive, onShift: () => dvoice?.shift(), onBlip: () => (dvoice?.blip || dvoice?.shift)?.() /* 第 74 批：降檔補油；第 97 批：不斷油、轉速滑上去（sound.js blip） */, onBump: bump, onLand: orLand, halfW: PERF[cur].halfW /* 第 4 批 */, onImpact: crashed, eye, keyboard: true, camButton: true, mapLayer: walker?.mapLayer, audio: engineAudio /* 第 3 批：輪胎叫 */,
     onEngine: (on) => { ENG[cur] = on; IGN.st?.stop(); IGN.st = null; dvoice?.dispose(); dvoice = on ? engineAudio.voice(cur, { parts: partsOf(cur) }) : null; engLamps(); }, // 第 68 批：手排熄火＝引擎聲停、重新發動＝再來；第 98 批：自排也是（按「發動」「熄火」），車燈跟著
     onCrank: (sec) => { if (PERF[cur]?.bike) return; IGN.st?.stop(); IGN.st = engineAudio.starter?.({ key: cur, dur: sec + 0.05 }) || null; }, // 第 89 批：起動馬達；第 98 批：按「發動」
@@ -103556,7 +104146,7 @@ function homeWalk() {
   if (!act && inT) act = elCallAct(t.x, t.z); // 第 21 批：電梯不在這層
   if (!act && !t.near) act = orbayAct(t); // 第 6 批：站在越野車車庫門口（旁邊沒有車可以上）：「開鐵捲門」
   if (!act) act = hideAct(t.x, t.z, 0.3); // 第 3 批（b3-int）：通緝中躲回車庫：「關鐵捲門」
-  if (!act) act = ldAct(t); // 第 65 批：房子的門口：「開門」
+  if (!act) act = jnEnterAct(t) || ldAct(t); // 第 65 批：房子的門口：「開門」
   walker.setAction(act);
   const c = OB && OB.inside(t.x, t.z, -0.35) ? OB.size.ceil - 0.25 : GAR.group.position.y + GAR.ceilingAt(q.x, q.z); // 第 6 批：在越野車車庫裡面，鏡頭不要穿過天花板；第 21 批：塔的這一層
   if (c !== gcam.maxY) { gcam.maxY = c; walker.setCamera({ maxY: isFinite(c) ? c : null }); }
@@ -104750,6 +105340,7 @@ function driveStep(dt) {
   if (walker && walker.mode === 'walk' && DRIVE.on) foldStep(dt, walker.telemetry().speed > 0.6); // 第 75 批：走起來了「去哪裡」「⋯」收起來（房子裡也一樣）
   if (walker && walker.mode === 'walk' && DRIVE.on && !indoor && !APTU.on && !MRTS.lvl) { homeWalk(); oTick(walker.telemetry()); }
   else if (walker && walker.mode === 'walk' && DRIVE.on && indoor?.kind === 'apt') aptWalk();
+  else if (walker && walker.mode === 'walk' && DRIVE.on && indoor?.kind === 'jiangnan') walker.setAction(jnBuyAct(indoor));
   else if (walker && walker.mode === 'walk' && DRIVE.on && indoor?.live) walker.setAction(martAct(walker.telemetry()) || ldAct(walker.telemetry())); // 第 81 批：超商的貨架「拿」、櫃台「結帳」 // 第 65 批：裡面走到大門：「開門」 // 第 60 批：公寓 4 樓的床、衣櫃 // 升降機、睡覺的按鈕；鏡頭頭上多高；越野車行展示台的車（走路也看得到、擋人）
   if (DRIVE.on) npcStep(dt); // 路上的車、居民（走路的碰撞要在 walker.update 前面放好）
   if (DRIVE.on) { vdTrafficStep(dt); crowdStep(dt); } // 第 92 批：高架橋上的車、休息站的車進出（npcStep 後面：走路的 movers 這一格才放得進去）
@@ -107576,6 +108167,7 @@ function martCanEat() {
 }
 const MART_FOODG = {};
 function martFoodMesh(k) { // 手上拿的（手的座標：+x 手指、+y 大拇指＝上）；每種做一次
+  if (MART_FOOD[MART_ITEMS[k]?.shape]) k=MART_ITEMS[k].shape;
   if (MART_FOODG[k]) return MART_FOODG[k];
   const g = new THREE.Group(), c = MART_ITEMS[k]?.c || '#ccc', M = (col, o) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, ...o });
   const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -107933,6 +108525,115 @@ function martStep(dt) {
     else if (t && V.want > 0 && MART.bag.length) walker.setAction2(trunkAct(V.P.kind, 'close')); // 開著、還有袋子：大按鈕「放進去」、右邊「關後車廂」
   }
   martHud();
+}
+
+// 江南街每戶沿用街景招牌與現有的進門、動作鍵、錢包和購物袋。
+// [室內用途、商品鍵、商品名、遊戲價格（元）、手持物或服務]
+const JN_GOODS = {
+  '茗福燒臘':['buffet','roast','雙拼燒臘飯',115,'noodle'],
+  '汪家福州乾麵':['noodle','fuzhou','福州乾麵',50,'noodle'],
+  '韓饗宮':['buffet','bibimbap','韓式拌飯',150,'noodle'],
+  '珉茶':['tea','spring','四季春茶',35,'drink'],
+  '炭烤吐司':['breakfast','toast','炭烤吐司',45,'bread'],
+  '得甄 烏龍茶':['tea','oolong','焙火烏龍',40,'drink'],
+  '萊樂福 24H':['grocery','tuna','鮪魚御飯糰',35,'onigiri'],
+  '可布可 熟成紅茶':['tea','blacktea','熟成紅茶',35,'drink'],
+  '八芳雲吉 鍋貼':['noodle','dumplings','招牌鍋貼',70,'noodle'],
+  '海南雞飯':['buffet','chicken','海南雞飯',110,'noodle'],
+  '豐和便當':['buffet','porkbox','排骨便當',105,'noodle'],
+  '鮮喝到 台灣茶':['tea','hightea','高山青茶',40,'drink'],
+  '藍舍奶茶':['tea','milk','招牌奶茶',45,'drink'],
+  '港味榮華餐館':['buffet','charsiurice','蜜汁叉燒飯',115,'noodle'],
+  '早點 刈包':['breakfast','bao','花生刈包',60,'bread'],
+  '上羽林 鮮奶茶':['tea','latte','紅茶鮮奶',60,'drink'],
+  '老萊茶棧':['tea','soytea','豆香紅茶',40,'drink'],
+  '小霖髮廊':['barber','haircut','剪髮',200,'hair'],
+  '米咖盒餐':['buffet','drumstick','雞腿盒餐',120,'noodle'],
+  '大腹 雞湯粥麵':['noodle','congee','雞湯粥',90,'noodle'],
+  '沖繩飯糰':['breakfast','okinawa','沖繩飯糰',65,'onigiri'],
+  '一沐晴':['tea','jasmine','茉莉綠茶',35,'drink'],
+  '小辣椒早餐':['breakfast','eggroll','起司蛋餅',45,'bread'],
+  '春禾餐食':['buffet','springbox','季節餐盒',120,'noodle'],
+  '多睡五分 茶':['tea','pearlmilk','珍珠鮮奶',65,'drink'],
+  '小楠亭':['buffet','curry','咖哩飯',100,'noodle'],
+  '行動配件':['mobile','cable','充電線',150,'goods'],
+  '約好紅茶商行':['tea','assam','阿薩姆紅茶',35,'drink'],
+  '通花魷魚羹':['noodle','squid','魷魚羹',70,'noodle'],
+  '瑞光好牙醫':['clinic','dental','潔牙組',100,'goods'],
+  '老灶牛肉麵':['noodle','beef','紅燒牛肉麵',150,'noodle'],
+  '珍煮單':['tea','brownmilk','黑糖珍珠奶',65,'drink'],
+  '麥緹 鮮奶茶':['tea','wheat','麥香鮮奶茶',55,'drink'],
+  '喜漁 酸菜魚':['noodle','fish','酸菜魚',180,'noodle'],
+  '晶典數位印刷':['print','postcard','印街景明信片',20,'goods'],
+  '涼麵小館':['noodle','sesame','麻醬涼麵',55,'noodle'],
+  '吐司堡':['breakfast','burger','豬排堡',60,'bread'],
+  '溫雞 雞肉飯':['buffet','turkey','雞肉飯',55,'noodle'],
+  '堂湯屋':['noodle','soup','招牌湯麵',90,'noodle']
+};
+for (const [,key,n,p,shape] of Object.values(JN_GOODS)) {
+  if (shape==='hair') continue;
+  const model=MART_ITEMS[shape];
+  MART_ITEMS[key]={n,p,c:model?.c || '#b4a389',shape};
+  if (model) MART_FOOD[key]=MART_FOOD[shape];
+}
+
+function jnNearest(t) {
+  if (t.x<485 || t.x>700 || t.z<1320 || t.z>1490) return null;
+  let best=null, score=Infinity;
+  for (const s of VIL.neihu?.jiangnanShops || []) {
+    const dx=t.x-s.x,dz=t.z-s.z,front=dx*s.nx+dz*s.nz,side=Math.abs(dx*s.nz-dz*s.nx);
+    if (front<0 || front>4.5 || side>s.width/2+.15 || !JN_GOODS[s.name]) continue;
+    const d=front+side*2;
+    if (d<score) { score=d; best=s; }
+  }
+  return best;
+}
+
+function jnEnterAct(t) {
+  const s=jnNearest(t);
+  if (!s || doorFade || sleep || MART.eat) return null;
+  return {label:'進入 '+s.name.split(' ')[0],icon:'door',onClick(){
+    const here=walker.telemetry();
+    if (indoor || doorFade || jnNearest(here)!==s || MART.eat) return;
+    const outside={x:here.x,z:here.z,heading:Math.atan2(-s.nz,s.nx)};
+    goDoor(()=>jnEnter(s,outside));
+  }};
+}
+function jnEnter(s,outside) {
+  const [shopBiz]=JN_GOODS[s.name], hz=6.5;
+  const b={kind:'shop',name:s.name,shopBiz,floors:1,hx:3.6,hz,rot:Math.atan2(s.nx,s.nz),
+    x:s.x-hz*s.nx,z:s.z-hz*s.nz,door:{x:s.x,z:s.z}};
+  const I=buildInterior(b,{renderer,quality:roomQ});
+  if (!I) return {say:'今天休息'};
+  for (const e of I.exits) if (e.to==='outside') e.spawn=outside;
+  const scene=new THREE.Scene();
+  scene.background=I.background;
+  scene.add(I.group,walker.character.group);
+  indoor={kind:'jiangnan',b,I,scene,folks:[],t:0,ready:.45,dist0:walker.cameraDist};
+  walker.removeColliders('world');
+  walker.setCarReach(false);
+  walker.setAction(null);
+  houseSet(I.spawn);
+  return {say:s.name+' · 往門外走就能離開',wait:renderer.compileAsync?.(scene,dcam)};
+}
+function jnBuyAct(H) {
+  if (doorFade || H.t<H.ready || MART.eat || walker.telemetry().speed>1) return null;
+  const [,key,n,p,shape]=JN_GOODS[H.b.name];
+  const cut=shape==='hair', hair=meLook().hair==='short'?'side':'short';
+  const label=cut ? (hair==='side'?'剪側分':'剪短髮') : n;
+  return {label:label+' · '+p+' 元',icon:'hand',onClick(){
+    if (indoor!==H || doorFade || H.t<H.ready || MART.eat) return;
+    if (!cut && MART.bag.length>=40) return walker.toast('袋子滿了，先把東西放到後車廂',1800);
+    if (!martPay(p)) return walker.toast('零錢不夠，還沒結帳',1600);
+    H.ready=H.t+.85;
+    if (cut) {
+      GAME.look={...meLook(),hair}; walker.character.setLook({hair}); save(true);
+    } else {
+      MART.bag.push(key); MART.sig=null;
+    }
+    martBeep(1);
+    walker.toast(H.b.name+' · '+label+' '+p+' 元'+(cut?'，剪好了！':'，已放進袋子'),1800);
+  }};
 }
 
 // ---- pet.src.js ----
@@ -108708,7 +109409,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 111; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 112; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

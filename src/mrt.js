@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 
 // 整個包在一個函式裡（打包是把檔案接在一起：名字不要跟別的檔案撞到）
-export const { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN } = (() => {
+export const { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN, gqMedianHeight } = (() => {
 
 const MRT_TEXT = '全佳世銘單車得安石尚清泉木朋瑞林光福摩絲莫宰洋七宜信議媄華楠苔灣中託銀行世季經貿國頂科技廣場公車停靠區行政歡迎蒞臨圖書館教學大樓自行車行單維修小吃便當動物醫院山泉茶坊飲料店蔬果沙拉早餐晨光蛋餅小龍饅頭餐飲小龍漢堡羊肉爐咖啡麵食藥局便利商藍天房屋雲帆經貿國頂科技廣場臺北市立內湖高級工業職業學校往文德西湖港墘南港展覽館下一班約秒站出口捷運文湖線終點請下車叮咚月台列車進了到大廳閘門嗶免費本站是路線圖動物園木柵萬芳社區醫院辛亥麟光六張犁科技大樓安忠孝復興南京中山國松山機場直劍路內湖公東軟體園區熊貓在等你學港墘阿輝改車廠馬力機開張多喝水一天杯排隊禁止跨越危險請勿進入電扶梯靠右站穩下一班車內湖科學園區港墘站文德站下車馬力機開張一天杯 Wenhu Line No Entry';
 const rotOf = (ux, uz) => Math.atan2(-uz, ux);
@@ -504,11 +504,35 @@ function frontageArt(g,fill) {
 
 // 地圖的兩條單行道已加寬，中央剩下的寬度不固定。用兩側路緣內縮後的
 // 控制點 [沿軌道距離, 分隔島中心, 半寬]，在港墘路口前收尾。
-function gangqianApproach(M, solid, paint) {
-  const bed = [[-203,0.85,0.72],[-185,0.61,0.56],[-156,0.18,0.37],[-109,-1.44,0.6],
+const GQ_BED = [[-203,0.85,0.72],[-185,0.61,0.56],[-156,0.18,0.37],[-109,-1.44,0.6],
     [-74,-2.21,1.28],[-30,-1.72,1.12],[60,-0.83,1.03],[139,-0.04,0.91],[176,0.38,1.2]];
+const gravelV = u => -1.28 + 0.007 * u;
+function bedIndex(u) {
+  let i = 1;
+  while (i < GQ_BED.length - 1 && GQ_BED[i][0] < u) i++;
+  return i;
+}
+// 和下方模型共用斷面。路緣在輪胎接觸寬度內漸升，綠籬與景石不當成整座高牆。
+function gqMedianHeight(u, v) {
+  if (u < -203.2 || u > 176.2 || v < -4 || v > 2) return 0;
+  let h, edge;
+  if (u >= -30 && u < 60) {
+    const start = Math.floor(u / 3) * 3;
+    h = 0.22;
+    edge = 0.85 - Math.abs(v - gravelV(start));
+  } else {
+    const i = bedIndex(u), [a, c, w] = GQ_BED[i - 1], [b, d, r] = GQ_BED[i];
+    const t = (u - a) / (b - a);
+    h = 0.26;
+    edge = w + t * (r - w) - Math.abs(v - c - t * (d - c));
+  }
+  const f = clamp((Math.min(edge, u + 203, 176 - u) + 0.2) / 0.4, 0, 1);
+  return h * f * f * (3 - 2 * f);
+}
+function gangqianApproach(M, solid, paint) {
+  const bed = GQ_BED;
   const section = u => {
-    const i=bed.findIndex(p=>p[0]>=u), [a,v,w]=bed[i-1], [b,v1,w1]=bed[i], t=(u-a)/(b-a);
+    const i=bedIndex(u), [a,v,w]=bed[i-1], [b,v1,w1]=bed[i], t=(u-a)/(b-a);
     return [v+t*(v1-v),w+t*(w1-w)];
   };
   const concrete=[0.61,0.59,0.54], seam=[0.33,0.32,0.3];
@@ -985,7 +1009,7 @@ function gangqianStreet(M, G, LI, solid) {
   const light = [1, 0.92, 0.78];
   // 分隔島的淺灰碎石、景石、圓柱腳與雨水管。
   for(const u of [-28,-17,0,17,29,43,57]) {
-    const v=-1.28+0.007*u;
+    const v=gravelV(u);
     if(!solid(u-1.26,u+1.26,v-0.82,v+0.82,9)) continue;
     M.prism(u,v,0.84,0,9,WHITE,20);
     M.prism(u,v,0.92,0,0.78,stone,20);
@@ -994,7 +1018,7 @@ function gangqianStreet(M, G, LI, solid) {
     M.bx(u-1.4,u+1.4,8.25,8.9,-7,7,LGRY);
   }
   for(let u=-30;u<60;u+=3) {
-    const v=-1.28+0.007*u;
+    const v=gravelV(u);
     M.bx(u,u+3,0,0.22,v-0.85,v+0.85,CONC,null,{py:stone});
     const h=0.45+0.22*Math.sin(u*4);
     for(let i=0;i<7;i++){
@@ -2140,5 +2164,5 @@ function buildMrt(V, opt = {}) {
   return P;
 }
 
-return { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN };
+return { buildMrt, MRT_TEXT, mrtKeepOut, mrtHits, GQ_SPAN, gqMedianHeight };
 })();

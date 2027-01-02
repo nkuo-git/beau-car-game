@@ -2726,6 +2726,8 @@ function normLook(look, prev) {
 function fpApply(C) {
   const k = C.fpOn ? 1e-3 : 1, M = C.M, A = M.restAbs; C.anim.fpOn = !!C.fpOn;
   C.bones[B.head].scale.setScalar(k);
+  // 只縮自己的手臂。拿食物、乘車和切回第三人稱會重設。
+  for (const i of [B.upL,B.upR]) C.bones[i].scale.setScalar(C.hideArms ? .001 : 1);
   C.eyes.position.set((M.headX + 0.07 * M.hs - A[B.head * 3]) / k, (M.eyeY - A[B.head * 3 + 1]) / k, 0); C.eyes.scale.setScalar(1 / k);
 }
 // ---- 做一個角色 ----
@@ -2808,7 +2810,14 @@ function buildCharacter(look = {}, opts = {}) {
     recoil() { C.anim.rec = 0; },
     eat(sec = 2) { C.anim.eatT = 0; C.anim.eatD = Math.max(0.8, sec); }, // 第 84 批：右手拿東西到嘴巴（站著、走路、坐著都可以；sec 秒，前後 0.35 秒舉起來、放下）
     get eating() { return C.anim.eatD > 0; },
-    fpHead(on) { on = !!on; if (!on) C.anim.fpArms = false; if (C.fpOn === on) return; C.fpOn = on; fpApply(C); }, // 第 90 批：第一人稱（看得到手、身體，看不到自己的頭）
+    fpHead(on, hideArms = false) {
+      on = !!on;
+      if (!on) C.anim.fpArms = false;
+      if (C.fpOn === on && C.hideArms === hideArms) return;
+      C.fpOn = on;
+      C.hideArms = hideArms;
+      fpApply(C);
+    },
     dispose() { group.removeFromParent(); mesh.geometry.dispose(); skeleton.dispose(); },
   };
   if (opts.shadow !== false) { const sh = shadowMat(); C.shadow = new THREE.Mesh(sh.geo, sh.mat); C.shadow.name = 'character-shadow'; C.shadow.position.y = 0.012; C.shadow.renderOrder = -1; group.add(C.shadow); C.info.draws = 2; }

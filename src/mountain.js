@@ -385,7 +385,7 @@ function buildMountain(V, opts = {}) {
   let sRoad0 = 0; for (let i = 0; i < n; i++) if (L.Z[i] < -80) { sRoad0 = L.S[i]; break; }
   {
     const rows = [], vs = [], o = {};
-    for (let s = sRoad0; ; s += 2) {
+    for (let s = sRoad0; ; s += 1) { // 每公尺取一排，與髮夾彎中線的弧形取樣一致
       const ss2 = Math.min(s, L.len); at(ss2, o); const y = o.h + 0.05, lx = o.tz * (RW / 2), lz = -o.tx * (RW / 2);
       rows.push([[o.x + lx, y, o.z + lz], [o.x - lx, y, o.z - lz]]); vs.push(ss2 / 10);
       if (ss2 >= L.len) break;

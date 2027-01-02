@@ -7,7 +7,7 @@
 //                         載入合成器。可以叫很多次，回傳 Promise<boolean>（true＝有聲音）
 //   audio.setMuted(bool)  靜音；audio.muted 讀現在的狀態；audio.setVolume(0–1) 總音量；audio.mode：'worklet'｜'script'｜'off'
 //   const v = audio.voice(key, { gain: 1, pan: 0, parts: [] })
-//                         一台車一個聲音。key：gc8 yaris supra gtr p918 sp3 jesko（其他的用 supra）
+//                         一台車一個聲音。key：gc8 yaris supra gtr p918 sp3 jesko（未列車型沿用舊的預設直六）
 //                         parts：裝了哪些引擎零件（車庫的 partsOf(key)）：exhaust、intake／filter、turbo、ecu、cams、
 //                         header（GC8 等長頭段）、sc（SP3 機械增壓）、motorF／motorR／battery（918）會改變聲音
 //                         同時最多兩個（你＋對手），第三個會把最舊的收掉；resume() 之前建也可以（有聲音以後才開始響）
@@ -17,7 +17,7 @@
 //       speed    車速 m/s（可省略；918 前輪電動馬達的聲音跟車速走）
 //       limit    斷油轉速÷紅線（預設 1；起跑線上兩段式起步控制給 0.6，轉速頂在那裡「啪啪啪」）
 //   v.shift()             升檔那一下：斷油、洩壓閥（渦輪車）、GT-R 的渦輪回流「嘟嘟嘟」、放炮、雙離合的「啵」
-//   v.blip()              第 97 批：手排降檔接上那一下：不斷油、轉速滑上去、補完油零星一兩聲小「啵」
+//   v.blip()              降檔補油，AV12 和 SUPRA 的自排也會送這個事件。轉速滑上去，不斷油。
 //   v.setGain(0–1)  v.setPan(−1–1)  v.dispose()（0.1 秒淡出）  v.alive
 //   audio.crash({ strength, glass, pan })   撞車的聲音（damage.js 撞的時候叫）：strength 0–1（多大力：0.1 輕輕擦到、1 高速撞牆），
 //                         glass 0–1（有沒有玻璃、燈碎掉：叮叮噹噹）、pan −1–1；金屬擠壓＋悶響、玻璃是合成的（resume() 之後在背景先算好，4 種大小＋玻璃）
@@ -103,6 +103,8 @@ function SND_core(P, sr, seed) {
   const I = P.intake, iBP1 = bq(2, I.f, I.q), iBP2 = bq(2, I.f2, I.q2), ihC = op(2500), iPh = N / 720, iTone = I.tone, iMix = I.mix2;
   // 渦輪、洩壓閥、回流（flutter）
   const T = P.turbo, tw = !!(T && T.n > 1), bvHiss = T ? T.hiss : 0;
+  const sequential = T && T.sequential;
+  let spool2 = 0, join = 0;
   const wBP = bq(2, 3000, 5), whBP = bq(2, 1200, 0.7), bvBP = bq(2, 2500, 1.2), flBP = bq(2, 1100, 1.3), flLP = bq(0, 500, 0.8);
   // 放炮、馬達、機械增壓
   const PP = P.pops, pHP = bq(1, 1500, 0.7), M = P.motor, SC = P.sc;
@@ -126,8 +128,15 @@ function SND_core(P, sr, seed) {
   let mcw = 1, msw = 0, mA = 0, mrcw = 1, mrsw = 0, mrA = 0, sccw = 1, scsw = 0, scA = 0;
   const sm = P.smooth || 0.01, kR = kc(sm), kTu = kc(0.025), kTd = kc(0.04), kSp = kc(0.06), kG = kc(0.012), kWn = kc(0.3), kAw = kc(0.15), kOvU = kc(0.18), kOvD = kc(0.05); // 第 79 批：放油門的聲浪 0.18 秒起來（先讓油門那一下掉下去）、踩油門 0.05 秒收掉
   const kBu = kc(0.12), kBd = kc(0.045);
-  const kRg = kc(0.04); let glT = 0; // 第 97 批：降檔補油：轉速 0.04 秒（兩段）滑上去，不是 0.01 秒跳上去
-  // 第 97 批（Nick 2026-11-17「AV12 低轉速時聲浪要低沉越高轉越高亢越大聲」）：P.tone＝跟著轉速變的音色、音量（只有 AV12 有）：
+  const box = P.gearSound;
+  const kRg = kc(box ? box.glide : 0.04); let glT = 0;
+  // 由原本的逐缸壓力脈衝激發進氣共鳴。音高跟曲軸走，管長決定哪些泛音會冒出來。
+  const mouth = box && bq(2, box.mouth, 1.8);
+  const caseLow = box && bq(2, box.knock, 2.1), caseHigh = box && bq(2, box.click, 1.5);
+  let upAge = 1, downAge = 1, strength = 0, bite = 0, matched = 0, valve = 0;
+  const kValve = kc(0.045);
+  const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  // 第 97 批（Nick 2026-11-17「AV12 低轉速時聲浪要低沉越高轉越高亢越大聲」）：P.tone＝跟著轉速變的音色、音量（AV12 和 SUPRA）：
   //   一階低通分成低（×bass）、高（×treb）兩半再加回來：低轉低通 f[0]、低的多、高的少（低沉）→ 高轉 f[1]、高的多（高亢）；
   //   lev＝[[轉速, dB]…] 照轉速補的音量（量出來的：排氣管的共鳴讓某些轉速比較小聲，補成越高轉越大聲）
   const TN = P.tone || null; let tnC = 0, tnB = 1, tnK = 1, tnG = 1;
@@ -149,6 +158,18 @@ function SND_core(P, sr, seed) {
   }
   function doShift() {
     cutT = P.cut;
+    if (box) {
+      // 升檔先卸載。快換的單離合在高負載下縮短斷油，直六手排留較長的空檔。
+      strength = (0.23 + 0.77 * thr) * cl(rn * 1.25, 0.15, 1);
+      cutT -= box.faster * strength;
+      bite = cutT;
+      upAge = 0; downAge = 1; glT = matched = 0;
+      liftArm = false; popSeq = pqN = 0;
+      blow(bst);
+      if (strength > 0.48 && rnd() < PP.shift * strength)
+        qpop(0.012, PP.lvl * strength * 0.62, 0.0036);
+      return;
+    }
     blow(bst);
     if (PP.shift > 0 && rn > 0.45 && rnd() < PP.shift) {
       let n = 1 + ((rnd() * 2.2 * PP.shift) | 0);
@@ -159,7 +180,12 @@ function SND_core(P, sr, seed) {
   // 第 97 批（Nick 2026-11-17「降檔聲稍微不要那麼頓挫」）：手排降檔接上那一下：以前用 doShift（斷油一段＝聲音斷掉、洩壓、放炮一串）；
   //   現在不斷油、不洩壓，轉速滑上去（glT），補完油才零星一兩聲小小的「啵」
   function doBlip() {
-    glT = 0.18;
+    glT = box ? box.attack + box.release : 0.18;
+    if (box) {
+      // 快速連降時換掉前一次的尾音，不堆疊補油或延遲放炮。
+      downAge = 0; upAge = 1; cutT = popSeq = pqN = 0; liftArm = false;
+      return;
+    }
     if (PP.shift > 0 && rnd() < 0.6 * PP.shift) {
       let n = 1 + ((rnd() * 1.2 * PP.shift) | 0);
       while (n-- > 0) qpop(0.22 + rnd() * 0.3, PP.lvl * (0.3 + 0.25 * rnd()), 0.002);
@@ -176,7 +202,7 @@ function SND_core(P, sr, seed) {
     else if (fuelCut && cutT <= 0 && aO > aM) { amp[i] = aO * ca[i] * (1 + 0.35 * gs()); rr[i] = 0.3; sh[i] = 0.35; } // 第 79 批：斷油的時候排氣管還是「轟轟」（放油門的聲浪）
     else {
       amp[i] = aM * ca[i] * (1 + 0.2 * gs()); rr[i] = 0.4; sh[i] = 0;
-      if (cutT > 0 && PP.shift > 0 && rnd() < 0.1 * PP.shift) qpop(0.003 + 0.01 * rnd(), PP.lvl * 0.45 * (0.5 + rnd()), 0.002);
+      if (!box && cutT > 0 && PP.shift > 0 && rnd() < 0.1 * PP.shift) qpop(0.003 + 0.01 * rnd(), PP.lvl * 0.45 * (0.5 + rnd()), 0.002);
     }
     if (amp[i] < 0) amp[i] = 0;
     rI[i] = 1 / rr[i]; dI[i] = 1 / (1 - rr[i]);
@@ -187,8 +213,19 @@ function SND_core(P, sr, seed) {
     gE += (tG - gE) * kG;
     if (tG < 0.5 && gE < 1e-4) dead = true;
     const kr = glT > 0 ? kRg : kR; if (glT > 0) glT -= dtc;
-    r1 += (tR - r1) * kr; r2 += (r1 - r2) * kr;
-    thr += (tT - thr) * (tT > thr ? kTu : kTd);
+    let pedal = tT, target = tR;
+    if (box) {
+      if (upAge < 1) upAge += dtc;
+      if (downAge < 1) downAge += dtc;
+      // 降檔時以平滑包絡開節氣門。補油略超過接合轉速再落回，實際檔位和車速仍由遊戲決定。
+      const pulse = glT > 0 ? ease(downAge / box.attack) * (1 - ease((downAge - box.attack) / box.release)) : 0;
+      matched = pulse * cl(0.26 + tR, 0.3, 1);
+      pedal = Math.max(pedal, matched);
+      target += Math.min(Math.max(0, 1 - tR), matched * box.flare);
+      if (cutT > 0) pedal = 0;
+    }
+    r1 += (target - r1) * kr; r2 += (r1 - r2) * kr;
+    thr += (pedal - thr) * (pedal > thr ? kTu : kTd);
     if (tS >= 0) spd += (tS - spd) * kSp;
     const idl = cl((0.26 - r2) * 10, 0, 1); // 1＝怠速附近
     wn += (1.7 * nz() - wn) * kWn;
@@ -201,12 +238,12 @@ function SND_core(P, sr, seed) {
       g1 = g1Lo + (g1Hi - g1Lo) * k;
       for (let i = 0; i < N; i++) if (bank[i]) fire[i] = P.fire[i] + u;
     }
-    fuelCut = tT < 0.04 && thr < 0.08 && rn > 0.22; // 引擎煞車：斷油
+    fuelCut = pedal < 0.04 && thr < 0.08 && rn > 0.22; // 引擎煞車：斷油
     if (cutT > 0) cutT -= dtc;
     limOn = tT > 0.5 && rn >= tL - 0.004;
     limP = 0.15 + 0.75 * cl((rn - tL + 0.004) * 50, 0, 1);
     // 第 79 批（Nick「油門放開後的聲浪要大一點」）：放油門（引擎煞車、斷油）排氣還是很大聲，轉速越高越大（以前跟著負載掉到 0.18，比怠速還小聲）
-    const ovT = tT < 0.15 ? P.over * (0.7 + 0.3 * cl((rn - 0.2) / 0.55, 0, 1)) * cl((rn - 0.14) * 12, 0, 1) : 0;
+    const ovT = pedal < 0.15 && !(box && cutT > 0) ? P.over * (0.7 + 0.3 * cl((rn - 0.2) / 0.55, 0, 1)) * cl((rn - 0.14) * 12, 0, 1) : 0;
     ovr += (ovT - ovr) * (ovT > ovr ? kOvU : kOvD);
     const ldA = Math.max(ld, ovr);
     const aR = 0.28 + 0.72 * Math.min(rn, 1.05);
@@ -224,14 +261,19 @@ function SND_core(P, sr, seed) {
     flowA = P.flow * (0.12 + 0.88 * ldA) * (0.15 + 0.85 * Math.min(rn, 1)) * (fuelCut ? 0.75 : 1);
     iA = I.lvl * (0.12 + 0.88 * thr) * (0.25 + 0.75 * rn) * (fuelCut ? 0.6 : 1);
     hsA = I.hiss * (0.1 + 0.9 * thr) * rn;
+    if (box) {
+      valve += (ease((rn - box.open) / 0.3) * thr - valve) * kValve;
+      iA *= (0.68 + 0.32 * valve + 0.45 * matched);
+    }
     // 放油門
     thrPk = Math.max(thrPk - dtc * 2.5, tT);
-    if (tT > 0.5) liftArm = true;
+    if (box && (upAge < bite || downAge < box.attack + box.release)) liftArm = false;
+    else if (tT > 0.5) liftArm = true;
     else if (liftArm && tT < 0.15) {
       liftArm = false;
       if (thrPk > 0.45) { blow(bst); if (PP.lift > 0 && rn > 0.4) { popSeq = PP.dur; popRate = PP.rate * PP.lift; } }
     }
-    if (fuelCut && P.burble > 0 && rn > 0.35 && rnd() < P.burble * (rn - 0.3) * dtc) pop(PP.lvl * (0.18 + 0.3 * rnd()), 0.001 + 0.002 * rnd()); // 第 79 批：放油門排氣管裡「啵啵」的小爆（聲浪）
+    if (fuelCut && (!box || cutT <= 0) && P.burble > 0 && rn > 0.35 && rnd() < P.burble * (rn - 0.3) * dtc) pop(PP.lvl * (0.18 + 0.3 * rnd()), 0.001 + 0.002 * rnd()); // 第 79 批：放油門排氣管裡「啵啵」的小爆（聲浪）
     if (popSeq > 0) {
       popSeq -= dtc;
       if (tT < 0.15 && rn > 0.3 && rnd() < popRate * dtc * Math.min(1, (2 * popSeq) / PP.dur)) pop(PP.lvl * (0.35 + 0.75 * rnd()), 0.0015 + 0.003 * rnd());
@@ -244,18 +286,30 @@ function SND_core(P, sr, seed) {
     }
     // 渦輪：增壓跟著油門、轉速慢慢上來（遲滯），放油門慢慢轉慢；哨音高低跟著渦輪轉速（增壓×流量）
     if (T) {
-      const u = cl((rn - T.on[0]) / (T.on[1] - T.on[0]), 0, 1), tg = tT > 0.1 ? u * u * (3 - 2 * u) * (0.2 + 0.8 * thr) : 0.03 * rn;
+      const u = cl((rn - T.on[0]) / (T.on[1] - T.on[0]), 0, 1), tg = tT > 0.1 && !(box && cutT > 0) ? u * u * (3 - 2 * u) * (0.2 + 0.8 * thr) : 0.03 * rn;
       sp += (tg - sp) * (tg > sp ? dtc / T.up : dtc / T.down);
-      const pb = thr > 0.3 ? sp : 0;
+      // 2JZ-GTE 的二號機先由排氣預轉，再隨一號機壓力、負載和轉速漸進接通。
+      if (sequential) {
+        const pre = ease((rn - 0.36) / 0.23) * ease((sp - 0.2) / 0.5) * thr;
+        spool2 += (pre - spool2) * dtc / (pre > spool2 ? 0.19 : 0.6);
+        const open = ease((rn - 0.48) / 0.14) * ease((spool2 - 0.21) / 0.46) * ease((thr - 0.29) / 0.38);
+        join += (open - join) * dtc / (open > join ? 0.084 : 0.047);
+      }
+      const pb = thr > 0.3 && !(box && cutT > 0) ? sp * (sequential ? 0.68 + 0.32 * join : 1) : 0;
       bst += (pb - bst) * (pb > bst ? kBu : kBd);
       const fw = T.w[0] + (T.w[1] - T.w[0]) * sp * (0.45 + 0.55 * Math.min(rn, 1)), w = (TAU * fw) / sr;
       wcw = Math.cos(w); wsw = Math.sin(w);
       let m = 1.5 - 0.5 * (Z[WC] * Z[WC] + Z[WS] * Z[WS]); Z[WC] *= m; Z[WS] *= m;
-      if (tw) { wcw2 = Math.cos(w * 1.0065); wsw2 = Math.sin(w * 1.0065); m = 1.5 - 0.5 * (Z[WC2] * Z[WC2] + Z[WS2] * Z[WS2]); Z[WC2] *= m; Z[WS2] *= m; }
+      if (tw) {
+        const w2 = w * (sequential ? 0.61 + 0.402 * spool2 : 1.0065);
+        wcw2 = Math.cos(w2); wsw2 = Math.sin(w2);
+        m = 1.5 - 0.5 * (Z[WC2] * Z[WC2] + Z[WS2] * Z[WS2]); Z[WC2] *= m; Z[WS2] *= m;
+      }
       const lv = sp * Math.sqrt(sp) * (0.25 + 0.75 * thr) * T.whistle;
       wA = 0.16 * lv; wNz = 1.1 * lv;
       sbq(wBP, 2, fw, 6);
       whA = T.whoosh * 0.9 * sp * (0.15 + 0.85 * thr) * (0.3 + 0.7 * rn);
+      if (sequential) { wNz *= 0.65 + 0.35 * join; whA *= 0.58 + 0.42 * join; }
       sbq(whBP, 2, 600 + 1700 * sp, 0.7);
       tdC = op(9000 * (1 - T.damp * (0.3 + 0.7 * bst)));
       if (bvA > 0) sbq(bvBP, 2, T.bovF[1] + (T.bovF[0] - T.bovF[1]) * Math.exp(-Z[BT] / 0.12), T.bovQ);
@@ -372,6 +426,12 @@ function SND_core(P, sr, seed) {
         }
         Z[RH] = rh;
       }
+      if (box) {
+        const g = box.ring * (0.13 + 0.87 * valve + 0.45 * matched) * mxI;
+        for (let j = 0; j < m; j++) U[j] = E0[j] + E1[j];
+        bqb(mouth, U, U, m);
+        for (let j = 0; j < m; j++) Y[j] += U[j] * g;
+      }
       // 6. 進氣：跟著每一缸吸氣起伏的雜訊＋一點點音調；嘶嘶聲
       {
         let ip = Z[IP];
@@ -400,7 +460,10 @@ function SND_core(P, sr, seed) {
         for (let j = 0; j < m; j++) {
           let x = wc * a - ws * b; ws = ws * a + wc * b; wc = x;
           let wv = ws;
-          if (tw) { x = wc2 * a2 - ws2 * b2; ws2 = ws2 * a2 + wc2 * b2; wc2 = x; wv = 0.6 * (ws + 0.8 * ws2); }
+          if (tw) {
+            x = wc2 * a2 - ws2 * b2; ws2 = ws2 * a2 + wc2 * b2; wc2 = x;
+            wv = sequential ? (0.74 - 0.16 * join) * ws + (0.14 * spool2 + 0.32 * join) * ws2 : 0.6 * (ws + 0.8 * ws2);
+          }
           Y[j] += wv * wa;
           U[j] = NB[j * 8 + 5]; V[j] = NB[j * 8 + 6];
         }
@@ -456,8 +519,24 @@ function SND_core(P, sr, seed) {
         for (let j = 0; j < m; j++) { const x = c * a - d * b; d = d * a + c * b; c = x; Y[j] += (d + 0.6 * d * c) * g; }
         Z[SCC] = c; Z[SCS] = d;
       }
+      // 換檔機構短促的金屬聲與傳動接合的低頻震動。激發同一副殼體的兩個共振，
+      // 只在事件附近運算。控制時間依取樣數推進，不依畫面更新率。
+      if (box && (upAge < bite + 0.24 || downAge < 0.32)) {
+        const up = upAge < downAge;
+        const age = Math.max(0, (up ? upAge : downAge) - ctlN * isr);
+        const level = up ? strength : 0.17 + 0.33 * rn;
+        for (let j = 0; j < m; j++) {
+          const now = age + j * isr, hit = now - (up ? bite : box.attack + 0.047);
+          const click = Math.max(0, 1 - now / 0.017);
+          const body = hit < 0 ? 0 : Math.max(0, 1 - hit / 0.034);
+          U[j] = body * body * (0.6 + 0.4 * NB[8 * j + 6]);
+          V[j] = NB[8 * j + 3] * (click * click + 0.46 * body * body);
+        }
+        bqb(caseLow, U, U, m); bqb(caseHigh, V, V, m);
+        for (let j = 0; j < m; j++) Y[j] += level * (box.thump * U[j] + 0.32 * V[j]);
+      }
       // 9. 音量、去直流、輸出
-      if (TN) { // 第 97 批：AV12 跟著轉速的音色、音量
+      if (TN) { // 第 97 批：跟著轉速的音色、音量
         let z = Z[TZ]; const c = tnC, kb = tnB * tnG, kt = tnK * tnG;
         for (let j = 0; j < m; j++) { const x = Y[j]; z += c * (x - z); Y[j] = kb * z + kt * (x - z); }
         Z[TZ] = z;
@@ -475,7 +554,7 @@ function SND_core(P, sr, seed) {
     set(r, th, s, l, g) {
       if (r === r && r != null) {
         tR = cl(r, 0, 1.2);
-        // 傳進來的怠速固定 0.13。AV12 在這裡換成約 900 轉，到 0.2 就跟轉速表一致。
+        // 遊戲怠速 0.13 換成各車的怠速，到 0.2 就跟轉速表一致。
         if (TN && tR > P.idle && tR < 0.2) tR = P.idle + (0.2 - P.idle) * Math.max(0, tR - 0.13) / 0.07;
       }
       if (th === th && th != null) tT = cl(th, 0, 1);
@@ -487,7 +566,8 @@ function SND_core(P, sr, seed) {
     blip: doBlip,
     render,
     dead: () => dead,
-    info: () => ({ rpm: rn, throttle: thr, load: ld, over: ovr, spool: sp, boost: bst, cut: cutT > 0, pops: pqN }),
+    info: () => ({ rpm: rn, throttle: thr, load: ld, over: ovr, spool: sp, boost: bst, cut: cutT > 0, pops: pqN,
+      spool2, join, matched, relief: bvA > 0 || flA > 0 }),
   };
 }
 
@@ -498,6 +578,8 @@ function SND_core(P, sr, seed) {
 // lp／eq／hp：消音器低通、共鳴峰 [Hz, Q, dB]、管口高通；drive：失真（顆粒感）；rasp：燃燒沙沙聲
 // turbo：on＝增壓從幾轉開始到幾轉滿（轉速÷紅線）、up／down＝渦輪轉起來／轉慢的秒數、w＝哨音頻率範圍、bov＝洩壓閥種類
 // pops：lift＝放油門放炮、shift＝換檔放炮、als＝撞斷油的時候放炮（起步控制「啪啪啪」）、burp＝雙離合升檔的「啵」
+// gearSound：faster 是重踩時縮短的斷油時間，glide、attack、release 都以秒計。flare 是補油額外轉速比。
+// knock、click 是傳動接合低鳴和機械聲的中心頻率，mouth 是進氣共鳴頻率（Hz）。皆為聽感調音參數。
 // gain：音量校正（七台車用 K 加權響度對齊，見 sound-analyze.mjs）
 const SND_BASE = {
   idle: 0.12, width: 120, rise: 0.08, decay: 0.8, vari: 0.05, jit: 0.8, wob: 0.012, uel: 0, cylAmp: null,
@@ -508,6 +590,19 @@ const SND_BASE = {
   over: 0.5, burble: 6, // 第 79 批：放油門的聲浪（負載的下限 0–1）、斷油的時候每秒幾個小爆（照轉速）
 };
 const SND_I6 = [0, 120, 240, 360, 480, 600], SND_V8 = [0, 90, 180, 270, 360, 450, 540, 630];
+// 保留其他車原先的預設音色，J4 和 P8 不繼承 SUPRA 的渦輪及換檔設定。
+const SND_fallback = {
+  name: '2JZ 直列六缸單顆大渦輪', red: 7200, idle: 0.12, gain: 0.92, idleGain: 1.75,
+  fire: SND_I6, bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.99, 1, 0.985, 0.995, 1],
+  width: 135, rise: 0.1, decay: 0.7, vari: 0.045, jit: 0.7, wob: 0.01,
+  grp: [{ ms: 2.0, fb: -0.4, lp: 3500, gain: 1 }, { ms: 2.15, fb: -0.4, lp: 3300, gain: 0.96 }],
+  pipe: [{ ms: 13.2, fb: -0.42, lp: 1600 }, { ms: 8.3, fb: -0.3, lp: 2200 }],
+  lp: 2400, eq: [[120, 1, 5], [480, 1.3, 3], [1400, 2, 1.5]], hp: 80, drive: 1.3, rasp: 0.18, raspHz: 2000,
+  intake: { lvl: 0.08 },
+  turbo: { n: 1, on: [0.45, 0.78], up: 0.85, down: 1.8, w: [1400, 4200], whistle: 0.9, whoosh: 0.55, damp: 0.3, bov: 'atmo', bovLvl: 1.3, bovDur: 0.2, bovF: [2600, 1300], bovQ: 1.1, hiss: 0.6 },
+  pops: { lift: 0.2, shift: 0.1, lvl: 0.6, rate: 5 },
+  cut: 0.14,
+};
 const SND_CARS = {
   gc8: {
     name: 'EJ20 水平對臥四缸渦輪', red: 8000, idle: 0.11, gain: 0.94, idleGain: 2.7,
@@ -534,16 +629,21 @@ const SND_CARS = {
     cut: 0.12,
   },
   supra: {
-    name: '2JZ 直列六缸單顆大渦輪', red: 7200, idle: 0.12, gain: 0.92, idleGain: 1.75,
-    fire: SND_I6, bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.99, 1, 0.985, 0.995, 1],
-    width: 135, rise: 0.1, decay: 0.7, vari: 0.045, jit: 0.7, wob: 0.01,
-    grp: [{ ms: 2.0, fb: -0.4, lp: 3500, gain: 1 }, { ms: 2.15, fb: -0.4, lp: 3300, gain: 0.96 }],
-    pipe: [{ ms: 13.2, fb: -0.42, lp: 1600 }, { ms: 8.3, fb: -0.3, lp: 2200 }],
-    lp: 2400, eq: [[120, 1, 5], [480, 1.3, 3], [1400, 2, 1.5]], hp: 80, drive: 1.3, rasp: 0.18, raspHz: 2000,
-    intake: { lvl: 0.08 },
-    turbo: { n: 1, on: [0.45, 0.78], up: 0.85, down: 1.8, w: [1400, 4200], whistle: 0.9, whoosh: 0.55, damp: 0.3, bov: 'atmo', bovLvl: 1.3, bovDur: 0.2, bovF: [2600, 1300], bovQ: 1.1, hiss: 0.6 },
-    pops: { lift: 0.2, shift: 0.1, lvl: 0.6, rate: 5 },
-    cut: 0.14,
+    ...SND_fallback,
+    name: '2JZ 直列六缸雙渦輪', gain: 0.96, idleGain: 1.78,
+    width: 114, rise: 0.097, decay: 0.75,
+    grp: [{ ms: 1.89, fb: -0.25, lp: 3800, gain: 1 }, { ms: 2.17, fb: -0.28, lp: 3400, gain: 0.94 }],
+    pipe: [{ ms: 12.4, fb: -0.24, lp: 1750 }, { ms: 9.45, fb: -0.185, lp: 2150 }],
+    gearSound: { faster: 0.025, glide: 0.041, attack: 0.078, release: 0.23, flare: 0.021,
+      knock: 102, click: 870, thump: 0.81, open: 0.28, mouth: 940, ring: 0.55 },
+    burble: 1.4, over: 0.59, flow: 0.29, flowLP: 2700,
+    lp: 3150, eq: [[145, 0.86, 4.6], [410, 1.3, 2.4], [1250, 1.6, 2.1]], hp: 80, drive: 1.38, rasp: 0.16, raspHz: 2000,
+    intake: { lvl: 0.145, f: 480, q: 1.4, f2: 1250, mix2: 0.56, tone: 0.59 },
+    turbo: { n: 2, sequential: true, on: [0.2, 0.48], up: 0.26, down: 0.81, w: [1150, 3560], whistle: 0.29, whoosh: 0.49, damp: 0.42, bov: 'recirc', bovLvl: 0.77, bovDur: 0.102, bovF: [1800, 770], bovQ: 1.27, hiss: 0.16 },
+    // 低轉厚實，中段抑制兩段排氣管重合的共鳴，增壓後進氣聲逐漸清楚。
+    tone: { r: [0.35, 0.85], f: [450, 1350], bass: [1.05, 1], treb: [0.75, 1.23],
+      lev: [[0.13, 0], [0.3, 1.2], [0.38, -0.35], [0.5, -0.3], [0.55, -0.9],
+        [0.64, 0.65], [0.7, -0.45], [0.76, -2], [0.8, -1.2], [0.89, 1.2], [0.96, -0.4]] },
   },
   gtr: {
     name: 'RB26 直列六缸雙渦輪', red: 8000, idle: 0.12, gain: 0.98, idleGain: 2.1,
@@ -614,10 +714,12 @@ Object.assign(SND_CARS, {
     width: 78, rise: 0.055, decay: 0.82, vari: 0.05, jit: 0.55, wob: 0.014,
     grp: [{ ms: 1.84, fb: -0.31, lp: 6100, gain: 1 }, { ms: 2.03, fb: -0.32, lp: 5800, gain: 0.57, gainHi: 0.28 }],
     pipe: [{ ms: 5.55, fb: -0.24, lp: 5000 }, { ms: 2.7, fb: -0.21, lp: 5650 }],
-    lp: 7600, eq: [[402, 3, 7], [1260, 6, 7], [3050, 1.3, 9.5]], hp: 62, drive: 1.87, rasp: 0.48, raspHz: 3000, flow: 0.32,
+    lp: 7600, eq: [[402, 3, 7], [1260, 6, 7], [3050, 1.3, 9.5]], hp: 62, drive: 1.87, rasp: 0.45, raspHz: 3000, flow: 0.32,
     intake: { lvl: 0.46, f: 790, q: 1.6, f2: 2150, mix2: 0.52, tone: 0.85, hiss: 0.09 },
     pops: { lift: 0.62, shift: 0.55, lvl: 0.82, rate: 11, dur: 0.54, als: 0, crack: 0.4, burp: 0.6 },
     over: 0.78, burble: 4, dct: false, cut: 0.15,
+    gearSound: { faster: 0.095, glide: 0.029, attack: 0.052, release: 0.17, flare: 0.038,
+      knock: 142, click: 1320, thump: 1.15, open: 0.41, mouth: 2480, ring: 0.64 },
     // 依全油門每 2.5% 轉速量出的音量補償，避免掃過排氣管共鳴時忽大忽小。
     tone: { r: [0.3, 0.79], f: [390, 1550], bass: [1.45, 1], treb: [0.37, 2.64], lev: [
       [0.125, -0.4], [0.15, -1.1], [0.175, -1.7], [0.2, 0], [0.225, 0.4], [0.25, 0.8], [0.275, 0.5],
@@ -630,9 +732,9 @@ Object.assign(SND_CARS, {
   laferrari: { ...SND_CARS.sp3, name: '6.3 V12＋電動馬達', red: 9250, motor: SND_CARS.p918.motor },
   huayra: { ...SND_CARS.sp3, name: '6.0 V12 雙渦輪', red: 6000, fire: SND_V12, lp: 5000, turbo: { ...SND_CARS.jesko.turbo, whoosh: 0.9, bov: 'atmo', bovLvl: 1.1 } },
   // 第 48 批：吉普車：60 度 V6 自然進氣（每 120 度點火一次，比直六粗一點、低一點）；換了 6.4 V8（零件 swap）就變成十字曲軸 V8 的咕嚕聲
-  jp4: { ...SND_CARS.supra, name: '3.6 V6 自然進氣', red: 6600, gain: 1.0, fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.98, 1.01, 0.97, 1, 0.99],
+  jp4: { ...SND_fallback, name: '3.6 V6 自然進氣', red: 6600, gain: 1.0, fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], cylAmp: [1, 0.98, 1.01, 0.97, 1, 0.99],
     width: 140, vari: 0.05, jit: 0.8, turbo: null, lp: 2200, eq: [[110, 1, 5], [420, 1.3, 3], [1200, 2, 1.5]], drive: 1.35, rasp: 0.22, raspHz: 1800,
-    intake: { lvl: 0.18, f: 380, q: 1.4, f2: 1200 }, pops: { ...SND_CARS.supra.pops, lift: 0.15, shift: 0.1, lvl: 0.4 },
+    intake: { lvl: 0.18, f: 380, q: 1.4, f2: 1200 }, pops: { ...SND_fallback.pops, lift: 0.15, shift: 0.1, lvl: 0.4 },
     swap: { name: '6.4 V8 自然進氣（換過）', fire: [0, 90, 180, 270, 360, 450, 540, 630], bank: [0, 1, 1, 0, 1, 0, 0, 1], cylAmp: [1, 0.97, 1.02, 0.98, 1, 0.96, 1.03, 0.99],
       width: 130, lp: 2000, gain: 1.05, rasp: 0.3, raspHz: 1600 } },
   // 第 51 批：小越野車：1.5 直列四缸自然進氣（小小的、嗡嗡的，不兇；轉不高、沒有 4A-GE 那麼尖）；加了機械增壓（零件 sc）會多增壓器的嗚嗚聲
@@ -655,7 +757,7 @@ SND_CARS.mtb = { ...SND_CARS.yaris, name: '沒有引擎（用腳踩）', gain: 0
 SND_CARS.road = SND_CARS.mtb;
 // 車庫的引擎零件會改變聲音
 function SND_profile(key, parts) {
-  const B = SND_CARS[key] || SND_CARS.supra;
+  const B = SND_CARS[key] || SND_fallback;
   const P = JSON.parse(JSON.stringify({ ...SND_BASE, ...B, intake: { ...SND_BASE.intake, ...B.intake }, pops: { ...SND_BASE.pops, ...B.pops } }));
   const has = (id) => Array.isArray(parts) && parts.includes(id);
   if (has('swap') && B.swap) Object.assign(P, JSON.parse(JSON.stringify(B.swap))); // 第 48 批：換引擎（吉普車換 6.4 V8）先換底，下面的零件再照著改
@@ -665,7 +767,13 @@ function SND_profile(key, parts) {
   if (has('cams')) { P.vari *= 1.4; P.wob *= 2; P.rasp *= 1.1; } // 高角度凸輪軸：怠速抖
   if (has('header') && P.uel) { P.uel = 0; P.uelHi = 0; P.grp[1] = { ...P.grp[0] }; P.cylAmp = null; } // 等長頭段：咕嚕聲變順
   if (has('turbo')) {
-    if (P.turbo) { // 大渦輪：哨音低一點、大聲、比較晚才來
+    if (key === 'supra') {
+      // 車庫零件把原本兩顆換成單顆，進氣、空濾的調整保留。
+      P.name = '2JZ 直列六缸單顆大渦輪';
+      Object.assign(P.turbo, { n: 1, sequential: false, on: [0.39, 0.72], up: 0.54, down: 1.14,
+        w: [940, 3010], whistle: P.turbo.whistle * 1.84, whoosh: P.turbo.whoosh * 1.38,
+        damp: 0.32, bov: 'atmo', bovLvl: 1.34, bovDur: 0.177, bovF: [2910, 1160], bovQ: 1.08, hiss: 0.49 });
+    } else if (P.turbo) { // 大渦輪：哨音低一點、大聲、比較晚才來
       const T = P.turbo;
       T.w = T.w.map((f) => f * 0.82); T.whistle *= 1.35; T.whoosh *= 1.3; T.up *= 1.35; T.on = T.on.map((x) => Math.min(0.9, x + 0.05)); T.bovLvl *= 1.25; T.bovDur *= 1.2;
     } else P.turbo = { n: 2, on: [0.4, 0.66], up: 0.6, down: 1.4, w: [2000, 5600], whistle: 0.5, whoosh: 0.55, damp: 0.3, bov: 'atmo', bovLvl: 0.8, bovDur: 0.14, bovF: [3000, 1600], bovQ: 1.2, hiss: 0.4 };

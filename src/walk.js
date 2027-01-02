@@ -699,16 +699,6 @@ function createWalker(o) {
   }
 
   // ---- 鏡頭 ----
-  // 第 90 批（Nick「第一人稱手要看的到」）：第一人稱的時候兩隻手放哪裡（角色座標：往前、高、左右各幾公尺）
-  //   照這一格鏡頭的上下角度、畫面寬高算：離鏡頭 0.34 公尺、畫面下面 6 成、左右 6 成（直拿的手機畫面窄：手最少分開 0.1）；抬頭看就跟著看不到
-  const FPH = [0, 0, 0];
-  function fpHands() {
-    const tv = Math.tan((camera.fov * Math.PI) / 360), th = tv * (camera.aspect || 1), zc = 0.34, yc = -0.6 * tv * zc, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    FPH[0] = clamp(0.12 + zc * cp + yc * sp, 0.24, 0.5);
-    FPH[1] = clamp(BH * 0.93 - zc * sp + yc * cp, BH * 0.6, BH * 0.84);
-    FPH[2] = clamp(0.6 * th * zc, 0.1, 0.17);
-    return FPH;
-  }
   const baseFov = () => clamp((2 * Math.atan(Math.tan((56 * Math.PI) / 360) / (camera.aspect || 1)) * 180) / Math.PI, 50, 70);
   function recenter(dt) {
     if (cam.hold > 0) { cam.hold -= dt; return; }
@@ -1036,7 +1026,7 @@ function createWalker(o) {
     if (ch) {
       const air = st.jy > 0 || st.vy > 0; // 第 90 批：在空中：腳收起來（不走路）、落地蹲一下
       pose0.speed = air ? 0 : st.speed; pose0.state = air && !st.play ? 'idle' : st.play || st.anim; st.play = null;
-      pose0.tuck = air ? Math.min(1, st.jy / 0.25) : 0; pose0.crouch = st.land > 0 ? Math.sin(Math.PI * (1 - st.land / LAND_T)) : 0; pose0.fp = cam.mode === 'eye'; pose0.fpAt = pose0.fp && camera ? fpHands() : null; // 第 90 批：第一人稱兩隻手舉起來、放在畫面下面兩邊
+      pose0.tuck = air ? Math.min(1, st.jy / 0.25) : 0; pose0.crouch = st.land > 0 ? Math.sin(Math.PI * (1 - st.land / LAND_T)) : 0; pose0.fp = false;
       pose0.transfer = scr && scr.side ? scr : null;
       if (pose0.transfer) { pose0.speed = 0; pose0.state = 'idle'; }
       // 用實際位移鎖腳，轉彎、側移、沿牆走不再把每一步都當成正前方。
@@ -1050,7 +1040,7 @@ function createWalker(o) {
     setEff(st.mode === 'walk' ? leadAct || gAct || (st.near && st.near.act) : null);
     setEff2(st.mode === 'walk' ? lead2 : null);
     recenter(dt); camTick(dt);
-    if (ch) { const fp = cam.mode === 'eye'; if (ch.fpHead) ch.fpHead(fp); ch.group.visible = fp || !st.close; } // 第 90 批：第一人稱看得到手和身體（頭藏起來）；跟車鏡頭貼著頭照舊整個藏起來
+    if (ch) { const fp = cam.mode === 'eye'; if (ch.fpHead) ch.fpHead(fp, fp && st.mode === 'walk' && !ch.anim?.eatD); ch.group.visible = fp || !st.close; } // 步行時藏起手臂，吃喝和搭車沿用原姿勢；跟車鏡頭貼著頭照舊整個藏起來
     zoneTick(); routeTick(dt); beaconTick(); hudTick(dt);
     flush();
   }

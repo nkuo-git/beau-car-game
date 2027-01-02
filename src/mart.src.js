@@ -82,6 +82,7 @@ function martCanEat() {
 }
 const MART_FOODG = {};
 function martFoodMesh(k) { // 手上拿的（手的座標：+x 手指、+y 大拇指＝上）；每種做一次
+  if (MART_FOOD[MART_ITEMS[k]?.shape]) k=MART_ITEMS[k].shape;
   if (MART_FOODG[k]) return MART_FOODG[k];
   const g = new THREE.Group(), c = MART_ITEMS[k]?.c || '#ccc', M = (col, o) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, ...o });
   const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -439,4 +440,113 @@ function martStep(dt) {
     else if (t && V.want > 0 && MART.bag.length) walker.setAction2(trunkAct(V.P.kind, 'close')); // 開著、還有袋子：大按鈕「放進去」、右邊「關後車廂」
   }
   martHud();
+}
+
+// 江南街每戶沿用街景招牌與現有的進門、動作鍵、錢包和購物袋。
+// [室內用途、商品鍵、商品名、遊戲價格（元）、手持物或服務]
+const JN_GOODS = {
+  '茗福燒臘':['buffet','roast','雙拼燒臘飯',115,'noodle'],
+  '汪家福州乾麵':['noodle','fuzhou','福州乾麵',50,'noodle'],
+  '韓饗宮':['buffet','bibimbap','韓式拌飯',150,'noodle'],
+  '珉茶':['tea','spring','四季春茶',35,'drink'],
+  '炭烤吐司':['breakfast','toast','炭烤吐司',45,'bread'],
+  '得甄 烏龍茶':['tea','oolong','焙火烏龍',40,'drink'],
+  '萊樂福 24H':['grocery','tuna','鮪魚御飯糰',35,'onigiri'],
+  '可布可 熟成紅茶':['tea','blacktea','熟成紅茶',35,'drink'],
+  '八芳雲吉 鍋貼':['noodle','dumplings','招牌鍋貼',70,'noodle'],
+  '海南雞飯':['buffet','chicken','海南雞飯',110,'noodle'],
+  '豐和便當':['buffet','porkbox','排骨便當',105,'noodle'],
+  '鮮喝到 台灣茶':['tea','hightea','高山青茶',40,'drink'],
+  '藍舍奶茶':['tea','milk','招牌奶茶',45,'drink'],
+  '港味榮華餐館':['buffet','charsiurice','蜜汁叉燒飯',115,'noodle'],
+  '早點 刈包':['breakfast','bao','花生刈包',60,'bread'],
+  '上羽林 鮮奶茶':['tea','latte','紅茶鮮奶',60,'drink'],
+  '老萊茶棧':['tea','soytea','豆香紅茶',40,'drink'],
+  '小霖髮廊':['barber','haircut','剪髮',200,'hair'],
+  '米咖盒餐':['buffet','drumstick','雞腿盒餐',120,'noodle'],
+  '大腹 雞湯粥麵':['noodle','congee','雞湯粥',90,'noodle'],
+  '沖繩飯糰':['breakfast','okinawa','沖繩飯糰',65,'onigiri'],
+  '一沐晴':['tea','jasmine','茉莉綠茶',35,'drink'],
+  '小辣椒早餐':['breakfast','eggroll','起司蛋餅',45,'bread'],
+  '春禾餐食':['buffet','springbox','季節餐盒',120,'noodle'],
+  '多睡五分 茶':['tea','pearlmilk','珍珠鮮奶',65,'drink'],
+  '小楠亭':['buffet','curry','咖哩飯',100,'noodle'],
+  '行動配件':['mobile','cable','充電線',150,'goods'],
+  '約好紅茶商行':['tea','assam','阿薩姆紅茶',35,'drink'],
+  '通花魷魚羹':['noodle','squid','魷魚羹',70,'noodle'],
+  '瑞光好牙醫':['clinic','dental','潔牙組',100,'goods'],
+  '老灶牛肉麵':['noodle','beef','紅燒牛肉麵',150,'noodle'],
+  '珍煮單':['tea','brownmilk','黑糖珍珠奶',65,'drink'],
+  '麥緹 鮮奶茶':['tea','wheat','麥香鮮奶茶',55,'drink'],
+  '喜漁 酸菜魚':['noodle','fish','酸菜魚',180,'noodle'],
+  '晶典數位印刷':['print','postcard','印街景明信片',20,'goods'],
+  '涼麵小館':['noodle','sesame','麻醬涼麵',55,'noodle'],
+  '吐司堡':['breakfast','burger','豬排堡',60,'bread'],
+  '溫雞 雞肉飯':['buffet','turkey','雞肉飯',55,'noodle'],
+  '堂湯屋':['noodle','soup','招牌湯麵',90,'noodle']
+};
+for (const [,key,n,p,shape] of Object.values(JN_GOODS)) {
+  if (shape==='hair') continue;
+  const model=MART_ITEMS[shape];
+  MART_ITEMS[key]={n,p,c:model?.c || '#b4a389',shape};
+  if (model) MART_FOOD[key]=MART_FOOD[shape];
+}
+
+function jnNearest(t) {
+  if (t.x<485 || t.x>700 || t.z<1320 || t.z>1490) return null;
+  let best=null, score=Infinity;
+  for (const s of VIL.neihu?.jiangnanShops || []) {
+    const dx=t.x-s.x,dz=t.z-s.z,front=dx*s.nx+dz*s.nz,side=Math.abs(dx*s.nz-dz*s.nx);
+    if (front<0 || front>4.5 || side>s.width/2+.15 || !JN_GOODS[s.name]) continue;
+    const d=front+side*2;
+    if (d<score) { score=d; best=s; }
+  }
+  return best;
+}
+
+function jnEnterAct(t) {
+  const s=jnNearest(t);
+  if (!s || doorFade || sleep || MART.eat) return null;
+  return {label:'進入 '+s.name.split(' ')[0],icon:'door',onClick(){
+    const here=walker.telemetry();
+    if (indoor || doorFade || jnNearest(here)!==s || MART.eat) return;
+    const outside={x:here.x,z:here.z,heading:Math.atan2(-s.nz,s.nx)};
+    goDoor(()=>jnEnter(s,outside));
+  }};
+}
+function jnEnter(s,outside) {
+  const [shopBiz]=JN_GOODS[s.name], hz=6.5;
+  const b={kind:'shop',name:s.name,shopBiz,floors:1,hx:3.6,hz,rot:Math.atan2(s.nx,s.nz),
+    x:s.x-hz*s.nx,z:s.z-hz*s.nz,door:{x:s.x,z:s.z}};
+  const I=buildInterior(b,{renderer,quality:roomQ});
+  if (!I) return {say:'今天休息'};
+  for (const e of I.exits) if (e.to==='outside') e.spawn=outside;
+  const scene=new THREE.Scene();
+  scene.background=I.background;
+  scene.add(I.group,walker.character.group);
+  indoor={kind:'jiangnan',b,I,scene,folks:[],t:0,ready:.45,dist0:walker.cameraDist};
+  walker.removeColliders('world');
+  walker.setCarReach(false);
+  walker.setAction(null);
+  houseSet(I.spawn);
+  return {say:s.name+' · 往門外走就能離開',wait:renderer.compileAsync?.(scene,dcam)};
+}
+function jnBuyAct(H) {
+  if (doorFade || H.t<H.ready || MART.eat || walker.telemetry().speed>1) return null;
+  const [,key,n,p,shape]=JN_GOODS[H.b.name];
+  const cut=shape==='hair', hair=meLook().hair==='short'?'side':'short';
+  const label=cut ? (hair==='side'?'剪側分':'剪短髮') : n;
+  return {label:label+' · '+p+' 元',icon:'hand',onClick(){
+    if (indoor!==H || doorFade || H.t<H.ready || MART.eat) return;
+    if (!cut && MART.bag.length>=40) return walker.toast('袋子滿了，先把東西放到後車廂',1800);
+    if (!martPay(p)) return walker.toast('零錢不夠，還沒結帳',1600);
+    H.ready=H.t+.85;
+    if (cut) {
+      GAME.look={...meLook(),hair}; walker.character.setLook({hair}); save(true);
+    } else {
+      MART.bag.push(key); MART.sig=null;
+    }
+    martBeep(1);
+    walker.toast(H.b.name+' · '+label+' '+p+' 元'+(cut?'，剪好了！':'，已放進袋子'),1800);
+  }};
 }

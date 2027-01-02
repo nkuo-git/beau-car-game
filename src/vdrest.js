@@ -8,7 +8,7 @@
 // 進出（viaduct.js VD_RAMPS 的 WX／WE／EX／EE）：往西的從 WX 下來接南邊那條路（往西）→ WE 上去；往東的從 EX（跨過主線）下來接北邊那條路（往東）→ EE（再跨過主線）上去。
 //   兩條路中間：西邊、東邊兩條連接的路（雙向）、停車場兩條走道。
 // 用法：const RL = restLayout(VD_REST)（viaduct.js：橋墩不放在休息站的路上、停車格給 lotFar）；buildRestArea(RL, ctx) → { group, tris, cols, lamps, store, walk }
-//   ctx：{ V, qb, boxAt, lbar, renderer }
+//   ctx：{ V, qb, boxAt, lampTube, renderer }
 import * as THREE from 'three';
 
 export const { restLayout, buildRestArea, REST_TEXT } = (() => {
@@ -211,8 +211,8 @@ function buildRestArea(L, ctx) {
   return { group, tris, cols, lamps, store, walk: L.walk, buses: buses.list, fixtures, wcs: L.wcs };
 
   function lampPole(x, z, h, side = 0) { // 路燈：柱子＋燈頭（晚上亮：look.js V.lampsX）
-    boxAt(cb, x, z, 0.13, y, y + h, C.pole); colCirc(x, z, 0.22, h);
-    const hx = x, hzz = z + side * 1.4; if (side) ctx.lbar(cb, x, z, hx, hzz, y + h - 0.15, y + h, 0.06, C.pole);
+    ctx.lampTube(cb, [x,y,z], [x,y+h,z], .13, C.pole); colCirc(x, z, 0.22, h);
+    const hx = x, hzz = z + side * 1.4; if (side) ctx.lampTube(cb, [x,y+h-.1,z], [hx,y+h-.1,hzz], .06, C.pole);
     glow.quad([hx - 0.4, y + h - 0.25, hzz - 0.22], [hx + 0.4, y + h - 0.25, hzz - 0.22], [hx + 0.4, y + h - 0.25, hzz + 0.22], [hx - 0.4, y + h - 0.25, hzz + 0.22], [1, 1, 1], null, [0, -1, 0]);
     lamps.push(hx, y + h - 0.3, hzz);
   }

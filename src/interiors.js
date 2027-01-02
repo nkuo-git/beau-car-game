@@ -1387,7 +1387,7 @@ const occupy = (F, x0, z0, x1, z1) => F.occ.push({ x0: Math.min(x0, x1), x1: Mat
 const BIZ = [['檳榔', 'betel'], ['雜貨', 'grocery'], ['自助餐', 'buffet'], ['便當', 'buffet'], ['滷味', 'noodle'], ['碳烤', 'noodle'], ['麵', 'noodle'], ['機車', 'scooter'], ['理髮', 'barber'], ['美髮', 'barber'], ['剪髮', 'barber'],
   ['冰', 'ice'], ['豆花', 'ice'], ['早餐', 'breakfast'], ['紅茶', 'tea'], ['茶飲', 'tea'], ['飲料', 'tea'], ['藥', 'pharmacy'], ['五金', 'hardware'], ['水電', 'hardware'], ['冷氣', 'hardware'],
   ['洗衣', 'laundry'], ['眼鏡', 'optical'], ['當舖', 'pawn'], ['診所', 'clinic'], ['補習', 'school']];
-const BIZ_NAME = { grocery: '雜貨店', noodle: '麵店', scooter: '機車行', barber: '理髮廳', ice: '冰店', breakfast: '早餐店', pharmacy: '藥局', betel: '檳榔攤',
+const BIZ_NAME = { print: '印刷店', mobile: '手機配件', grocery: '雜貨店', noodle: '麵店', scooter: '機車行', barber: '理髮廳', ice: '冰店', breakfast: '早餐店', pharmacy: '藥局', betel: '檳榔攤',
   buffet: '自助餐', tea: '飲料店', hardware: '五金行', laundry: '洗衣店', optical: '眼鏡行', pawn: '當舖', clinic: '診所', school: '補習班' };
 // 只有直立招牌（沒有店名）的：照招牌的字取名字
 const SIGN_NAME = { 早餐: '早餐店', 麵店: '麵店', 機車: '機車行', 機車行: '機車行', 理髮: '理髮廳', 美髮: '美髮院', 冰店: '冰店', 藥局: '藥局', 檳榔: '檳榔攤', 雜貨店: '雜貨店',
@@ -1397,6 +1397,7 @@ const CNUM = ['', '一', '二', '三', '四', '五', '六'];
 const WALLC = ['#f3efe6', '#eef3ea', '#e8eff4', '#f6ecdf', '#f3e9ec', '#fbf8f0', '#e6efe9', '#f4f1e1', '#eef0f3'];
 const seedOf = (b) => (Math.imul(Math.round(b.x * 10), 73856093) ^ Math.imul(Math.round(b.z * 10), 19349663)) >>> 0;
 function bizOf(b) {
+  if (b.shopBiz && Object.hasOwn(BIZ_NAME,b.shopBiz)) return b.shopBiz;
   const t = b.name || b.sign || ''; for (const [k, v] of BIZ) if (t.includes(k)) return v;
   if (b.kind === 'shop') return ['grocery', 'noodle', 'scooter'][(hash2(Math.round(b.x), Math.round(b.z)) * 3) | 0]; // 舊版 village.js 沒記店名
   return null;
@@ -1990,7 +1991,30 @@ function shopFront(c) {
     let k = 0;
     for (const u of [W - 0.5, 0.5, W - 1.9, W / 2]) for (let z = zP + 0.95; z <= ZF - 1.0; z += 0.2) { if (k >= n) return; if (place(F, [frame(X(u), 0, z, 0)], [-0.42, -0.95, 0.42, 0.95], (T) => eatTable(F, T, { stool, room: rm }))) k++; }
   };
-  if (biz === 'grocery') {
+  if (biz === 'print' || biz === 'mobile') {
+    const print = biz === 'print';
+    const deskAt = frame(X(1.65),0,zP+1.38,0);
+    counter(F,deskAt,2.5,{room:rm,stripe:print?'#317a89':'#d4ac4b'});
+    // 影印機的掃描蓋、出紙口及紙匣，或玻璃櫃上立起來的手機殼。
+    if (print) {
+      bx(F,'prop',deskAt,[.05,1,-.58,1.11,1.5,-.04],'#ebe9e3');
+      bx(F,'prop',deskAt,[.08,1.5,-.55,1.08,1.57,-.06],'#303942');
+      bx(F,'prop',deskAt,[.17,1.26,-.045,.98,1.38,-.03],'#25313d');
+      bx(F,'prop',deskAt,[.32,1.26,-.03,.82,1.28,.09],WHITE);
+      for (let i=0;i<3;i++) bx(F,'prop',deskAt,[.12,1.05+i*.06,-.04,1.04,1.06+i*.06,-.02],'#87949c');
+    } else {
+      for (let i=0;i<7;i++) {
+        const x=-.12+i*.18;
+        bx(F,'prop',deskAt,[x,1,-.2,x+.122,1.23,-.17],['#547391','#e8a689','#849988'][i%3]);
+        bx(F,'prop',deskAt,[x+.011,1.169,-.17,x+.058,1.215,-.16],'#1f2832');
+      }
+    }
+    for(let row=0;row<3;row++) for(let j=0;j<7;j++){
+      const y=.95+row*.36,x=(j-3)*.33;
+      bx(F,'prop',deskAt,[x-.138,y,-1.34,x+.138,y+.29,-1.3],['#f1c05a','#417686','#ca5f44','#f0eadc'][(row+j)%4]);
+      bx(F,'prop',deskAt,[x-.094,y+.05,-1.3,x+.094,y+.085,-1.29],WHITE);
+    }
+  } else if (biz === 'grocery') {
     // 櫃台（老闆站在櫃台和牆中間，牆上是香菸櫃）：遠的牆靠前面，不行就靠後面的隔間牆（通往家裡的門旁邊）
     const cu = Math.max(0.95, (dwU - dww / 2) / 2);
     place(F, [faceU(H, W, ZF - 1.6, -1).sub(0, 0, 1.5), faceU(H, W, ZF - 2.2, -1).sub(0, 0, 1.5), frame(X(cu), 0, zP + 1.5, 0), faceU(H, W, zP + 1.3, -1).sub(0, 0, 1.5)], [-0.7, -1.5, 0.7, 0.3], (T) => { counter(F, T, 1.3, { top: '#b89a6a', front: '#c9a878', h: 0.9, room: rm }); bx(F, 'prop', T.sub(0, 0, -1.45), [-0.6, 0, -0.05, 0.6, 1.5, 0.0], WHITE, { pz: PU('cig'), _: dotUV(PU('white')) }); colT(F, T.sub(0, 0, -1.45), -0.6, -0.05, 0.6, 0, 1.5); });

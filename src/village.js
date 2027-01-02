@@ -863,7 +863,7 @@ NODES.H6 = [HOME_SITES[5].x + TOWER.DX1 + 2.5, 0]; ROADS.push({ a: 'HI', b: 'H6'
 DEST_NODE.garst = 'GST';
 // ==== 第 3 批 end ====
 const HWK = new Set(['hwyO', 'hwyI']); // 快速道路的兩條（一圈）：路線圖用
-function roundPoly(pts, r, n = 6) { // 轉角改成圓弧（二次貝茲）
+function roundPoly(pts, r, n = 24) { // 轉角改成圓弧（二次貝茲）
   if (!r || pts.length < 3) return pts.map((p) => p.slice());
   const out = [pts[0].slice()];
   for (let i = 1; i < pts.length - 1; i++) {
@@ -1020,15 +1020,23 @@ function buildVillage(opts = {}) {
     const w = Array.isArray(r.w) ? Math.max(r.w[Math.min(i, r.w.length - 1)], r.w[Math.min(i + 1, r.w.length - 1)]) : r.w;
     roadSegs.push({ ax: r.pts[i][0], az: r.pts[i][1], bx: r.pts[i + 1][0], bz: r.pts[i + 1][1], hw: w / 2, r });
   }
+  // 路面貼圖和路緣石共用斷面。先正規化前後方向，長直線不會拉歪短弧的法線。
+  const roadSide = (pts,i) => {
+    const tangent = j => {
+      const x=pts[j+1][0]-pts[j][0], z=pts[j+1][1]-pts[j][1];
+      const len=Math.hypot(x,z)||1;
+      return [x/len,z/len];
+    };
+    const a=tangent(Math.max(0,i-1)), b=tangent(Math.min(i,pts.length-2));
+    const k=1/Math.max(.5,1+a[0]*b[0]+a[1]*b[1]);
+    return [(a[1]+b[1])*k,-(a[0]+b[0])*k];
+  };
   const ribbon = (r) => { // 路面：沿著折線的帶子（轉角斜接），u 橫向、v 沿路
     const pts = r.kind === 'main' && r.a === 'E0' ? [[-59.4, 0], ...r.pts.slice(1)] : r.kind === 'main' && r.b === 'HJ' ? [...r.pts.slice(0, -1), [-518.3, 0]] : r.pts; // 蓋過賽道柏油的邊一點點（接縫看不出來）；快速道路那頭接到路口的柏油
     const n = pts.length, [u0, u1] = RU[r.kind], ws = pts.map((p, i) => (Array.isArray(r.w) ? r.w[Math.min(i, r.w.length - 1)] : r.w));
     let v = 0; const L = [], Rt = [], V = [];
     for (let i = 0; i < n; i++) {
-      const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-      let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
-      let k = 1; if (i > 0 && i < n - 1) { const sx = pts[i][0] - pts[i - 1][0], sz = pts[i][1] - pts[i - 1][1], sl = Math.hypot(sx, sz); k = 1 / Math.max(0.5, (sx * tx + sz * tz) / sl); }
-      const lx = tz, lz = -tx, hw = (ws[i] / 2) * k; // 左邊＝(tz, −tx)
+      const p = pts[i], [lx,lz] = roadSide(pts,i), hw = ws[i] / 2;
       if (i > 0) v += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
       L.push([p[0] + lx * hw, 0.03, p[1] + lz * hw]); Rt.push([p[0] - lx * hw, 0.03, p[1] - lz * hw]); V.push(v / 10);
     }
@@ -1205,12 +1213,12 @@ function buildVillage(opts = {}) {
   // ---- 電線桿、路燈、電線 ----
   const pole = (x, z, fx, fz, lamp, trans) => { // (fx, fz)：朝路中間的方向（路燈的手臂伸過去）
     B.at(x, z); const T = frame(x, 0, z, Math.atan2(fx, fz)); // 本地 +z 朝路
-    cyl('main', T, 0, 0, 0, 10.4, 0.17, 0.12, 6, C('#b9b8b2'), null, true);
+    cyl('main', T, 0, 0, 0, 10.4, 0.15, 0.15, 12, C('#b9b8b2'), null, true);
     box('main', T, [-1.05, 9.5, -0.06, 1.05, 9.64, 0.06], C('#5f6166'));
     const ins = [-0.9, 0, 0.9].map((dx) => { box('main', T, [dx - 0.05, 9.64, -0.05, dx + 0.05, 9.84, 0.05], C('#e8e8e4')); return T.p(dx, 9.82, 0); });
     if (trans) { cyl('main', T, 0, -0.42, 6.8, 8.0, 0.32, 0.32, 8, C('#8f9398'), null, true); box('main', T, [-0.06, 7.0, -0.25, 0.06, 7.8, -0.12], C('#5f6166')); }
     if (lamp) { // 路燈手臂＋燈頭
-      const a = T.p(0, 7.4, 0.1), b = T.p(0, 7.9, 1.9); tube('main', a, b, 0.05, 0.05, 4, C('#8d9197'));
+      const a = T.p(0, 7.4, 0.1), b = T.p(0, 7.9, 1.9); tube('main', a, b, 0.05, 0.05, 8, C('#8d9197'));
       const H = T.sub(0, 7.8, 2.2); box('main', H, [-0.18, -0.08, -0.45, 0.18, 0.06, 0.45], C('#6f7378'), { ny: dotUV(U.white) }); box('glow', H, [-0.14, -0.1, -0.38, 0.14, -0.08, 0.38], [1.1, 1.05, 0.95], { _: dotUV(GU.warm), ny: dotUV(GU.warm) });
     }
     addCircle(x, z, 0.24, 10.4);
@@ -1409,8 +1417,8 @@ function buildVillage(opts = {}) {
     }
     for (const x of [X0 + 0.6 + 5, X0 + 12.1, X0 + 22.1, X0 + 28.6]) for (const [z0] of segs) flat('decal', x, z0 + 11.25, 0, 1, 22.5, 0.12, 0.05, DU.start); // 靠走道那邊不畫；後面（靠牆、背對背）畫一條
     flat('decal', X0 + 17.1, (Z0 + Z1) / 2, 0, 1, Z1 - Z0 - 6, 0.12, 0.05, DU.start); // 中間兩排背對背的分隔線
-    const lamp = (x, z) => { B.at(x, z); const t = frame(x, 0, z); cyl('main', t, 0, 0, 0, 0.35, 0.22, 0.2, 8, C('#c9ccd0'), null, true); cyl('main', t, 0, 0, 0.35, 6.6, 0.09, 0.07, 6, C('#5b6066'), null, false);
-      box('main', t, [-0.7, 6.55, -0.12, 0.7, 6.75, 0.12], C('#5b6066')); for (const s of [-1, 1]) box('glow', t, [s * 0.75 - 0.32, 6.42, -0.16, s * 0.75 + 0.32, 6.56, 0.16], [1.5, 1.5, 1.5], { _: dotUV(GU.warm) }); addCircle(x, z, 0.24, 6.8); };
+    const lamp = (x, z) => { B.at(x, z); const t = frame(x, 0, z); cyl('main', t, 0, 0, 0, 0.35, 0.22, 0.2, 8, C('#c9ccd0'), null, true); cyl('main', t, 0, 0, 0.35, 6.6, 0.085, 0.085, 12, C('#5b6066'), null, false);
+      tube('main', t.p(-0.75,6.65,0), t.p(0.75,6.65,0), 0.1, 0.1, 10, C('#5b6066')); for (const s of [-1, 1]) box('glow', t, [s * 0.75 - 0.32, 6.42, -0.16, s * 0.75 + 0.32, 6.56, 0.16], [1.5, 1.5, 1.5], { _: dotUV(GU.warm) }); addCircle(x, z, 0.24, 6.8); };
     for (const z of [Z0 + 1.5, (Z0 + Z1) / 2, Z1 - 1.5]) lamp(X0 + 17.1, z); // 中間那條線上（頭尾在格子外面、中間在橫的走道）
     for (const x of [X0 + 2.2, X1 - 2.2]) lamp(x, (Z0 + Z1) / 2);
     PARK = { name: '大停車場', x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, hx: (X1 - X0) / 2, hz: (Z1 - Z0) / 2, stalls: n, lamps: 5 }; // V.parking（測試、以後用）
@@ -1432,7 +1440,7 @@ function buildVillage(opts = {}) {
       for (let k = 0; k < 5; k++) shrub((x0 + x1) / 2 + (rnd() - 0.5) * 1.6, -85.4 + k * 1.15, 1.1, rnd);
       const t = (x0 + x1) / 2; tree(t, -83.2, 0.8, rnd, false); addBox(t, -83, (x1 - x0) / 2, 3, 0, 0.62);
     }
-    for (const x of [-308.2, -291.8]) { B.at(x, -78.6); const t = frame(x, 0, -78.6); cyl('main', t, 0, 0, 0, 0.8, 0.1, 0.1, 6, C('#2a2c30'), null, false); cyl('glow', t, 0, 0, 0.8, 0.95, 0.1, 0.1, 6, [1.5, 1.5, 1.5], dotUV(GU.warm), true); addCircle(x, -78.6, 0.12, 1); } // 車道口的矮燈柱
+    for (const x of [-308.2, -291.8]) { B.at(x, -78.6); const t = frame(x, 0, -78.6); cyl('main', t, 0, 0, 0, 0.8, 0.1, 0.1, 12, C('#2a2c30'), null, false); cyl('glow', t, 0, 0, 0.8, 0.95, 0.1, 0.1, 12, [1.5, 1.5, 1.5], dotUV(GU.warm), true); addCircle(x, -78.6, 0.12, 1); } // 車道口的矮燈柱
     if (opts.garagePlaceholder) { // 測試用的假車庫殼：牆、6 公尺寬 3.8 公尺高的門洞、屋頂；碰撞跟真的模組差不多
       const wc = C('#f4f3ef'), trim = C('#9a9b9d'); B.at(-300, -101);
       floor('main', T, -12.7, -12.7, 5, 12.7, 0.03, dotUV(U.conc), C('#f7f6f2'));
@@ -1954,9 +1962,9 @@ function buildVillage(opts = {}) {
   for (let s = 30; s <= HL - 25; s += 60) {
     const p = hwyAt(s), T = frame(p.x, 0, p.z, p.th); B.at(p.x, p.z); // 本地 +x 沿路、+z 往右
     if (inTunnel(p.x, p.z, 3)) continue; // 第 27 批：隧道裡面不要（燈比拱頂高；隧道有自己的燈）
-    cyl('main', T, 0, 0, 0.82, 11.2, 0.13, 0.09, 6, GREY, null, true);
+    cyl('main', T, 0, 0, 0.82, 11.2, 0.11, 0.11, 12, GREY, null, true);
     for (const sd of [1, -1]) {
-      tube('main', T.p(0, 10.75, 0), T.p(0, 11.2, sd * 2.35), 0.06, 0.05, 4, GREY);
+      tube('main', T.p(0, 10.75, 0), T.p(0, 11.2, sd * 2.35), 0.06, 0.06, 8, GREY);
       const H = T.sub(0, 11.2, sd * 2.65); box('main', H, [-0.5, -0.07, -0.22, 0.5, 0.08, 0.22], C('#6f7378'), { ny: false });
       ceil('glow', H, -0.42, -0.16, 0.42, 0.16, -0.075, dotUV(GU.amber), [1.2, 1.2, 1.2]);
     }
@@ -2084,10 +2092,7 @@ function buildVillage(opts = {}) {
     const edge = (r) => { // 跟 ribbon 一樣算路的左右邊（轉角斜接）
       const pts = r.pts, n = pts.length, ws = pts.map((p, i) => (Array.isArray(r.w) ? r.w[Math.min(i, r.w.length - 1)] : r.w)), L = [], Rt = [];
       for (let i = 0; i < n; i++) {
-        const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-        let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
-        let k = 1; if (i > 0 && i < n - 1) { const sx = pts[i][0] - pts[i - 1][0], sz = pts[i][1] - pts[i - 1][1], sl = Math.hypot(sx, sz); k = 1 / Math.max(0.5, (sx * tx + sz * tz) / sl); }
-        const lx = tz, lz = -tx, hw = (ws[i] / 2) * k;
+        const p = pts[i], [lx,lz] = roadSide(pts,i), hw = ws[i] / 2;
         L.push([p[0] + lx * hw, p[1] + lz * hw]); Rt.push([p[0] - lx * hw, p[1] - lz * hw]);
       }
       return [L, Rt];
