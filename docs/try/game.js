@@ -25188,12 +25188,12 @@ function nhMarket(G,center,width,gh,kind,display) {
 
 // ---- nhblocks.js ----
 // 內湖沿街立面。F 是樓上外牆，G 跟著一樓退縮。保留原有門窗貼圖和招牌高度。
-function nhBlockWall(F,G,gh,top,bf,seed,style,arc) {
+function nhBlockWall(F,G,gh,top,bf,seed,style,arc,hex) {
   const office=style==='office', factory=style==='industrial', market=style==='market';
   const avenue=style==='avenue', s=Math.abs(Math.trunc(seed));
   const metal=[63,75,78], ivory=[236,231,212], silver=[186,197,197];
   const tile=s%3===0 ? [194,152,122] : s%3===1 ? [156,178,164] : [211,198,173];
-  const trim=office ? silver : factory ? metal : avenue ? ivory : tile;
+  const trim=hex ? hex.match(/../g).map(v=>parseInt(v,16)) : office ? silver : factory ? metal : avenue ? ivory : tile;
   const accent=market ? (s%2 ? [185,64,48] : [24,132,120])
     : factory ? (s%2 ? [40,105,136] : [172,83,51])
     : (s%2 ? [58,112,120] : [106,83,71]);
@@ -32804,12 +32804,17 @@ const NH_FACES=new Map([
   ['2959,4331,2928,4405', ['brick','a06551',3,'','c115F4511x3',true]], // 2022年4月轉角，崗亭擋底取深褐百葉門黑黃柱及長框窗，二白框四孔高低錯落，三紅花格欄白柱後退棚，與4511正面接續
   // 港華街2號  [732.08, 800.52, 236.32]  2022-04
   ['7144,8061,7128,8160', ['tile','a4a6a5',4,'','c115F4567x1']], // 轉角保群水電行深綠側牌，底暗捲與斜棚，二三灰直浪板接縫，四綠罩左小右長，後段被遮依板延伸，樓數按正面
+  // 麗山街17巷7號  [1099.81, 1027.67, 161.6]  2025-03
+  ['10937,10450,11037,10415', ['tile','bbb7af',4,'cage','a119F2910x1',true]], // 麗山街17巷7至5號合段，銀簷雙門與綠棚夾棕磚梯窗，二左白橫籠右花格盆栽，三左雙機右淺網，四深弧格，頂棚不計，模型三層
+  // 文德路22巷東側巷內  [954.14, 1347.13, 64]  2018-12
+  ['9672,13626,9532,13355', ['tile','bdb7ae',4,'cage','a119F573x4',true]], // 2018年12月巷內長牆，綠網接弧棚紅磚框門、右褐磚梯間，二藍籠與青花格盆栽，三黃棚白凸窗，四灰簷綠棚，車遮右腳，模型六層
 ]);
 
 const NH_FACE_COUNT=NH_FACES.size;
 
 // 鏡頭只拍到局部或受樹木遮擋。這些面保留原本的待核狀態與取景連結。
 const NH_PARTS=new Map([
+  ['6175,12976,6020,12901','b119P1519x0'], // 港墘路127巷10號，樹冠下可辨的紅磚基座和白牌
   ['10370,13675,10316,13675','a110P3216x0'], // 文德路66巷14弄，1F–2F [25.077092, 121.5811043, 342]
   ['10054,15259,10171,15228','a110P256x3'], // 文德路22巷64弄，1F [25.0757765, 121.5808418, 224]
   ['12090,13601,11948,13603','yard'], // 文德路90巷  [1177.9, 1365.6, 90]
@@ -32827,7 +32832,7 @@ function nhFaceRecord(a,c) {
   if (!entry) return;
   const [style,hex,fl,detail,trim,reserve]=entry;
   // 逐棟繪製的立面只有確認店格的那一側能放固定招牌。
-  if (/^[abc]86|^[abcd]8[78]|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115)F/.test(trim)) {
+  if (/^[abc]86|^[abcd]8[78]|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115|119)F/.test(trim)) {
     // 逐面核對的第六欄。true 表示無店面，false 沿用原有固定店格，省略則可放新招牌。
     // 原有固定店格不佔用隨機直招的序號。
     return {style,hex,fl,detail,trim,plain:!!reserve,reserve:reserve!==false,fixed:reserve===false,custom:true,individual:true};
@@ -33253,6 +33258,26 @@ function nhPlaza(F,gh,top,bf) {
 
 // 局部可見的兩處。車道只畫入口陰影、通風格柵和柵欄，不改動可行駛範圍。
 function nhPartialFace(F,G,gh,top,part) {
+  if(part==='b119P1519x0') {
+    // 只做樹下看得見的基座。沿原有門洞留空，不推定白牌上的店名。
+    const w=G.L, bays=Math.max(1,Math.round(w/6)), span=w/bays;
+    const brick=[146,77,60], seam=[191,148,125], lip=[99,81,72];
+    const h=Math.min(gh*.68,2.32);
+    for(let j=0;j<=bays;j++){
+      const x=.33+(w-.66)*j/bays;
+      G.box(x,.055,.62,.11,.03,h,brick);
+      for(let k=1;k*.145<h;k++){
+        const y=k*.145;
+        G.face(x,.115,.62,y-.012,y,seam);
+        G.face(x+(k%2?.093:-.093),.117,.011,y-.14,y-.012,seam);
+      }
+      G.box(x,.07,.646,.14,.01,.19,lip);
+    }
+    G.face(w/2,.066,w,h,gh-.012,brick);
+    G.box(span*.5,.112,span*.68,.122,h+.037,gh-.091,lip);
+    G.face(span*.5,.18,span*.68-.089,h+.08,gh-.136,[233,230,220]);
+    return 1;
+  }
   if (nhPartialA110(F,G,gh,top,part)) return part==='a110P256x3' ? 1 : 2;
   const concrete=[169,171,167], rim=[209,214,208], steel=[72,80,82];
   if (part==='claw') {
@@ -33909,7 +33934,7 @@ function nhLaneFront(F,G,gh,top,bf,trim) {
         const offset=(trim==='c93F3958x0' || trim==='c93F2094x0') && z+d/2>.605 ? .004 : 0;
         const start=trim==='b93F2850x2' && z+d/2>.605 ? right+.004 : right;
         // 轉角裁掉鄰棟的部分時，外層飾板再縮幾毫米，避免兩種材質共面閃爍。
-        const inset=/^[abc](?:103|106|110|115)F/.test(trim) ? .004*(z+d/2) : 0;
+        const inset=/^[abc](?:103|106|110|115|119)F/.test(trim) ? .004*(z+d/2) : 0;
         const a=Math.max(x-w/2,start+(right?inset:0)),b=Math.min(x+w/2,R.L-left-offset-(left?inset:0));
         if (a<b) R.box((a+b)/2,z,b-a,d,...args);
       },
@@ -33936,7 +33961,7 @@ function nhLaneFront(F,G,gh,top,bf,trim) {
     }[trim];
     G=nhEntryWall(G,trim,scale);
   }
-  if (/^[abc](?:9[34567]|103|106|110|115)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
+  if (/^[abc](?:9[34567]|103|106|110|115|119)F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (/^[ade]92F/.test(trim)) return nhLaneC91(F,G,gh,top,bf,trim);
   if (trim.startsWith('b92F')) return nhLaneB91(F,G,gh,top,bf,trim);
   if (trim.startsWith('c92F')) return nhLaneC92(F,G,gh,top,bf,trim);
@@ -41816,6 +41841,7 @@ function nhLaneC91(F,G,gh,top,bf,trim) {
     G={...G,L:G.L-9.6};
   }
   const spec=(nhLaneC91.rows??={
+    ...nhLaneA119Plans(),...nhLaneB119Plans(),...nhLaneC119Plans(),
     ...nhLaneA115Plans(),...nhLaneB115Plans(),...nhLaneC115Plans(),
     ...nhLaneA110Plans(),...nhLaneB110Plans(),...nhLaneC110Plans(),
     ...nhLaneA106Plans(),...nhLaneB106Plans(),...nhLaneC106Plans(),
@@ -65056,6 +65082,45 @@ function nhLaneC115Plans() {
   };
 }
 
+function nhLaneA119Plans() {
+  // 2025年3月，從巷內面向南偏東，左7號右5號。頂棚後不推算樓層。
+  const stair=[14,'window',{brick:true,wall:0x876f60,rim:0xb4aea7,glass:0x68666a,n:3,sill:.41,head:.76}];
+  const bay=(w,iron,grill,extra={})=>[w,'bay',{brick:true,iron,rim:iron,grill,span:.96,n:4,glass:0x45494a,...extra}];
+  return {
+    a119F573x4:{wall:0xbdb7ae,
+      ground:[
+        [28,'window',{sill:.49,head:.78,grill:'vertical',hood:0x627452}],
+        [21,'window',{sill:.3,head:.81,grill:'diamond',hood:0xa29b92,iron:0x747b8b}],
+        [13,'door',{brick:true,wall:0x824535,rim:0x625b55,grill:'vertical',hood:0xa29b92}],
+        [10,'door',{rim:0x594f48,hood:0xc2b183}],
+        [28,'plain',{hood:0x487562}]],
+      floors:{
+        2:[bay(20,0x5785a3,'fan'),[13,'window',{grill:'vertical',iron:0x497a93,ac:[.89]}],
+          bay(12,0x68a5a1,'vertical'),bay(17,0x64a698,'fan',{pot:.38,hood:0xbdbab6}),
+          [10,'window',{wall:0x775b57,brick:true,n:3,hood:0xcbb789}],bay(28,0xaea38c,'horizontal',{pot:.27})],
+        3:[bay(19,0xa59a86,'horizontal',{hood:0xb68941}),bay(12,0x938873,'horizontal',{hood:0xab874b}),
+          [14,'bay',{glass:0x8bb9bc,rim:0x979b8d,n:3}],
+          [17,'bay',{glass:0xa3c2c6,rim:0xd5d4c9,n:4,ac:[.78]}],stair,bay(24,0x69a39b,'horizontal')],
+        4:[bay(22,0x7c7770,'vertical',{hood:0x716d67}),bay(12,0x928b81,'diamond',{ac:[.83]}),
+          bay(11,0x696e76,'vertical'),bay(17,0xbcbeb8,'horizontal',{hood:0x85bfb0}),stair,
+          bay(24,0x79a99a,'horizontal',{hood:0x82b7ac,pot:.56})]
+      }},
+    a119F2910x1:{wall:0xbbb7af,
+      ground:[[21,'window',{grill:'vertical',sill:.58,head:.81,hood:0xadaeac}],
+        [22,'door',{brick:true,rim:0x948674,hood:0xadaeac}],
+        [14,'door',{rim:0x867e74,hood:0x9cba9e}],
+        [18,'door',{wall:0xb49c85,rim:0x817769,hood:0x506d64}],
+        [25,'window',{grill:'vertical',sill:.58,head:.81,hood:0x506d64}]],
+      floors:{
+        2:[bay(43,0xe4e1d6,'horizontal',{pot:.64,hood:0xdeddd2}),stair,bay(43,0x766e63,'fan',{ac:[.51],pot:.22})],
+        3:[bay(43,0x958982,'horizontal',{ac:[.19,.37]}),stair,bay(43,0xb4a999,'diamond')],
+        4:[bay(43,0x534b49,'diamond',{arch:true}),stair,bay(43,0x514b49,'diamond',{arch:true})]
+      }}
+  };
+}
+function nhLaneB119Plans() { return {}; }
+function nhLaneC119Plans() { return {}; }
+
 // ---- nhobserved.js ----
 // 臨街二樓以上。高度以樓層為單位，沿用同一塊牆的幾何和材質。
 // 一面牆最多 124 個四邊形。立體線腳從低樓層開始，遠處改用正面色帶。
@@ -65778,6 +65843,16 @@ function nhDistrict(N,D,nx,nz,inPoly,shops) {
       if (name) streets.add(nm);
       add(walls,{b,face,x:a[0],z:a[1],u,v,L,best},...a,...c,24);
     }
+  }
+  // 同一棟的待查側牆只延續已知材質，不複製店名、特殊入口或街景核對狀態。
+  for (const b of N.bld) {
+    const faces=b.blockFaces;
+    if (!faces?.some(f=>f && !f.ref && !f.fragment)) continue;
+    const refs=faces.filter(f=>f?.ref).map(f=>f.ref);
+    const source=refs[0];
+    if (!source || refs.some(r=>r.style!==source.style || r.hex!==source.hex)) continue;
+    for (const f of faces) if (f && !f.ref && !f.fragment)
+      f.finish={style:source.style,hex:source.hex};
   }
   // 依正面投影挑店格。排除隔街、側後方太遠和已有人用的格子。
   function locate(x,z,nm) {
@@ -73338,7 +73413,7 @@ function buildNeihu(V, opt = {}) {
     const byLake = lakeRoad && lakeRoad.d<lakeRoad.r.w/2+22 &&
       ['內湖路二段103巷','內湖路二段179巷'].includes(D.names[lakeRoad.r.nm]?.[0]);
     // 同棟的其他牆面也會跟著改高。保留舊的直招序號，避免後面街區整排換店。
-    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc](?:9[34567]|103|106|110|115)F/.test(f.ref.trim));
+    const surveyedSince93=b.observedLevels && b.blockFaces?.some(f=>f?.ref?.fl && /^[abc](?:9[34567]|103|106|110|115|119)F/.test(f.ref.trim));
     const ov = b.observedLevels && !school ? {fl:b.observedLevels} : b.fronts && !school ? {fl:clamp(b.levels||b.f,1,40)} : parkSide || byLake ? {fl:clamp(b.f,4,18),st:4} : school ? { fl: stage ? 1 : clamp(b.f,2,6), st: 6 } :
       street ? { fl: clamp(b.f,2,15) } : NS.floorsOf(b, bi, cx, cz) ||
       (b.blockFaces ? {fl:clamp(b.blockLevels||b.f,1,18)} : null);
@@ -73454,11 +73529,19 @@ function buildNeihu(V, opt = {}) {
             const start=gh+(done-1)*(top-gh)/(bf-1);
             nhBlockWall(F,{L:0},start,top,bf-done+1,bi+i,block.style,e===2);
           }
+        } else if (block.finish) {
+          const {style,hex}=block.finish;
+          // 一樓沿用店格和騎樓位置。樓上沿同棟樓板分層，側面不照搬正面陽台和招牌。
+          nhBlockWall(F,G,gh,gh,1,bi+i,block.style,e===2,hex);
+          const sideStyle=style==='shop'||style==='balcony' ? 'tile' : style;
+          const count=Math.ceil(L/14);
+          for(let j=0;j<count;j++)
+            nhObservedWall(count===1?F:bay(F,j,count),G,gh,top,bf,bi+i+j,sideStyle,hex);
         } else nhBlockWall(F,G,gh,top,bf,bi+i,block.style,e===2);
         block.shops?.forEach((id,j,slots)=>{
           if (id==null) return;
           const [,,name,kind]=NH_EXTRA_SHOPS[id], span=L/slots.length,w=Lc/slots.length,u=(j+.5)*span;
-          const display=/^[abc](?:106|110|115)F/.test(trim) ? nhEntryWall(G,trim) : G;
+          const display=/^[abc](?:106|110|115|119)F/.test(trim) ? nhEntryWall(G,trim) : G;
           nhStoreBay(display,(j+.5)*w,w,gh,kind,id);
           if (trim==='mall' || trim==='burger')
             nhWende(bay(F,j,slots.length),bay(G,j,slots.length),gh,top,bf,name);
@@ -73498,7 +73581,7 @@ function buildNeihu(V, opt = {}) {
       }
       // 只要原有的直招序號被保留，重畫矮店鋪也不能讓後面整條街換圖。
       // 低房原先按後面的大樓分到兩個直招序號。保留序號，避免整條街後續店名跟著換。
-      const signFloors=block?.ref?.trim==='c106F927x0' ? 13 : surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115)F/.test(block.ref.trim)
+      const signFloors=block?.ref?.trim==='c106F927x0' ? 13 : surveyedSince93 || block?.ref?.reserve && b.observedLevels && /^[abcd]88|^[abc]91F|^[a-f]92F|^[abc](?:9[34567]|103|106|110|115|119)F/.test(block.ref.trim)
         ? b.blockLevels||b.f : bf;
       // 一樓臨路的店：樓上掛直立招牌（往外伸）
       if (!route && (block?.ref?.reserve || !(bi===285 && i===25) && !block?.shops && !block?.ref?.individual) && e && signFloors >= 3 && L >= 6 && !b.back && vSigns.length < 2200 && hh(bi, 30 + i) < (e === 2 ? 0.95 : 0.45)) {
@@ -109982,7 +110065,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 119; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 120; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };

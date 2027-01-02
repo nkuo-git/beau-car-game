@@ -1,10 +1,10 @@
 // 內湖沿街立面。F 是樓上外牆，G 跟著一樓退縮。保留原有門窗貼圖和招牌高度。
-export function nhBlockWall(F,G,gh,top,bf,seed,style,arc) {
+export function nhBlockWall(F,G,gh,top,bf,seed,style,arc,hex) {
   const office=style==='office', factory=style==='industrial', market=style==='market';
   const avenue=style==='avenue', s=Math.abs(Math.trunc(seed));
   const metal=[63,75,78], ivory=[236,231,212], silver=[186,197,197];
   const tile=s%3===0 ? [194,152,122] : s%3===1 ? [156,178,164] : [211,198,173];
-  const trim=office ? silver : factory ? metal : avenue ? ivory : tile;
+  const trim=hex ? hex.match(/../g).map(v=>parseInt(v,16)) : office ? silver : factory ? metal : avenue ? ivory : tile;
   const accent=market ? (s%2 ? [185,64,48] : [24,132,120])
     : factory ? (s%2 ? [40,105,136] : [172,83,51])
     : (s%2 ? [58,112,120] : [106,83,71]);
