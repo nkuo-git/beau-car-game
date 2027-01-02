@@ -24,7 +24,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { serve, browser, DIR } from './lod-serve.mjs';
 
-const ALL = ['supra', 'gtr', 'gc8', 'yaris', 'p918', 'sp3', 'jesko', 'rx7', 'evo', 'civic', 'laferrari', 'huayra', 'senna', 'altis', 'aventador', 'ae86', 'chiron', 'jp4', 'k2', 'p8', 'z2', 'n4', 'mtb', 'road']; // 第 48 批：吉普車（車身是遮罩座標，B.mask）；第 51 批：K2 小越野車（也是遮罩座標）；第 53 批：P8 皮卡（也是）；第 56 批：Z2 沙灘車（公尺座標，零件很多很細）
+const ALL = ['supra', 'gtr', 'gc8', 'yaris', 'p918', 'sp3', 'jesko', 'rx7', 'evo', 'civic', 'laferrari', 'huayra', 'senna', 'altis', 'legacy', 'aventador', 'ae86', 'chiron', 'jp4', 'k2', 'p8', 'z2', 'n4', 'mtb', 'road']; // 第 48 批：吉普車（車身是遮罩座標，B.mask）；第 51 批：K2 小越野車（也是遮罩座標）；第 53 批：P8 皮卡（也是）；第 56 批：Z2 沙灘車（公尺座標，零件很多很細）
 const arg = (k, d) => { const a = process.argv.find((s) => s.startsWith(`--${k}=`)); return a ? a.split('=')[1] : d; };
 const KEYS = (process.argv.slice(2).find((s) => !s.startsWith('--')) || ALL.join(',')).split(',');
 const HALF0 = +arg('half', 0) || 9000; // 半邊車身（含車頭）目標三角形數
@@ -259,7 +259,7 @@ function weld(P, N, ang = 40) {
 // 車漆、玻璃、黑飾條（淺色的＝車牌，自己一個材質）、網子（黑的，當黑飾條）、消光（輪拱裡、車底）、燈（反光碗、燈泡、霧面）、方向燈、尾燈（貼圖上面灰的＝倒車燈）、亮的（不鏽鋼＝低的鍍鉻）
 // 大燈罩（透明）、車內（inside）不要（輕量車沒有車內）；只有一邊的（排氣管在左後）拿出來當零件（整台、不鏡射）
 // 右半邊：沿著 z=0 切（交界點左右共用、法線 z 歸零）→ 焊接（同分類、同位置、法線差不到 2° 的併起來；稜角、分類交界留著當 seam）→ 整台一起簡化
-const BK_CLS = { paint: 0, glass: 1, trim: 2, net: 2, netF: 2, dark: 3, reflector: 4, bulb: 4, frost: 4, amber: 7, bright: 10 }; // tail 照貼圖分 red／rev
+const BK_CLS = { tail: 8, paint: 0, glass: 1, trim: 2, net: 2, netF: 2, dark: 3, reflector: 4, bulb: 4, frost: 4, amber: 7, bright: 10 }; // tail 照貼圖分 red／rev
 const BK_PLATE = BODY_CLS.length; // 車牌：custom 材質（顏色跟車庫的黑飾條頂點色一樣）
 const BK_PLATE_MAT = { color: '#e8e6df', roughness: 0.5, metalness: 0.1, clearcoat: 0, emissive: '#000000', ei: 1, opacity: 1 };
 const BK_ASYM = { gc8: [{ slots: ['bright', 'dark'], box: [-2.26, -1.97, 0.2, 0.31, -0.47, -0.33] }], gtr: [{ slots: ['bright', 'dark'], box: [-2.36, -2.12, 0.16, 0.27, -0.50, -0.37] }] }; // 只有一邊的東西（哪幾組、[x0, x1, y0, y1, z0, z1]）：排氣管（左後：亮的管子、裡面黑的）
@@ -371,7 +371,7 @@ function bakedHalf(buckets, key) {
   for (let b of buckets) {
     if (BK_FLIP.includes(b.slot)) b = bakedFlip(b, paint);
     let TC; // 每個三角形的分類
-    if (b.slot === 'tail') { // 尾燈：照貼圖的 v 切成倒車燈、紅的
+    if (b.slot === 'tail' && b.V) { // 尾燈：照貼圖的 v 切成倒車燈、紅的
       const s = splitBy(b.P, b.N, b.I, b.V.map((v) => v - (BK_TAIL_V[key] ?? 0.43)));
       b = { ...b, P: s.P, N: s.N, I: s.I }; TC = Array.from(s.S, (x) => (x ? 8 : 9));
     } else if (b.slot === 'plate') TC = Array.from({ length: b.I.length / 3 }, () => BK_PLATE); // 第 54 批：車牌自己一組（有號碼的貼圖；輕量車還是淺色的板子）

@@ -2,7 +2,7 @@
 // 用法：node door-fit.mjs [車 …] [--write]（--write：寫進 doors.js 的 DOOR_FIT 那一行；沒給車＝全部有門的車）
 import fs from 'node:fs';
 import { serve, browser } from './lod-serve.mjs';
-const ALL = ['gc8', 'yaris', 'supra', 'gtr', 'rx7', 'ae86', 'civic', 'evo', 'altis', 'p918', 'sp3', 'jesko', 'chiron', 'aventador', 'senna', 'huayra', 'laferrari', 'jp4', 'k2', 'p8'];
+const ALL = ['gc8', 'yaris', 'supra', 'gtr', 'rx7', 'ae86', 'civic', 'evo', 'altis', 'legacy', 'p918', 'sp3', 'jesko', 'chiron', 'aventador', 'senna', 'huayra', 'laferrari', 'jp4', 'k2', 'p8'];
 const args = process.argv.slice(2), write = args.includes('--write'), keys = args.filter((a) => !a.startsWith('--'));
 const list = keys.length ? keys : ALL;
 const src = fs.readFileSync(new URL('./doors.js', import.meta.url), 'utf8'), m = src.match(/^export const DOOR_FIT = (\{.*\});/m);

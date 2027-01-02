@@ -8,11 +8,11 @@
 import * as THREE from 'three';
 
 export const DOOR_KIND = { aventador: 'scissor', sp3: 'butterfly', senna: 'butterfly', laferrari: 'butterfly', huayra: 'gull', jesko: 'dihedral' };
-export const DOOR_FOUR = { altis: 1, evo: 1, p8: 1, civic: 1 }; // 四門（後座有自己的門）
+export const DOOR_FOUR = { legacy: 1, altis: 1, evo: 1, p8: 1, civic: 1 }; // 四門（後座有自己的門）
 // 每台車量好的（node door-fit.mjs --write 用 cview.html 量，寫在這裡：遊戲裡不用再打射線，量一次要好幾秒）；左右一樣（車子是鏡射的）
 //   xf 門的前緣、xr 後緣、yb 下緣、yw 窗下緣、yt 上緣、xat 窗框上面前緣（A 柱）、zIn 切到哪裡（|z| 比這個大的才是門）、zOut 門外面、zt 窗上緣的玻璃、roof 車頂、xr2 後門的後緣（四門）；車身（S.body）的座標，公尺
 //   沒有的車（新車）：遊戲裡現場量（慢）
-export const DOOR_FIT = {"gc8":{"xf":0.77,"xr":-0.23,"yb":0.262,"yw":0.962,"yt":1.357,"xat":0.27,"zIn":0.587,"zOut":0.855,"zt":0.637,"roof":1.378},"yaris":{"xf":0.751,"xr":-0.304,"yb":0.269,"yw":0.889,"yt":1.376,"xat":0.401,"zIn":0.599,"zOut":0.845,"zt":0.649,"roof":1.366},"supra":{"xf":0.788,"xr":-0.254,"yb":0.275,"yw":0.869,"yt":1.346,"xat":0.438,"zIn":0.686,"zOut":0.866,"zt":0.686,"roof":1.209},"gtr":{"xf":0.863,"xr":-0.247,"yb":0.277,"yw":0.947,"yt":1.252,"xat":0.51,"zIn":0.606,"zOut":0.855,"zt":0.656,"roof":1.278},"rx7":{"xf":0.794,"xr":-0.206,"yb":0.266,"yw":0.777,"yt":1.158,"xat":0.444,"zIn":0.64,"zOut":0.843,"zt":0.64,"roof":0.975},"ae86":{"xf":0.914,"xr":-0.086,"yb":0.341,"yw":0.89,"yt":1.28,"xat":0.564,"zIn":0.57,"zOut":0.794,"zt":0.57,"roof":1.149},"civic":{"xf":0.863,"xr":-0.137,"yb":0.278,"yw":0.884,"yt":1.356,"xat":0.513,"zIn":0.603,"zOut":0.886,"zt":0.636,"roof":1.324,"xr2":-1.022,"roof2":1.435},"evo":{"xf":0.878,"xr":-0.122,"yb":0.272,"yw":1.04,"yt":1.614,"xat":0.528,"zIn":0.652,"zOut":0.851,"zt":0.652,"roof":1.244,"xr2":-0.943,"roof2":1.45},"altis":{"xf":0.969,"xr":-0.031,"yb":0.266,"yw":0.931,"yt":1.433,"xat":0.619,"zIn":0.728,"zOut":0.872,"zt":0.728,"roof":1.229,"xr2":-0.939,"roof2":1.374},"p918":{"xf":0.866,"xr":-0.259,"yb":0.297,"yw":0.713,"yt":1.088,"xat":0.517,"zIn":0.572,"zOut":0.905,"zt":0.612,"roof":1.131},"sp3":{"xf":0.777,"xr":-0.317,"yb":0.284,"yw":0.831,"yt":1.301,"xat":0.427,"zIn":0.747,"zOut":0.938,"zt":0.747,"roof":1.126},"jesko":{"xf":0.903,"xr":-0.204,"yb":0.297,"yw":0.735,"yt":1.133,"xat":0.553,"zIn":0.587,"zOut":0.932,"zt":0.243,"roof":1.083},"chiron":{"xf":0.931,"xr":-0.193,"yb":0.29,"yw":0.754,"yt":1.16,"xat":0.581,"zIn":0.71,"zOut":0.923,"zt":0.71,"roof":0.981},"aventador":{"xf":0.719,"xr":-0.408,"yb":0.281,"yw":0.691,"yt":1.057,"xat":0.369,"zIn":0.625,"zOut":0.958,"zt":0.675,"roof":1.127},"senna":{"xf":0.665,"xr":-0.449,"yb":0.277,"yw":0.751,"yt":1.158,"xat":0.315,"zIn":0.584,"zOut":0.917,"zt":0.599,"roof":1.19},"huayra":{"xf":0.84,"xr":-0.347,"yb":0.281,"yw":0.709,"yt":1.09,"xat":0.49,"zIn":0.589,"zOut":0.931,"zt":0.612,"roof":1.145},"laferrari":{"xf":0.844,"xr":-0.265,"yb":0.271,"yw":0.673,"yt":1.038,"xat":0.494,"zIn":0.64,"zOut":0.924,"zt":0.69,"roof":1.097},"jp4":{"xf":0.705,"xr":-0.295,"yb":0.393,"yw":1.299,"yt":1.948,"xat":0.355,"zIn":0.664,"zOut":0.86,"zt":0.714,"roof":2.028},"k2":{"xf":0.635,"xr":-0.365,"yb":0.315,"yw":1.234,"yt":2.057,"xat":0.285,"zIn":0.66,"zOut":0.8,"zt":0.66,"roof":1.732},"p8":{"xf":1.18,"xr":0.18,"yb":0.37,"yw":1.302,"yt":2.035,"xat":0.83,"zIn":0.783,"zOut":1,"zt":0.783,"roof":1.617,"xr2":-0.77,"roof2":1.847}}; // door-fit.mjs --write 換掉這一行
+export const DOOR_FIT = {"gc8":{"xf":0.77,"xr":-0.23,"yb":0.262,"yw":0.962,"yt":1.357,"xat":0.27,"zIn":0.587,"zOut":0.855,"zt":0.637,"roof":1.378},"yaris":{"xf":0.751,"xr":-0.304,"yb":0.269,"yw":0.889,"yt":1.376,"xat":0.401,"zIn":0.599,"zOut":0.845,"zt":0.649,"roof":1.366},"supra":{"xf":0.788,"xr":-0.254,"yb":0.275,"yw":0.869,"yt":1.346,"xat":0.438,"zIn":0.686,"zOut":0.866,"zt":0.686,"roof":1.209},"gtr":{"xf":0.863,"xr":-0.247,"yb":0.277,"yw":0.947,"yt":1.252,"xat":0.51,"zIn":0.606,"zOut":0.855,"zt":0.656,"roof":1.278},"rx7":{"xf":0.794,"xr":-0.206,"yb":0.266,"yw":0.777,"yt":1.158,"xat":0.444,"zIn":0.64,"zOut":0.843,"zt":0.64,"roof":0.975},"ae86":{"xf":0.914,"xr":-0.086,"yb":0.341,"yw":0.89,"yt":1.28,"xat":0.564,"zIn":0.57,"zOut":0.794,"zt":0.57,"roof":1.149},"civic":{"xf":0.863,"xr":-0.137,"yb":0.278,"yw":0.884,"yt":1.356,"xat":0.513,"zIn":0.603,"zOut":0.886,"zt":0.636,"roof":1.324,"xr2":-1.022,"roof2":1.435},"evo":{"xf":0.878,"xr":-0.122,"yb":0.272,"yw":1.04,"yt":1.614,"xat":0.528,"zIn":0.652,"zOut":0.851,"zt":0.652,"roof":1.244,"xr2":-0.943,"roof2":1.45},"altis":{"xf":0.969,"xr":-0.031,"yb":0.266,"yw":0.931,"yt":1.433,"xat":0.619,"zIn":0.728,"zOut":0.872,"zt":0.728,"roof":1.229,"xr2":-0.939,"roof2":1.374},"p918":{"xf":0.866,"xr":-0.259,"yb":0.297,"yw":0.713,"yt":1.088,"xat":0.517,"zIn":0.572,"zOut":0.905,"zt":0.612,"roof":1.131},"sp3":{"xf":0.777,"xr":-0.317,"yb":0.284,"yw":0.831,"yt":1.301,"xat":0.427,"zIn":0.747,"zOut":0.938,"zt":0.747,"roof":1.126},"jesko":{"xf":0.903,"xr":-0.204,"yb":0.297,"yw":0.735,"yt":1.133,"xat":0.553,"zIn":0.587,"zOut":0.932,"zt":0.243,"roof":1.083},"chiron":{"xf":0.931,"xr":-0.193,"yb":0.29,"yw":0.754,"yt":1.16,"xat":0.581,"zIn":0.71,"zOut":0.923,"zt":0.71,"roof":0.981},"aventador":{"xf":0.719,"xr":-0.408,"yb":0.281,"yw":0.691,"yt":1.057,"xat":0.369,"zIn":0.625,"zOut":0.958,"zt":0.675,"roof":1.127},"senna":{"xf":0.665,"xr":-0.449,"yb":0.277,"yw":0.751,"yt":1.158,"xat":0.315,"zIn":0.584,"zOut":0.917,"zt":0.599,"roof":1.19},"huayra":{"xf":0.84,"xr":-0.347,"yb":0.281,"yw":0.709,"yt":1.09,"xat":0.49,"zIn":0.589,"zOut":0.931,"zt":0.612,"roof":1.145},"laferrari":{"xf":0.844,"xr":-0.265,"yb":0.271,"yw":0.673,"yt":1.038,"xat":0.494,"zIn":0.64,"zOut":0.924,"zt":0.69,"roof":1.097},"jp4":{"xf":0.705,"xr":-0.295,"yb":0.393,"yw":1.299,"yt":1.948,"xat":0.355,"zIn":0.664,"zOut":0.86,"zt":0.714,"roof":2.028},"k2":{"xf":0.635,"xr":-0.365,"yb":0.315,"yw":1.234,"yt":2.057,"xat":0.285,"zIn":0.66,"zOut":0.8,"zt":0.66,"roof":1.732},"p8":{"xf":1.18,"xr":0.18,"yb":0.37,"yw":1.302,"yt":2.035,"xat":0.83,"zIn":0.783,"zOut":1,"zt":0.783,"roof":1.617,"xr2":-0.77,"roof2":1.847},"legacy":{"xf":0.946,"xr":-0.223,"yb":0.291,"yw":1.002,"yt":1.428,"xat":0.188,"zIn":0.606,"zOut":0.894,"zt":0.646,"roof":1.41,"xr2":-1.241,"roof2":1.53}}; // door-fit.mjs --write 換掉這一行
 export function doorKind(k) { return DOOR_KIND[k] || 'conv'; }
 
 const DR_V = new THREE.Vector3(), DR_M = new THREE.Matrix4();
@@ -53,6 +53,9 @@ export function doorMeasure(S, key) {
   const zIn = Math.max(halfW * 0.55, Math.min(gz ? Math.abs(gz.z) - 0.05 : halfW - 0.3, zS ? zS - 0.14 : halfW - 0.3));
   const F = { xf, xr, yb, yw, yt, xat, zIn, zOut: Math.max(zSkin || halfW, zIn + 0.1), zt: gz ? Math.abs(gz.z) : zIn, roof: topAt((xf + xr) / 2) };
   if (four) { F.xr2 = Math.max(xR + R + 0.06, xr - 0.95); F.roof2 = topAt((xr + F.xr2) / 2); }
+  // 旅行車車頂長，前後車門沿 A、B、C 柱分縫開啟。輪拱上方的後門把手也要跟著移動。
+  if (key === 'legacy') Object.assign(F, { xf: .946, xr: -.223, xr2: -1.241, yb: .291, yw: 1.002,
+    yt: 1.428, xat: .188, zIn: .606, zOut: .894, zt: .646, roof: topAt(.33), roof2: topAt(-.66) });
   for (const k of Object.keys(F)) F[k] = r3(F[k]);
   return F;
 }
@@ -65,7 +68,10 @@ export function doorProbe(S, key) {
     doors.push(drMk(key, kind, s, 0, [[xr, yb], [xf, yb], [xf, yw], [xat, yt], [xr, yt]], zIn, zOut, { xf, xr, yb, yw, yt, xat, zt: F.zt, roof: F.roof }, !!S.trialRoot));
     if (F.xr2 != null) { // 後門：前門後緣到後輪拱前面；窗下緣一樣、上緣到車頂
       const xr2 = F.xr2, xf2 = xr - 0.008;
-      doors.push(drMk(key, 'conv', s, 1, [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]], zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }, !!S.trialRoot));
+      const rear = key === 'legacy'
+        ? [[-.936,yb],[xf2,yb],[xf2,yt],[-1.091,yt],[xr2,1.01],[xr2,.805]]
+        : [[xr2, yb], [xf2, yb], [xf2, yt], [xr2 + 0.05, yt], [xr2, yw]];
+      doors.push(drMk(key, 'conv', s, 1, rear, zIn, zOut, { xf: xf2, xr: xr2, yb, yw, yt, xat: xf2, zt: F.zt, roof: F.roof2 ?? F.roof }, !!S.trialRoot));
     }
   }
   return (S._doors = { doors, kind, key, F });
@@ -188,6 +194,7 @@ const DR_PANELS = {
   laferrari: { glass: [-.31,.65,.71,1.04,.48] },
   jesko:     { glass: [-.38,.55,.73,1.04,.47] },
   // rows 對準前門前緣、中柱和後門後緣，前後窗各自跟門轉。
+  legacy: { glass: [-.21,.74,.95,1.42,.62], rearGlass: [-1.23,-.26,1,1.43,.62] },
   civic: { rows: [.78,-.38,-1.15], glass: [-.37,.58,.92,1.36,.61], rearGlass: [-1.15,-.40,.97,1.36,.61] },
   evo:   { rows: [.85,-.28,-1.23], glass: [-.293,.70,.89,1.41,.57], rearGlass: [-1.24,-.29,.93,1.42,.56] },
   altis: { rows: [.93,-.20,-1.21], glass: [-.24,1.04,.89,1.37,.54], rearGlass: [-1.20,-.20,.95,1.37,.54] },

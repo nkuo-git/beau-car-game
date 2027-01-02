@@ -203,7 +203,7 @@ try {
         return [cur,GAME.money,GAME.owned.size];
       });
       assert.deepEqual(errors, []);
-      assert.deepEqual(result,trial ? [key,9999999,25] : [key,450,2]);
+      assert.deepEqual(result,trial ? [key,9999999,26] : [key,450,2]);
       if (!trial) {
         const id=key==='aventador'?'av12':key==='supra'?'supra-a80':key;
         assert.deepEqual(new Set(files.map(u=>u.pathname)),new Set(['','-high','-normal'].map(s=>'/bodies/'+id+s+'.glb')));
@@ -429,7 +429,7 @@ try {
       console.log('ok 原廠、賽道、改裝套件有對應的前保桿零件');
     }
     assert.equal(results.half,true);
-    assert.equal(results.count,trial ? 25 : 2);
+    assert.equal(results.count,trial ? 26 : 2);
     assert.equal(results.money,trial ? 9999999 : 450);
     console.log('ok', trial ? '試玩存檔' : '正式存檔');
     const [first, high, ultra, normal] = results.states;

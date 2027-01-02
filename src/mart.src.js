@@ -203,7 +203,7 @@ function martHud() {
 // 第 83 批（Nick「你去查那些車是如何開後車箱的 不是直接在原車加上一片東西」）：照真的車怎麼開，把車身那一塊切下來當蓋子（打開的時候才切，關好了換回原本的網格）
 //   trunk＝房車的行李廂蓋（樞紐在後擋下面，後面往上翻）；hatch＝掀背（整片尾門連後擋，樞紐在車頂後緣）；frunk＝中置引擎的超跑：行李廂在前面（樞紐在前擋下面，前面往上翻）；
 //   swing＝吉普車、小越野車：側開的尾門（樞紐在右邊，往右邊打開，備胎跟著門）；drop＝皮卡：尾門往下放平；SN8 沒有行李廂（只有座位後面一點點）
-const TRUNK_KIND = { gc8: 'trunk', gtr: 'trunk', altis: 'trunk', evo: 'trunk', yaris: 'hatch', supra: 'hatch', rx7: 'hatch', ae86: 'hatch', civic: 'hatch',
+const TRUNK_KIND = { gc8: 'trunk', gtr: 'trunk', altis: 'trunk', legacy: 'hatch', evo: 'trunk', yaris: 'hatch', supra: 'hatch', rx7: 'hatch', ae86: 'hatch', civic: 'hatch',
   p918: 'frunk', sp3: 'frunk', jesko: 'frunk', chiron: 'frunk', aventador: 'frunk', huayra: 'frunk', laferrari: 'frunk', jp4: 'swing', k2: 'swing', p8: 'drop', senna: 'none' };
 const TRUNK_BED = { p8: 1 }; // 皮卡：車斗（東西一直看得到）
 function trunkKind(k) { return TRUNK_KIND[k] || 'trunk'; }
@@ -238,7 +238,13 @@ function trunkProbe(S) { // 量這台車：前後的高度（每 10 公分）、
   const zl = (k) => W * k;
   // 蓋子的範圍＝車身座標裡的一個盒子（第 89 批：trunkCut 照這六個面把三角形切開，邊才是直的）
   const boxR = (xl, xh2, yl, yh, z) => ({ box: [[xl, xh2], [yl, yh], [-z, z]], inR: (x, y, zz) => x >= xl && x <= xh2 && y >= yl && y <= yh && Math.abs(zz) <= z });
-  if (kind === 'hatch') { // 樞紐在車頂後緣：車頂（離最高 6 公分以內）最後面那一點
+  if (curKeyOf(S) === 'legacy') {
+    // 以尾門實際接縫為界，行李架不計入鉸鏈高度，開口兩側保留 D 柱。
+    Object.assign(P, { hinge: [-1.745,1.474,0], axis: 'z', ang: -1.39,
+      ...boxR(-Infinity,-1.75,.59,Infinity,.678), rear:true,
+      cav:[-2.234,-1.303,.618,.948,.554], wall:[-1.305,.618,1.008,.557] });
+    P.bagAt = i => [-2.016+(i%2)*.293,.768,(i<2?-1:1)*.21];
+  } else if (kind === 'hatch') { // 樞紐在車頂後緣：車頂（離最高 6 公分以內）最後面那一點
     let xRoof = x0 + 1.2; for (let i = 1; i <= 30; i++) { const x = x0 + i * 0.08, y = top(x); if (y != null && y > H - 0.07) { xRoof = x; break; } }
     const hy = (top(xRoof) ?? H) - 0.015, z = zl(0.35);
     Object.assign(P, { hinge: [xRoof - 0.02, hy, 0], axis: 'z', ang: -1.25, ...boxR(-Infinity, xRoof - 0.04, yB, Infinity, z),

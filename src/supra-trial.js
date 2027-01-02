@@ -88,6 +88,7 @@ function mountTrialBody(car, root, key, level) {
   } else if (wing) {
     const blade=root.getObjectByName('wingEnd');
     if (blade) wing.add(blade);
+    if(key==='legacy') wing.add(root.getObjectByName('stop'));
     factory.remove(...stock).add(wing);
   }
   body.add(root);
@@ -121,6 +122,7 @@ function mountTrialBody(car, root, key, level) {
   const restore=av ? fitTrialAV12({level,car,root,materials,metal,add,box,aero}) :
     supra ? fitTrialSupra({level,car,root,materials,metal,add,box}) :
     key==='ae86' ? fitTrial86({level,car,root,materials,metal,add,box}) :
+    key==='legacy' ? fitTrialWagon(root,metal,add,materials) :
     trialSport(key) ? fitTrialSport({key,level,car,root,materials}) :
     hyper ? fitTrialHyper({key,level,car,root,materials,metal,add,box}) :
     fitTrialCompact({key,level,car,root,materials,metal,add,box});
@@ -438,6 +440,15 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
   return restorePanels;
 }
 
+function fitTrialWagon(root,metal,add,materials) {
+  trialPlate(root,metal,'BEAU 25',-2.284,.804,.492,.106,-.18);
+  trialPlate(root,metal,'BEAU 25',2.405,.487,.492,.106);
+  // 消音管出口的內壁和管底，從左後方看得到深度。
+  const bore=new THREE.CylinderGeometry(.038,.038,.078,28,1,true).rotateZ(Math.PI/2);
+  add(materials.dark,bore.translate(-2.272,.348,-.551));
+  add(materials.dark,new THREE.CircleGeometry(.039,28).rotateY(-Math.PI/2).translate(-2.234,.348,-.551));
+}
+
 function trialPlate(root,metal,label,x,y,width,height,angle=0) {
   const plate=document.createElement('canvas');
   plate.width=384; plate.height=112;
@@ -448,7 +459,7 @@ function trialPlate(root,metal,label,x,y,width,height,angle=0) {
   const tag=metal(0xffffff,.12,.44);
   tag.map=new THREE.CanvasTexture(plate);tag.map.colorSpace=THREE.SRGBColorSpace;
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),tag);
-  mesh.geometry.rotateY(-Math.PI/2).rotateZ(angle).translate(x,y,0);
+  mesh.geometry.rotateY(Math.sign(x)*Math.PI/2).rotateZ(angle).translate(x,y,0);
   root.add(mesh);
 }
 

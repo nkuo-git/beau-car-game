@@ -16,7 +16,7 @@ const src = fs.readFileSync(path.join(dir, 'garage.src.html'), 'utf8');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('not found: ' + a); return src.slice(i, j + b.length); };
 const perfSrc = cut('const PERF = {', '\n};'), vmaxSrc = cut('const vmaxOf =', '};');
 const GAME = { parts: {} };
-const { PERF, vmaxOf } = new Function('GAME', `${perfSrc}\nconst partsOf = (k) => (GAME.parts[k] ||= []);\nconst hpOf = (k) => PERF[k].hp + PERF[k].parts.reduce((a, p) => a + (partsOf(k).includes(p[0]) ? p[3] : 0), 0);\n${vmaxSrc}\nreturn { PERF, vmaxOf };`)(GAME);
+const { PERF, vmaxOf } = new Function('GAME', 'SIZES', `${perfSrc}\nconst partsOf = (k) => (GAME.parts[k] ||= []);\nconst hpOf = (k) => PERF[k].hp + PERF[k].parts.reduce((a, p) => a + (partsOf(k).includes(p[0]) ? p[3] : 0), 0);\n${vmaxSrc}\nreturn { PERF, vmaxOf };`)(GAME, { legacy: fs.statSync(path.join(dir, 'body-legacy-q.glb')).size });
 
 const W = { xf: 1.33, xr: -1.335, R: 0.33, trackF: 0.75, trackR: 0.75, wF: 0.245, wR: 0.245 };
 function fakeCar() {

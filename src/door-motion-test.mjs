@@ -12,9 +12,9 @@ import { doorRig, doorProbe, DOOR_FIT } from './doors.js';
 const kinds = {
   scissor: ['aventador'], gull: ['huayra'], dihedral: ['jesko'],
   butterfly: ['sp3', 'laferrari', 'senna'],
-  conv: ['supra','gtr','rx7','gc8','yaris','ae86','p918','chiron','civic','altis','evo','p8','k2','jp4']
+  conv: ['legacy','supra','gtr','rx7','gc8','yaris','ae86','p918','chiron','civic','altis','evo','p8','k2','jp4']
 };
-const four = ['altis','civic','evo','p8'];
+const four = ['legacy','altis','civic','evo','p8'];
 function shell() {
   const car = new T.Group(), body = new T.Group();
   car.add(body);
@@ -96,7 +96,7 @@ for (const [kind, list] of Object.entries(kinds)) for (const key of list) {
   motion(key, kind);
   controls(key);
 }
-console.log('20 款、48 扇門動作與控制通過');
+console.log('21 款、52 扇門動作與控制通過');
 
 // 只看索引真正用到的頂點。車門和車身可能共用同一份頂點資料。
 function extents(meshes, side, local = false) {
@@ -191,7 +191,7 @@ async function modelTest(dir, key, suffix) {
     assert.ok(glass.max.x - glass.min.x > .58, label + ' 側窗寬度');
     if (key === 'senna') assert.ok(glass.min.y < .35, label + ' 透明下門板');
     if (four.includes(key)) {
-      const limit = { civic:-.38, evo:-.293, altis:-.20 }[key];
+      const limit = { legacy:-.227, civic:-.38, evo:-.293, altis:-.20 }[key];
       if (d.D.row) assert.ok(glass.max.x < limit, label + ' 後座車窗');
       else assert.ok(glass.min.x > limit - (key === 'altis' ? .05 : 0), label + ' 前座車窗');
     }
@@ -255,9 +255,9 @@ async function originalTest(key) {
   r.dispose();
 }
 for (const key of Object.values(kinds).flat()) await originalTest(key);
-console.log('20 款原車 GLB 通過');
+console.log('21 款原車 GLB 通過');
 if (process.argv[2]) {
-  for (const key of Object.keys(edges).concat(['aventador','civic','evo','altis'])) {
+  for (const key of Object.keys(edges).concat(['legacy','aventador','civic','evo','altis'])) {
     for (const suffix of ['-normal','-high','']) await modelTest(process.argv[2], key, suffix);
     console.log(key, '三檔 GLB 通過');
   }

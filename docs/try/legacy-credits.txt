@@ -1,0 +1,12 @@
+LEGACY 2.5i 五門旅行車
+車身改作自 Nieve5677 的「2010 Subaru Legacy Wagon And Sedan」
+https://sketchfab.com/3d-models/2010-subaru-legacy-wagon-and-sedan-4f04dd3e5618443f8798608d132b9103
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+只取旅行車，以 2010 年式車身為底，依 2013 年式照片重作水箱罩鍍鉻飾條，另用 2013 年式 2.5i 自然進氣的動力設定。
+調整車軸、輪拱及材質，拆出玻璃、燈具和車頂尾翼，移除廠徽、文字及車牌。
+換用遊戲的輪組、座艙和可動零件，簡化成不同精度。原作者未參與或背書本遊戲。
+
+Original GLB SHA-256
+5618bc9ad9ce9c04a5efe0984feef0c7f0733dcba06c5ad8627c75f9002a0abf

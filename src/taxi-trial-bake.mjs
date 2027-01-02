@@ -1,6 +1,7 @@
 // node src/taxi-trial-bake.mjs <原檔 f423b14f1.glb>
 // 四門小黃，來源與改作聲明見 docs/try/altis-credits.txt。
 // 保留遊戲的輪組、座艙、車頂燈與拉花，車身只輸出幾何及共用的材質名稱。
+import {collectPanels} from './trial-panels.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -59,76 +60,15 @@ function slot(i,{min,max,center:{x,y,z}}) {
   }
 }
 
-// 將 UV 接縫兩側同座標的點歸在一起，辨認整塊零件。分群不會合併不同法線。
-function components(P,I) {
-  const parent=new Uint32Array(P.length), first=new Map();
-  for(const [i,v] of P.entries()) {
-    const key=v.toArray().map(a=>Math.round(a*1e5)).join(',');
-    if(!first.has(key)) first.set(key,i);
-    parent[i]=first.get(key);
-  }
-  function find(i) {
-    while(parent[i]!==i) {parent[i]=parent[parent[i]]; i=parent[i];}
-    return i;
-  }
-  for(let i=0;i<I.length;i+=3) {
-    const a=find(I[i]);
-    parent[find(I[i+1])]=a;
-    parent[find(I[i+2])]=a;
-  }
-  const boxes=new Map();
-  P.forEach((v,i)=>{
-    const id=find(i);
-    if(!boxes.has(id)) boxes.set(id,new T.Box3());
-    boxes.get(id).expandByPoint(v);
-  });
-  for(const box of boxes.values()) box.center=box.getCenter(new T.Vector3());
-  return i=>boxes.get(find(i));
-}
-
 function collect(root) {
-  const groups=new Map();
-  function batch(name) {
-    if(!groups.has(name)) groups.set(name,{p:[],n:[],f:[]});
-    return groups.get(name);
-  }
-  for(const node of root.listNodes()) {
-    const partID=/^BodyPart(\d+)$/.exec(node.getName());
+  const groups=collectPanels(root,fit,name=>{
+    const partID=/^BodyPart(\d+)$/.exec(name);
     const i=partID?Number(partID[1]):17; // 具名玻璃節點
-    if(!node.getMesh() || [2,3,12].includes(i)) continue;
-    const matrix=fit.clone().multiply(new T.Matrix4().fromArray(node.getWorldMatrix()));
-    const normal=new T.Matrix3().getNormalMatrix(matrix),flip=matrix.determinant()<0;
-    for(const primitive of node.getMesh().listPrimitives()) {
-      const pos=primitive.getAttribute('POSITION'),norm=primitive.getAttribute('NORMAL');
-      const P=Array.from({length:pos.getCount()},(_,k)=>new T.Vector3().fromArray(pos.getElement(k,[])).applyMatrix4(matrix));
-      const I=primitive.getIndices().getArray(), part=components(P,I);
-      const seen=new Set(), offsets=new Map(), names=new Map();
-      const a=new T.Vector3(),b=new T.Vector3(),v=new T.Vector3();
-      for(let j=0;j<I.length;j+=3) {
-        const u=I[j], t=I[j+(flip?2:1)], w=I[j+(flip?1:2)], box=part(u);
-        if(!names.has(box)) names.set(box,slot(i,box));
-        const name=names.get(box);
-        if(!name) continue;
-        a.subVectors(P[t],P[u]).cross(b.subVectors(P[w],P[u]));
-        if(a.lengthSq()<1e-19) continue;
-        const id=[u,t,w].sort((a,b)=>a-b).join(',');
-        if(seen.has(id)) continue;
-        seen.add(id);
-        const {p,n,f}=batch(name);
-        for(const k of [u,t,w]) {
-          if(!offsets.has(k)) {
-            offsets.set(k,p.length/3);
-            v.fromArray(norm.getElement(k,[])).applyMatrix3(normal);
-            if(v.lengthSq()<1e-10) v.copy(a);
-            p.push(...P[k]);n.push(...v.normalize());
-          }
-          f.push(offsets.get(k));
-        }
-      }
-    }
-  }
+    return [2,3,12].includes(i) ? null : i;
+  },slot);
   function add(name,geo) {
-    const {p,n,f}=batch(name),offset=p.length/3;
+    if(!groups.has(name)) groups.set(name,{p:[],n:[],f:[]});
+    const {p,n,f}=groups.get(name),offset=p.length/3;
     const {position,normal}=geo.attributes;
     for(let i=0;i<position.count;i++) {
       p.push(position.getX(i),position.getY(i),position.getZ(i));
