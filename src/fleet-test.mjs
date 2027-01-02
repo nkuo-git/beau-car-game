@@ -89,7 +89,7 @@ try {
       }
       if(k==='legacy') {
         const {cabinSeats,doorRig,hatch,trunkSplit,trunkDrop}=window.fleet();
-        if(cabinSeats(k).length!==5 || PERF[k].hp!==173 || !PERF[k].awd) throw Error('旅行車座位或動力');
+        if(cabinSeats(k).length!==5 || PERF[k].price!==125 || PERF[k].hp!==173 || !PERF[k].awd) throw Error('旅行車座位、售價或動力');
         const d=doorRig(S,k);
         for(const i of [0,1,2,3]) {
           d.snap(i,1);
