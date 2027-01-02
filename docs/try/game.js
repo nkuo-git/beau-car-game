@@ -101367,7 +101367,7 @@ const PERF = {
     ['forged', '鍛造活塞', '撐得住雙渦輪', 20, 120], ['turbo', '雙渦輪套件', '自然進氣改成雙渦輪', 300, 450]] },
   ...(SIZES.legacy ? {
     // 五門 2.5i，遊戲自排採六段模擬齒比。
-    legacy: { price: 65, ng: 6, hp: 173, kg: 1530, awd: 1, drive: 0.61, red: 6200, vmax: 200, top: 255, cda: 0.71, eng: '2.5 水平對臥四缸自然進氣', tyres: [3, 6], parts: [
+    legacy: { price: 125, ng: 6, hp: 173, kg: 1530, awd: 1, drive: 0.61, red: 6200, vmax: 200, top: 255, cda: 0.71, eng: '2.5 水平對臥四缸自然進氣', tyres: [3, 6], parts: [
       ['filter', '高流量空濾', '吸氣更順', 2, 4], ['exhaust', '等長排氣頭段', '中高轉排氣更順', 6, 8], ['ecu', '電腦調校', '調整點火與供油', 8, 10],
       ['cams', '高角度凸輪軸', '讓高轉更有力', 12, 15], ['pistons', '高壓縮活塞', '提高壓縮比', 18, 18], ['intake', '可變進氣歧管', '改善中段扭力', 10, 22]] },
   } : {}),
@@ -109658,7 +109658,7 @@ renderer.setAnimationLoop((now) => {
 // ---- 改車遊戲（獨立的網站 https://nkuo-git.github.io/beau-car-game/ 和它的 APK）才有的：src/site/site.js，build-site.mjs 接在 game.js 最後 ----
 // 包在一個區塊裡：跟上面整個遊戲同一個 module，名字不能撞到
 {
-  const GAME_BUILD = 114; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
+  const GAME_BUILD = 115; // 網頁內容的版號（build-site.mjs 填；跟 sw.js 的 CACHE、index.html 的 ?v= 一樣）
   const TRY_PAGE = true; // 試玩頁（docs/try/，build-site.mjs --try）：標題寫「試玩」、不裝 Service Worker（正式網站的 sw.js 管整個網站，試玩頁不要搶）
   const $id = (id) => document.getElementById(id);
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
