@@ -149,7 +149,8 @@ export function doorCut(S, D) {
     if (!ob.geometry.attributes.position) continue;
     const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry;
     // HY 硬頂車身已按左右門縫分件，整片帶起側窗及內飾。
-    const whole = S.body.userData.gullHinge;
+    const whole = S.body.userData.gullHinge ||
+      (D.key === 'aventador' && S.trialRoot?.getObjectByName('paintL') && ob.parent === S.trialRoot);
     if (whole && ob.userData.doorSide !== D.side) continue;
     const type = ob.name === 'glass' ? (D.row ? 'rearGlass' : 'glass') : 'skin';
     const bounds = panels?.[type];

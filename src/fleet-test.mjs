@@ -57,16 +57,17 @@ try {
       if(window.fleet().cur!==k) await window.fleet().switchCar(k);
       const {S,cur,GAME,CARS,PERF}=window.fleet();
       if(!S || cur!==k || !GAME.owned.has(k) || GAME.owned.size!==Object.keys(CARS).length) throw Error('試玩車庫');
-      if(!document.querySelector('#carSub a')?.href.endsWith(k+'-credits.txt')) throw Error('署名');
+      const id=k==='aventador'?'av12':k;
+      if(!document.querySelector('#carSub a')?.href.endsWith(id+'-credits.txt')) throw Error('署名');
       for(const lv of [0,1,2]) {
         await S.setDetailQuality(lv);
-        if(S.trialRoot?.name!==k+['-normal','-high','-ultra'][lv]) throw Error('車身精度 '+lv);
+        if(S.trialRoot?.name!==id+['-normal','-high','-ultra'][lv]) throw Error('車身精度 '+lv);
         if(S.paint.envMap?.image.width!==[256,1024,2048][lv]) throw Error('反射貼圖 '+lv);
-        if(k==='huayra') {
+        if(k==='huayra'||k==='aventador') {
           const d=window.fleet().doorRig(S,k);
           for(const [i,s] of ['L','R'].entries()) {
             d.snap(i,1);
-            if(!d.open(i) || !S.body.getObjectByName('door-paint'+s) || !S.body.getObjectByName('door-glass'+s)) throw Error('鷗翼門 '+s);
+            if(!d.open(i) || !S.body.getObjectByName('door-paint'+s) || !S.body.getObjectByName('door-glass'+s)) throw Error('可動車門 '+s);
             d.snap(i,0);
           }
         }
@@ -126,7 +127,7 @@ try {
       fs.mkdirSync(out,{recursive:true});
       const bike=['road','mtb'].includes(key), d=bike ? 3.3 : 7.15;
       const views=[['front',38,d,bike?1.14:1.65,.11],['rear',144,d,bike?1.14:1.66,-.16]];
-      if(key==='huayra')views.push(['side',90,4.87,1.15,0],['doors',41,8.02,1.87,0]);
+      if(key==='huayra'||key==='aventador')views.push(['side',90,4.87,1.15,0],['doors',41,8.02,1.87,0]);
       if(key==='legacy')views.push(['nose',8,3.9,1.04,1.68]);
       if(key==='legacy')views.push(['side',90,4.87,1.15,0],['hatch',145,7.95,1.63,-.37],['doors',57,7.85,1.68,0]);
       if(key==='rx7')views.push(['open',28,6.5,1.59,.21]);

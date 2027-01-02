@@ -179,14 +179,21 @@ async function modelTest(dir, key, suffix) {
   r.snap(0, 0);
   r.doors.forEach((_, i) => r.set(i, 1));
   car.updateMatrixWorld(true);
+  const split = key==='aventador' && scene.getObjectByName('paintL');
   const closed = r.doors.map(d => extents(d.lids, d.D.side));
   r.step(.6); car.updateMatrixWorld(true);
   for (const [i,d] of r.doors.entries()) {
     const label = file + ' #' + i;
     assert.ok(d.lids.length > 0, label);
     direction(d, closed[i], label);
-    if (ref[key]) panelTest(d, key, label);
-    const glass = extents(d.lids.filter(o => o.name === 'door-glass'), d.D.side, true);
+    if (ref[key] && !split) panelTest(d, key, label);
+    const side = split ? (d.D.side < 0 ? 'L' : 'R') : '';
+    if (split) for(const part of ['paint','mirror','glass','carbon','leather','chrome']) {
+      const ob=scene.getObjectByName(part+side), lid=d.lids.find(o=>o.name==='door-'+part+side);
+      assert.equal(lid.geometry.index.count,base.get(ob).index.count,label+' 完整門組 '+part);
+      assert.equal(ob.geometry.index.count,0,label+' 門組沒有重複 '+part);
+    }
+    const glass = extents(d.lids.filter(o => o.name === 'door-glass'+side), d.D.side, true);
     assert.ok(glass.min.z > .46 && glass.max.y - glass.min.y > .18, label + ' 側窗高度及內緣');
     assert.ok(glass.max.x - glass.min.x > .58, label + ' 側窗寬度');
     if (key === 'senna') assert.ok(glass.min.y < .35, label + ' 透明下門板');
@@ -196,7 +203,7 @@ async function modelTest(dir, key, suffix) {
       else assert.ok(glass.min.x > limit - (key === 'altis' ? .05 : 0), label + ' 前座車窗');
     }
   }
-  for (const name of ref[key] ? ['glass', 'paint'] : ['glass']) {
+  if (!split) for (const name of ref[key] ? ['glass', 'paint'] : ['glass']) {
     const ob = scene.getObjectByName(name);
     const groups = r.doors.map(d => d.lids.find(o => o.name === 'door-' + name).geometry);
     // 所有門和車身的索引總數不變，共用原始頂點，不切破玻璃。
@@ -213,7 +220,7 @@ async function modelTest(dir, key, suffix) {
     assert.equal(pane(), count);
     assert.equal(ob.geometry.index.count + count, base.get(ob).index.count);
   }
-  if (ref[key]) {
+  if (ref[key] && !split) {
     r.snap(0, 0);
     panelTest(r.doors[1], key, file + ' 單獨開右門');
   }
