@@ -185,8 +185,8 @@ try {
         for (const lv of [2,1,0]) {
           await S.setDetailQuality(lv);
           S.setWide(false); S.setWide(true);
-          if (av) check(S.body.getObjectByName('door-mirrorL') && S.body.getObjectByName('door-glass'),'剪刀門的鏡片與側窗');
-          check(doors.open(0) && atLevel(lv) && S.body.getObjectByName('door-paint'), '換車身時車門沒有切開');
+          if (av) check(S.body.getObjectByName('door-mirrorL') && S.body.getObjectByName('door-glassL'),'剪刀門的鏡片與側窗');
+          check(doors.open(0) && atLevel(lv) && S.body.getObjectByName(av?'door-paintL':'door-paint'), '換車身時車門沒有切開');
         }
         doors.snap(0,0);
         const trunk=trunkVis(S);
