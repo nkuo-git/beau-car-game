@@ -48,10 +48,10 @@ function mountTrialBody(car, root, key, level) {
   const hyper=trialHyper(key);
   if(hyper) materials.grille=metal(0x121418,.38,.46);
   if(key==='ae86' || key==='rx7') Object.assign(materials,{lower:paint,popCover:paint,popGlass:lens,popFrame:black});
-  if(key==='huayra') {
+  if(key==='huayra' || av) {
     const leather=metal(0x854122,.04,.5);
     for(const side of ['L','R']) Object.assign(materials,{
-      ['glass'+side]:windowMat,['paint'+side]:paint,['carbon'+side]:materials.carbon,['leather'+side]:leather
+      ['chrome'+side]:silver,['glass'+side]:windowMat,['paint'+side]:paint,['carbon'+side]:materials.carbon,['leather'+side]:leather
     });
   }
   root.name=(av?'av12':key)+['-normal','-high','-ultra'][level];
@@ -71,7 +71,7 @@ function mountTrialBody(car, root, key, level) {
   const inside=new THREE.Mesh(root.getObjectByName('paint').geometry,backing);
   inside.name='inside';
   const originalSide=paint.side;
-  if(key==='sp3') {
+  if(key==='sp3' || av && root.getObjectByName('paintL')) {
     // 開放的導流槽兩側都是漆面，使用同一張雙面網格。
     paint.side=THREE.DoubleSide;
     paint.needsUpdate=true;
@@ -404,6 +404,22 @@ function fitTrialAV12({level,car,root,materials,metal,add,box,aero}) {
   sport.visible=aero.visible;
   add(dark,box(-.11,.17,0,1.92,.066,1.59));
   add(dark,box(.80,.438,0,.044,.535,1.5));
+  if(root.getObjectByName('paintL')) {
+    trialPlate(root,metal,'BEAU 12',-2.356,.637,.395,.109,-.18);
+    // 引擎蓋原本留有廠徽凹槽，沿著斜面嵌入遊戲自己的盾牌。
+    const badge=new THREE.Shape();
+    badge.moveTo(-.039,.036);badge.lineTo(0,.041);badge.lineTo(.039,.036);
+    badge.lineTo(.034,-.009);badge.lineTo(0,-.046);badge.lineTo(-.034,-.009);badge.closePath();
+    for(const [size,mat,dx] of [[1,chrome,0],[.84,dark,.002]]){
+      add(mat,new THREE.ExtrudeGeometry(badge,{depth:.003,bevelEnabled:false})
+        .scale(size,size,1).rotateY(Math.PI/2).rotateZ(1.01).translate(2.18+dx,.505+dx,0));
+    }
+    for(const s of [-1,1]){
+      add(carbon,box(-.14,.137,s*.941,1.85,.039,.087),sport);
+      add(carbon,box(1.97,.134,s*.39,.137,.035,.779).rotateY(s*.119),sport);
+    }
+    return restorePanels;
+  }
   const satin=metal(0x646970,.72,.31);
   const steel=metal(0x8a807a,.81,.24);
   const strip=(s,pts,r,m,parent=root)=>{

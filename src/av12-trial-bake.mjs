@@ -1,70 +1,58 @@
-// node src/av12-trial-bake.mjs <01-freekadelka.glb>
-// freekadelka, CC BY 4.0。來源與改作清單見 docs/try/av12-credits.txt。
-import {NodeIO, Document} from '@gltf-transform/core';
+// node src/av12-trial-bake.mjs <解壓後的 scene.gltf>，再跑 node src/trial-lod-bake.mjs av12
+// SDC PERFORMANCE，CC BY 4.0，見 docs/try/av12-credits.txt
+import {NodeIO,Document} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {Matrix4,Matrix3,Vector3} from 'three';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {MeshoptDecoder} from 'meshoptimizer';
-await MeshoptDecoder.ready;
-const bytes=fs.readFileSync(process.argv[2]);
-if (createHash('sha256').update(bytes).digest('hex')!=='caba76265a10e225bf25fa900204dd8924c84c59f4683b580afea2bb22585511')
-  throw Error('請用署名檔指定的 freekadelka 版本');
-const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
-const source=await io.readBinary(bytes), doc=new Document(), scene=doc.createScene(), buf=doc.createBuffer();
+const file=process.argv[2];
+for(const [f,hash] of [[file,'ec5e940c550548d04fb03c4a33631660e23d1aca4c124610abaafa6aa3ee9977'],
+  [path.join(path.dirname(file),'scene.bin'),'0bd9972a094b5f1d15d3e0228462f23aaca51ef6cba6222336edf61ab59e1a19']])
+  if(createHash('sha256').update(fs.readFileSync(f)).digest('hex')!==hash) throw Error('請用署名檔指定的 glTF');
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS), src=await io.read(file);
+const nodes=src.getRoot().listNodes(),doc=new Document(),scene=doc.createScene(),buf=doc.createBuffer();
 doc.getRoot().setDefaultScene(scene);
-// 刪掉靜態輪組、車標、貼紙、駕駛座和螢幕；車內改用遊戲會動的儀表和方向盤。
-const slots={
-  3:'stop',4:'redTail',5:'housing',19:'paint',20:'paint',30:'glass',31:'daylight',
-  32:'redTail',33:'projector',35:'engine',37:'liner',39:'carbon',40:'carbon',
-  41:'dark',42:'housing',43:'chrome',44:'reflector',45:'mirror',46:'dark',
-  47:'glass',48:'lens',49:'liner',50:'dark'
+// 還原骨架閉門姿勢。原始兩側骨架角度不同，以完整的一側連同門內飾和鏡座對稱製作。
+for(const i of [6,7]) nodes[i].setRotation([0,0,0,1]);
+const local=new Matrix4().fromArray(nodes[64].getWorldMatrix()).invert();
+const scale=2.7/(14.41-2.63);
+const fit=new Matrix4().set(-scale,0,0,1.15+2.63*scale, 0,.235,0,.574, 0,0,-.226,0, 0,0,0,1).multiply(local);
+// 保留引擎、管線、前後燈腔和格柵。輪組與駕駛艙使用遊戲可動組件。
+const parts={
+  paint:[4,65], carbon:[59,66,141],liner:[67,69,110,142],dark:[79,80,81,82],
+  stop:[68],smoke:[83,84,85,86,113,114],redTail:[101,115],housing:[103,112,119,121],
+  daylight:[104,122],engine:[106,154],chrome:[107,151,153],glass:[109,136,138,156],
+  lens:[117,120],reflector:[123],projector:[124],pipe:[140]
 };
-const batches=new Map();
-for(const [i,node] of source.getRoot().listNodes().entries()){
-  if(!slots[i])continue;
-  const src=node.getMesh().listPrimitives()[0], a=src.getAttribute('POSITION'), b=src.getAttribute('NORMAL');
-  const ix=src.getIndices().getArray(), mat=new Matrix4().fromArray(node.getWorldMatrix());
-  // 來源的前後軸 X=-1.637、1.617，中心 Z=-.021。對齊遊戲輪軸和輪胎接地面。
-  const scale=2.7/3.254;
-  const fit=new Matrix4().set(-scale,0,0,1.15-scale*1.637, 0,.818,0,-.035, 0,0,-.83,-.01743, 0,0,0,1).multiply(mat);
-  const norm=new Matrix3().getNormalMatrix(fit);
-  const pos=[], normals=[];
-  for(let j=0;j<a.getCount();j++) {
-    pos.push(new Vector3().fromArray(a.getElement(j,[])).applyMatrix4(fit));
-    const normal=new Vector3().fromArray(b.getElement(j,[])).applyMatrix3(norm).normalize();
-    normals.push(normal);
-  }
-  for(let j=0;j<ix.length;j+=3) {
-    const ids=mat.determinant()<0 ? [ix[j],ix[j+2],ix[j+1]] : [ix[j],ix[j+1],ix[j+2]];
-    const c=pos[ids[0]].clone().add(pos[ids[1]]).add(pos[ids[2]]).multiplyScalar(1/3);
-    // 移除尾廂字樣和座艙內重複的鏡片。將燈腔與發光面分開。
-    if(i===43 && c.y>.72) continue;
-    let name=slots[i];
-    if(i===43 && c.y<.42) name='pipe';
-    if(i===45) name=c.z<0?'mirrorL':'mirrorR';
-    if(i===31 && c.x<0) name='engine';
-    if(i===48 && c.x<0) name='smoke';
-    if(!batches.has(name)) batches.set(name,{v:new Map(),p:[],n:[],f:[]});
-    const {v,p,n,f}=batches.get(name);
-    for(const k of ids){
-      const key=i+':'+k;
-      if(!v.has(key)){
-        v.set(key,v.size);
-        p.push(...pos[k]);n.push(...normals[k]);
+const door={paint:[9],chrome:[10],carbon:[11,15,18],leather:[12],mirror:[13],glass:[17]};
+function bake(name,ids,side=0){
+  const positions=[], normals=[], indices=[];
+  for(const i of ids){
+    const mesh=nodes[i].getMesh(), matrix=fit.clone().multiply(new Matrix4().fromArray(nodes[i].getWorldMatrix()));
+    if(side===1)matrix.premultiply(new Matrix4().makeScale(1,1,-1));
+    const normal=new Matrix3().getNormalMatrix(matrix),flip=matrix.determinant()<0;
+    for(const prim of mesh.listPrimitives()){
+      const a=prim.getAttribute('POSITION'),b=prim.getAttribute('NORMAL'),ix=prim.getIndices().getArray();
+      const base=positions.length/3, v=new Vector3();
+      for(let j=0;j<a.getCount();j++){
+        v.fromArray(a.getElement(j,[])).applyMatrix4(matrix).toArray(positions,positions.length);
+        v.fromArray(b.getElement(j,[])).applyMatrix3(normal).normalize().toArray(normals,normals.length);
       }
-      f.push(v.get(key));
+      for(let j=0;j<ix.length;j+=3)indices.push(base+ix[j],base+ix[j+(flip?2:1)],base+ix[j+(flip?1:2)]);
     }
   }
-}
-for(const [name,{p,n,f}] of batches){
   const attr=(type,data)=>doc.createAccessor().setType(type).setArray(data).setBuffer(buf);
-  const mesh=doc.createPrimitive().setAttribute('POSITION',attr('VEC3',new Float32Array(p)))
-    .setAttribute('NORMAL',attr('VEC3',new Float32Array(n))).setIndices(attr('SCALAR',new Uint16Array(f)));
-  scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(mesh)));
+  const Index=positions.length/3>=65535?Uint32Array:Uint16Array;
+  const prim=doc.createPrimitive().setAttribute('POSITION',attr('VEC3',new Float32Array(positions)))
+    .setAttribute('NORMAL',attr('VEC3',new Float32Array(normals))).setIndices(attr('SCALAR',new Index(indices)));
+  const node=doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim));
+  if(side)node.setExtras({doorSide:side});
+  scene.addChild(node);
+  console.log(name,indices.length/3);
 }
-doc.getRoot().getAsset().extras={...source.getRoot().getAsset().extras,
-  modifications:'Wheelbase fit, exterior and engine only, separate lights and mirrors, no badges or textures. See av12-credits.txt.'};
+for(const [name,ids] of Object.entries(parts))bake(name,ids);
+for(const side of [-1,1])for(const [name,ids] of Object.entries(door))bake(name+(side<0?'L':'R'),ids,side);
+doc.getRoot().getAsset().extras={...src.getRoot().getAsset().extras,modifications:'Closed mirrored doors, wheelbase fit, material groups, game wheels and cabin. See av12-credits.txt.'};
 await io.write(path.join(import.meta.dirname,'../docs/try/av12.glb'),doc);
