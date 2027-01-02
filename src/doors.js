@@ -148,6 +148,9 @@ export function doorCut(S, D) {
   for (const ob of drMeshes(S.body, skip)) {
     if (!ob.geometry.attributes.position) continue;
     const rel = new THREE.Matrix4().multiplyMatrices(inv, ob.matrixWorld), g = ob.geometry;
+    // HY 硬頂車身已按左右門縫分件，整片帶起側窗及內飾。
+    const whole = S.body.userData.gullHinge;
+    if (whole && ob.userData.doorSide !== D.side) continue;
     const type = ob.name === 'glass' ? (D.row ? 'rearGlass' : 'glass') : 'skin';
     const bounds = panels?.[type];
     const panel = bounds && ob.parent === S.trialRoot && g.index && !g.groups.length;
@@ -158,7 +161,9 @@ export function doorCut(S, D) {
     const key = mode + g.uuid + rel.elements.map((e) => e.toFixed(4)).join();
     let sp = D.cut.get(key);
     if (sp === undefined) {
-      if (speaker) {
+      if (whole) {
+        sp = splitCarGeometry(g, g.attributes.position.count, [], g.index.array, [], [], []);
+      } else if (speaker) {
         // 座艙貼圖還有儀表、通風口，只有門板下方的喇叭要動。
         const lower = drVolume(D.side, [[0,.25],[.55,.25],[.55,.52],[0,.52]], .59);
         sp = drSplit(g, rel, lower);
@@ -362,7 +367,9 @@ export function doorRig(S, key) {
       }
       // 開著門換車身，鉸鏈要對準新的門縫，保留原本的進度。
       if (d.D.trial !== !!S.trialRoot) drHinge(d.D, !!S.trialRoot);
-      d.g.position.set(...d.D.pivot);
+      const hinge = S.body.userData.gullHinge;
+      if (hinge) d.g.position.set(d.D.pivot[0], hinge[0], d.D.side * hinge[1]);
+      else d.g.position.set(...d.D.pivot);
       d.inner.position.copy(d.g.position).negate();
       d.D.at(d.t, d.g);
       for (const p of doorCut(S, d.D)) {

@@ -1,0 +1,12 @@
+HY 硬頂版
+車身改作自 Mona x Supercars 的「Pagani Huayra」
+https://sketchfab.com/Car2022
+https://sketchfab.com/3d-models/pagani-huayra-c79e37e81fde4bd9ab195623cff06134
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+對齊軸距和輪拱，拆出左右鷗翼門、天窗、燈組、後視鏡及擾流板。
+替換車漆、內裝、輪組及材質，重新分成三檔精度。原作者未參與或背書本遊戲。
+
+Original GLB SHA-256
+c5cc5d8595113da2d23fccc88126cb5c33359dc6472fdfcde740462a748ad5b8

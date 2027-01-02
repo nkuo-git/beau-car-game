@@ -868,7 +868,7 @@ export const CABIN3D = (() => {
     }
 
     // ---- 門板：貼著車門內側，從地板到側窗下緣；扶手、門把、喇叭 ----
-    {
+    if (!spec.hasDoorCards) {
       const x0 = xr(0.8) + 0.06, x1 = xRear + 0.02, yAr = yH + 0.19;
       for (const s of [-1, 1]) {
         const secs = [], xs = [];
