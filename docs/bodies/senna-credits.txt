@@ -1,0 +1,9 @@
+senna.glb
+https://github.com/GeorgeAndreouGA/chassis-lab/blob/51b49f97f45f7e0422d7a1394bdf0d2b3d1959d2/public/cars/mclaren-senna/car.glb
+author   LiteBeet (https://sketchfab.com/litebeet)
+license   CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+source   https://sketchfab.com/3d-models/mclaren-senna-42a67f79f3d64ba58c7746b6d48d0ab7
+title   McLaren Senna
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+試玩版車身改作，依軸距調整比例，重組外板、燈具與玻璃，移除原輪組及貼圖，改用遊戲材質、車輪與座艙。分三種網格精度。
+Adaptation for the trial game. Reoriented, scaled, regrouped and simplified the exterior into three levels of detail. Replaced original materials, lights, wheels and cabin. No endorsement implied.

@@ -445,18 +445,16 @@ const TRIAL_FREE = false;
 const BODY_FILES = null;
 const WEB_BODIES = false;
 const BODY_MODELS = {
-  supra:['supra-a80','Martin Trafas'], aventador:TRIAL_FREE ? ['av12','SDC PERFORMANCE™️',119] : ['av12','freekadelka'],
+  supra:['supra-a80','Martin Trafas'], aventador:['av12','SDC PERFORMANCE™️',119],
   gtr:['gtr','DRIVER-FIRE'], gc8:['gc8','Mona x Supercars'], yaris:['yaris','007'],
   ae86:['ae86','Martin Trafas'], chiron:['chiron','Res1n',105],
   jesko:['jesko','Ddiaz Design',105], sp3:['sp3','vecarz / supercarmodels',105],
-  ...(TRIAL_FREE ? {
-    laferrari:['laferrari','SC design',108],
-    p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
-    civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
-    road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
-    altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',118],
-    huayra:['huayra','Mona x Supercars',114]
-  } : {})
+  laferrari:['laferrari','SC design',108],
+  p918:['p918','vecarz',108], senna:['senna','LiteBeet',108],
+  civic:['civic','shindedhirendra780',108], rx7:['rx7','wallon',108], evo:['evo','Benit Kibabu',108],
+  road:['road','vinish.dev',108], mtb:['mtb','Niilo Poutanen',108],
+  altis:['altis','tonielpro520',108], legacy:['legacy','Nieve5677',118],
+  huayra:['huayra','Mona x Supercars',114]
 };
 const startingCars = () => new Set(TRIAL_FREE ? Object.keys(CARS) : ['gc8']);
 // 遊戲進度：錢（萬）、有哪些車、每台裝了哪些零件、輪胎（買過哪些、現在用哪個）、每個對手贏過幾次、車子停在車庫哪裡（park：town.src.js 的 normPark）、
@@ -545,10 +543,8 @@ function okValue(k, o, v) { // 存的值還是現在有的選項才用（改版�
     // 第一次選 AV12 用素色，下面照常載入已存的車色和拉花。
     if (WEB_BODIES) {
       Object.assign(CARS.aventador.state, {livery:'none',paint:'#c8141e'});
-      if (TRIAL_FREE) {
-        CARS.huayra.btn[1]='風神 · 硬頂';
-        Object.assign(CARS.huayra.state,{paint:'#b9bdc2',livery:'none'});
-      }
+      CARS.huayra.btn[1]='風神 · 硬頂';
+      Object.assign(CARS.huayra.state,{paint:'#b9bdc2',livery:'none'});
       CARS.ae86.state.livery='tofu';
       const look=CARS.ae86.spec.look;
       CARS.ae86.spec.look={...look,livery:(sd,style)=>look.livery(sd,style,'藤源豆腐店')};
